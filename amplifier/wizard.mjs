@@ -5,13 +5,13 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ToolRegistry } from './registry.mjs';
 import { loadOrCreateToken, startFunnel, stopFunnel } from './tunnel.mjs';
-import { createTelecasterServer, findFreePort } from './server.mjs';
+import { createAmplifierServer, findFreePort } from './server.mjs';
 import { exportSkillBundle } from './skill.mjs';
 
 const DEFAULT_PORT = 9494;
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CAROL_DIR = path.resolve(SCRIPT_DIR, '..');
-const STATE_DIR = path.join(CAROL_DIR, '.telecaster');
+const STATE_DIR = path.join(CAROL_DIR, '.amplifier');
 
 const USE_COLOR = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 const ansi = (code) => (USE_COLOR ? `\x1b[${code}m` : '');
@@ -56,7 +56,7 @@ const CLIENTS = [
       '1. Open https://gemini.google.com/customize/connectors',
       `2. Add a custom MCP connector and paste: ${mcpUrl}`,
       '3. Enable the connector in your Gemini Web chat.',
-      '4. Upload the TELECASTER skill once (`telecaster --skill`), then send: telecaster rock n roll'
+      '4. Upload the TELECASTER skill once (`amplifier --skill`), then send: telecaster rock n roll'
     ]
   },
   {
@@ -66,7 +66,7 @@ const CLIENTS = [
       '1. Open https://claude.ai/settings/connectors',
       `2. Click "Add custom connector" and paste: ${mcpUrl}`,
       '3. Enable the connector in your Claude chat.',
-      '4. Upload the TELECASTER skill once (`telecaster --skill`), then send: telecaster rock n roll'
+      '4. Upload the TELECASTER skill once (`amplifier --skill`), then send: telecaster rock n roll'
     ]
   },
   {
@@ -76,7 +76,7 @@ const CLIENTS = [
       '1. Open ChatGPT Settings -> Connectors -> Developer Mode.',
       `2. Add a custom MCP server and paste: ${mcpUrl}`,
       '3. Enable the connector in your chat.',
-      '4. Load the TELECASTER skill (`telecaster --skill`), then send: telecaster rock n roll'
+      '4. Load the TELECASTER skill (`amplifier --skill`), then send: telecaster rock n roll'
     ]
   },
   {
@@ -84,7 +84,7 @@ const CLIENTS = [
     name: 'Other MCP Web Client',
     steps: (mcpUrl) => [
       `1. Paste this Streamable HTTP / SSE MCP endpoint into your client: ${mcpUrl}`,
-      '2. Load the TELECASTER skill (`telecaster --skill`), then send: telecaster rock n roll'
+      '2. Load the TELECASTER skill (`amplifier --skill`), then send: telecaster rock n roll'
     ]
   }
 ];
@@ -133,7 +133,7 @@ function printHelp() {
   printBanner();
   console.log('');
   console.log(`${C.cyan}Usage:${C.nc}`);
-  console.log('  telecaster [project-dir] [options]');
+  console.log('  amplifier [project-dir] [options]');
   console.log('');
   console.log(`${C.magenta}Options:${C.nc}`);
   console.log(`  ${C.yellow}--port <n>${C.nc}       Loopback port (default: 9494)`);
@@ -186,7 +186,7 @@ async function runWizard(opts) {
 
   printBanner();
   if (!opts.noWizard && process.stdin.isTTY) {
-    console.log(`\n${C.magenta}TELECASTER${C.nc} ${C.dim}—${C.nc} ${C.cyan}${projectDir}${C.nc}`);
+    console.log(`\n${C.magenta}Amplifier${C.nc} ${C.dim}—${C.nc} ${C.cyan}${projectDir}${C.nc}`);
     for (const c of CLIENTS) {
       console.log(`  ${C.yellow}${c.key})${C.nc} ${c.name}`);
     }
@@ -230,7 +230,7 @@ async function main() {
   const registry = new ToolRegistry(projectDir, CAROL_DIR);
   await registry.start();
 
-  const httpServer = createTelecasterServer({
+  const httpServer = createAmplifierServer({
     registry,
     token,
     port,
@@ -249,7 +249,7 @@ async function main() {
       for (const step of funnel.steps) {
         console.error(`  ${step}`);
       }
-      console.error(`\n${C.yellow}→${C.nc} Tip: run ${C.cyan}telecaster --local${C.nc} to test locally without Tailscale.`);
+      console.error(`\n${C.yellow}→${C.nc} Tip: run ${C.cyan}amplifier --local${C.nc} to test locally without Tailscale.`);
       await httpServer.close();
       registry.closeAll();
       process.exit(1);
@@ -262,7 +262,7 @@ async function main() {
   const copied = copyClipboard(mcpUrl);
   const hasManifest = fs.existsSync(path.join(projectDir, 'project-info.md'));
 
-  console.log(`\n${C.green}${C.bold}✓ Amplifier MCP Online${C.nc} ${C.dim}(TELECASTER)${C.nc}`);
+  console.log(`\n${C.green}${C.bold}✓ Amplifier MCP Online${C.nc}`);
   console.log(`  ${C.yellow}Project:${C.nc}  ${C.cyan}${projectDir}${C.nc}`);
   console.log(`  ${C.yellow}Access:${C.nc}   unrestricted (read-write)`);
   console.log(`  ${C.yellow}Manifest:${C.nc} ${hasManifest ? `${C.green}project-info.md detected (ling active)${C.nc}` : `${C.dim}none (ling skipped)${C.nc}`}`);
@@ -282,7 +282,7 @@ async function main() {
       process.exit(130);
     }
     stopping = true;
-    console.log(`\n${C.yellow}→ Stopping TELECASTER...${C.nc}`);
+    console.log(`\n${C.yellow}→ Stopping Amplifier...${C.nc}`);
     const forceExit = setTimeout(() => process.exit(0), 1500);
     registry.closeAll();
     await httpServer.close();
@@ -298,6 +298,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(`${C.red}Error: TELECASTER failed: ${err.message}${C.nc}`);
+  console.error(`${C.red}Error: Amplifier failed: ${err.message}${C.nc}`);
   process.exit(1);
 });

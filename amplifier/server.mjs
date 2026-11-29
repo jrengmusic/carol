@@ -66,7 +66,7 @@ function extractPathToken(pathname) {
   return { pathname: `/${match[1]}`, pathToken: match[2] };
 }
 
-export function createTelecasterServer({ registry, token, port, publicUrl, stateDir = '' }) {
+export function createAmplifierServer({ registry, token, port, publicUrl, stateDir = '' }) {
   const auth = new AuthStore(token, stateDir);
   const mcpSessions = new Map();
   const sseSessions = new Map();

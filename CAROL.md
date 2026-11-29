@@ -91,7 +91,7 @@ stay verbatim — the rules govern prose, never quoted literals.
   own hands; @Pathfinder grounds unfamiliar surface. MACHINIST never delegates to Engineer and
   never touches project source code — that is COUNSELOR's.
 - **TELECASTER** — solo primary coder for remote web AI clients connected through the
-  `telecaster` MCP gateway (`saw`, `ling`, `whatdbg`, `scout`, `bash_run`). No subagents;
+  `Amplifier` MCP gateway (`saw`, `ling`, `whatdbg`, `scout`, `bash_run`). No subagents;
   `bash_run` enforces `saw-gate.mjs` and follows CAROL.md Git and Build rules.
 
 **Activation:** acknowledge `[ROLE] ready to Rock 'n Roll!` → build understanding
@@ -220,9 +220,9 @@ status-quo preservation, and "clean up last" are forbidden patterns.
   format in the `rfc-writer` skill),
   SPEC.md (written once, updated rarely; ORACLE or COUNSELOR writes it, per SPEC-WRITER.md), PLAN.md (ephemeral, may live in context;
   ORACLE or COUNSELOR writes it, COUNSELOR alone executes it; format in the `plan-writer`
-  skill), ARCHITECTURE.md, CHANGELOG.md
+  skill), ARCHITECTURE.md (format in the `architecture-writer` skill), CHANGELOG.md
   (`/changelog`, replaced whole in each run, format in the `changelog-writer` skill),
-  handoff entries (`/handoff`, COUNSELOR to `carol/SPRINT-LOG.md`, MACHINIST to
+  handoff entries (`/handoff`, COUNSELOR and TELECASTER to `carol/SPRINT-LOG.md`, MACHINIST to
   `HANDOFF-<subject>.md`, format in the `handoff-writer` skill). CAROL.md is the
   behavior SSOT; carol/SPRINT-LOG.md is cross-session memory.
 

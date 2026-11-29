@@ -1,6 +1,6 @@
 ---
 name: handoff-writer
-description: Writes a handoff entry that freezes session state so a later session resumes exactly where this one stopped. Load it whenever /handoff runs or ARCHITECT asks COUNSELOR or MACHINIST for a handoff. Gives the destination rule, the fixed structure, and the evidence rules, so no agent reads an old handoff for style.
+description: Writes a handoff entry that freezes session state so a later session resumes exactly where this one stopped. Load it whenever /handoff runs or ARCHITECT asks COUNSELOR, TELECASTER, or MACHINIST for a handoff. Gives the destination rule, the fixed structure, and the evidence rules, so no agent reads an old handoff for style.
 ---
 
 # Handoff Writer
@@ -22,14 +22,14 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 
 ## When
 
-- ARCHITECT runs `/handoff`, or asks COUNSELOR or MACHINIST for a handoff.
+- ARCHITECT runs `/handoff`, or asks COUNSELOR, TELECASTER, or MACHINIST for a handoff.
 - No primary writes a handoff on its own initiative.
 
 ## Destination
 
 The primary decides the destination.
 
-1. COUNSELOR appends the entry to `carol/SPRINT-LOG.md`. Never replace the log.
+1. COUNSELOR and TELECASTER append the entry to `carol/SPRINT-LOG.md`. Never replace the log.
 2. MACHINIST writes the entry to `HANDOFF-<subject>.md`. `<subject>` is a kebab-case name for the work, like the objective of an RFC. MACHINIST has no SPRINT-LOG (machinist.md, Completion).
 3. The folder of the MACHINIST file is the one ARCHITECT names. If ARCHITECT says "here", it is the working directory.
 4. A new entry for the same subject replaces the whole `HANDOFF-<subject>.md`. The file holds one handoff: the latest for that subject. A second subject gets its own file.

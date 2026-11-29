@@ -57,7 +57,7 @@ export const LOCAL_RUNNER_TOOLS = [
   },
   {
     name: 'llama_stop',
-    description: 'Stop the llama.cpp server if started by telecaster.',
+    description: 'Stop the llama.cpp server if started by amplifier.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false }
   },
   {
@@ -161,7 +161,7 @@ export class LocalRunner {
     return {
       running: health.ok,
       url: LLAMA_URL,
-      ownedByTelecaster: Boolean(this.llamaProc && !this.llamaProc.killed),
+      ownedByAmplifier: Boolean(this.llamaProc && !this.llamaProc.killed),
       pid: this.llamaProc?.pid || null,
       health: health.json || health.text || null,
       models: models?.json?.data?.map((m) => m.id) || []
@@ -219,7 +219,7 @@ export class LocalRunner {
 
   llamaStop() {
     if (!this.llamaProc) {
-      return { stopped: false, reason: 'No llama server owned by telecaster' };
+      return { stopped: false, reason: 'No llama server owned by amplifier' };
     }
     const pid = this.llamaProc.pid;
     try {
