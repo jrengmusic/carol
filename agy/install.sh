@@ -20,7 +20,6 @@ mkdir -p "$PLUGIN_DIR/rules" "$GLOBAL_SKILLS_DIR" "$LOCAL_BIN"
 ln -sfn "$AGY_ROOT/plugin.json" "$PLUGIN_DIR/plugin.json"
 ln -sfn "$AGY_ROOT/hooks.json" "$PLUGIN_DIR/hooks.json"
 ln -sfn "$AGY_ROOT/mcp_config.json" "$PLUGIN_DIR/mcp_config.json"
-ln -sfn "$AGY_ROOT/agents" "$PLUGIN_DIR/agents"
 ln -sfn "$AGY_ROOT/hooks" "$PLUGIN_DIR/hooks"
 ln -sfn "$CAROL_ROOT/skills" "$PLUGIN_DIR/skills"
 

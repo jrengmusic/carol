@@ -189,12 +189,8 @@ printf '%s' "$data" > "$CAROL_ROOT/.tmp/statusline_agy_${session_id}.json"
 if [ -z "$agent" ]; then
     agent="${CAROL_ROLE:-}"
 fi
-if [ -z "$agent" ] && [ -f "$CAROL_ROOT/.carol-role" ]; then
-    IFS= read -r agent < "$CAROL_ROOT/.carol-role" || true
-    agent="${agent//[[:space:]]/}"
-fi
 if [ -z "$agent" ]; then
-    agent="COUNSELOR"
+    agent="DEFAULT"
 fi
 case "$agent" in
     *[a-z]*) agent=$(printf '%s' "$agent" | tr '[:lower:]' '[:upper:]') ;;

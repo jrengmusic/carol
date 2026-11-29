@@ -163,4 +163,13 @@ export default [
   { name: 'COUNSELOR EnterPlanMode without contract read allowed', prompts: ['go ahead'], role: 'COUNSELOR', tool: 'EnterPlanMode', expect: 'allow' },
   { name: 'MACHINIST AskUserQuestion without contract read allowed', prompts: ['go ahead'], role: 'MACHINIST', tool: 'AskUserQuestion', expect: 'allow' },
   { name: 'ORACLE AskUserQuestion without contract read allowed', prompts: ['go ahead'], role: 'ORACLE', tool: 'AskUserQuestion', expect: 'allow' },
+  { name: 'default native mode denies worker MCP run', prompts: ['hello'], role: 'COUNSELOR', tool: 'mcp__worker__run', workerRole: 'pathfinder', expect: 'deny' },
+  { name: '/workers agy denies Agent for Engineer', prompts: ['/workers agy'], role: 'COUNSELOR', tool: 'Agent', subagentType: 'Engineer', model: 'sonnet', expect: 'deny' },
+  { name: '/workers agy denies Agent for Auditor', prompts: ['/workers agy'], role: 'COUNSELOR', tool: 'Agent', subagentType: 'Auditor', model: 'opus', expect: 'deny' },
+  { name: '/workers agy allows Agent for non-specialist', prompts: ['/workers agy'], role: 'COUNSELOR', tool: 'Agent', subagentType: 'general-purpose', expect: 'allow' },
+  { name: '/workers agy allows COUNSELOR worker MCP engineer', prompts: ['/workers agy'], role: 'COUNSELOR', tool: 'mcp__worker__run', workerRole: 'engineer', expect: 'allow' },
+  { name: '/workers agy denies MACHINIST worker MCP engineer', prompts: ['/workers agy'], role: 'MACHINIST', tool: 'mcp__worker__run', workerRole: 'engineer', expect: 'deny' },
+  { name: '/workers agy allows MACHINIST worker MCP pathfinder', prompts: ['/workers agy'], role: 'MACHINIST', tool: 'mcp__worker__run', workerRole: 'pathfinder', expect: 'allow' },
+  { name: '/workers native flips back to Agent allow', prompts: ['/workers agy', '/workers native'], role: 'COUNSELOR', tool: 'Agent', subagentType: 'Pathfinder', model: 'haiku', expect: 'allow' },
+  { name: '/workers native flips back to worker MCP deny', prompts: ['/workers agy', '/workers native'], role: 'COUNSELOR', tool: 'mcp__worker__run', workerRole: 'pathfinder', expect: 'deny' },
 ]

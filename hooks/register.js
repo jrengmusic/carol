@@ -13,7 +13,12 @@ import {
 
 const DEFAULT_ROLE = 'COUNSELOR'
 const MACHINIST_ROLE = 'MACHINIST'
+const ENGINEER_AGENT = 'engineer'
 const READ_ONLY_GIT_AGENT = 'pathfinder'
+const SPECIALIST_AGENTS = ['engineer', 'pathfinder', 'librarian', 'auditor']
+const WORKER_BACKEND_NATIVE = 'native'
+const WORKER_BACKEND_AGY = 'agy'
+const WORKER_MCP_TOOL = 'mcp__worker__run'
 const DOXYGEN_TASK_PATTERN = /doxygen/i
 const ROLE_FILE = '/.carol-role'
 const AGENTS_DIRECTORY = '/agents/'
@@ -23,6 +28,7 @@ const QUESTION_TOOL = 'AskUserQuestion'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
+const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|native)\b/i
 
 const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
 const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
@@ -42,6 +48,9 @@ const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.m
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with the Read tool. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
+const WORKERS_AGY_GATE = 'Subagent backend is set to agy (/workers agy). Delegate specialist roles via mcp__worker__run, not Agent/Task. Run /workers native to switch back.'
+const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate specialist roles via Agent, or run /workers agy to switch to headless agy workers.'
+const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
 
@@ -51,6 +60,7 @@ const isGitInstructed = atom({ plugin: 'carol', key: 'isGitInstructed' }, false)
 const sessionAgentType = atom({ plugin: 'carol', key: 'sessionAgentType' }, '')
 const contractReads = atom({ plugin: 'carol', key: 'contractReads' }, [])
 const excerptReceipts = atom({ plugin: 'carol', key: 'excerptReceipts' }, {})
+const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BACKEND_NATIVE)
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -167,6 +177,8 @@ export function register(on) {
     if (USER_ORIGIN_KINDS.includes(e.origin.kind)) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
+      const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
+      if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
     }
     return next(e)
   })
@@ -202,10 +214,24 @@ export function register(on) {
 
   on('tool.call', { tool: ['Agent', 'Task'] }, async ($, e, next) => {
     const agentType = String(e.subagent_type ?? '').toLowerCase()
+    if ((await read($, workerBackend)) === WORKER_BACKEND_AGY && SPECIALIST_AGENTS.includes(agentType)) {
+      return { deny: WORKERS_AGY_GATE }
+    }
     const expected = await getExpectedModel($, agentType)
     const passed = e.model ?? ''
     if (expected !== undefined && passed !== expected) {
       return { deny: 'Agent call needs model "' + expected + '", the model: value in ' + agentType + ".md. Pass model \"" + expected + "\" on every Agent call. Per CAROL.md Subagent Model, a tier change is ARCHITECT's edit to the definition." }
+    }
+    return next(e)
+  }).catch(failClosed)
+
+  on('tool.call', { tool: WORKER_MCP_TOOL }, async ($, e, next) => {
+    if ((await read($, workerBackend)) !== WORKER_BACKEND_AGY) {
+      return { deny: WORKERS_NATIVE_GATE }
+    }
+    const targetRole = String(e.role ?? '').toLowerCase()
+    if ((await getRole($)) === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
+      return { deny: MACHINIST_ENGINEER_GATE }
     }
     return next(e)
   }).catch(failClosed)

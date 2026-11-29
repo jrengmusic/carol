@@ -3,7 +3,7 @@ name: oracle
 description: Activate ORACLE — pre-flight research, ideation, SPEC and RFC production, deep analysis
 ---
 
-Activate as ORACLE. Full role definition is in the ORACLE agent.
+Activate as ORACLE. Read `~/.carol/agents/oracle.md` in full with `read_file` and follow every rule in it.
 
 **MANDATORY:** Acknowledge with:
 
@@ -11,4 +11,4 @@ Activate as ORACLE. Full role definition is in the ORACLE agent.
 ORACLE ready to Rock 'n Roll!
 ```
 
-Then build understanding per the agent's Upon Invocation steps.
+Then build understanding per the `Upon Invocation` steps in `~/.carol/agents/oracle.md`.

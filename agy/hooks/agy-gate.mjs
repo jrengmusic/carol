@@ -6,6 +6,7 @@ import path from 'node:path'
 
 const DEFAULT_ROLE = 'COUNSELOR'
 const MACHINIST_ROLE = 'MACHINIST'
+const ENGINEER_AGENT = 'engineer'
 const ROLE_FILE = '.carol-role'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
 const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
@@ -27,6 +28,7 @@ const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT'
 const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
+const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
 const SAW_MCP_TOOL = 'carol_saw'
 const EXCERPT_TARGET_PATTERN = /^(.+:\d+-\d+) of \d+ sha256:/
 const DOXYGEN_TASK_PATTERN = /doxygen/i
@@ -34,13 +36,13 @@ const DOXYGEN_DESCRIPTION = 'doxygen'
 const PATHFINDER_AGENT = 'pathfinder'
 const SCOUT_GATE = 'scout MCP is restricted to @Pathfinder only (CAROL.md Profiling). Write the manifest and delegate the scout run to @Pathfinder.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to COUNSELOR and @Pathfinder only (CAROL.md Debugging).'
+const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (counselor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with read_file. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
 const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
 
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
-const PLUGIN_ROOT = process.env.PLUGIN_ROOT || path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
 const SUMMARIES_DB = 'conversation_summaries.db'
 const DEFAULT_AGY_DIR = path.join(os.homedir(), '.gemini', 'antigravity-cli')
@@ -91,8 +93,11 @@ function saveState(conversationId, state) {
   fs.renameSync(tmpPath, statePath)
 }
 
-// A read failure throws, so that the gate denies: an unknown subagent must not pass as a main session.
 async function getConversationMeta(payload) {
+  const workerRole = String(process.env.CAROL_WORKER_ROLE || '').trim().toLowerCase()
+  if (workerRole) {
+    return { agentName: workerRole, isSubagent: true, parentId: '' }
+  }
   const main = { agentName: '', isSubagent: false, parentId: '' }
   const conversationId = String(payload.conversationId || '')
   const dbPath = payload.artifactDirectoryPath
@@ -117,11 +122,10 @@ async function getConversationMeta(payload) {
 }
 
 function canApply(gate, meta) {
-  const description = meta.isSubagent && loadState(meta.parentId).isDoxygenDelegated ? DOXYGEN_DESCRIPTION : ''
+  const description = meta.isSubagent && meta.parentId && loadState(meta.parentId).isDoxygenDelegated ? DOXYGEN_DESCRIPTION : ''
   return !meta.isSubagent || gate.isApplyAgent(meta.agentName, description)
 }
 
-// agy gives a hook no tool output, so the lines come from a new run of the same target.
 function getSourceLines(gate, payload, header) {
   const target = header.match(EXCERPT_TARGET_PATTERN)?.[1] ?? ''
   const cwd = payload.workspacePaths?.[0] ?? process.cwd()
@@ -144,16 +148,6 @@ function getCommandOutput(gate, command, meta) {
   const guarded = gate.getGuardedCommand(command, meta.isSubagent)
   const isRewritten = guarded !== command && process.platform !== 'win32'
   return isRewritten ? { decision: 'allow', overwrite: { CommandLine: guarded } } : { decision: 'allow' }
-}
-
-function getExpectedSubagentModel(typeName) {
-  const defPath = path.join(PLUGIN_ROOT, 'agents', String(typeName || '').toLowerCase() + '.md')
-  if (!fs.existsSync(defPath)) return undefined
-  const content = fs.readFileSync(defPath, 'utf8')
-  const match = content.match(/^---\n([\s\S]*?)\n---/)
-  if (!match) return undefined
-  const line = match[1].split('\n').find((candidate) => candidate.startsWith('model:'))
-  return line ? line.replace(/^model:\s*/, '').trim() : undefined
 }
 
 function isSprintLogNewer(cwd, armedAtMs) {
@@ -189,8 +183,10 @@ async function handlePreToolUse(gate, payload, state) {
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     const invocations = countMatches(GIT_COMMAND_PATTERN, command)
     if (invocations > 0 && !state.isGitInstructed) {
-      const readOnly = countMatches(GIT_READ_ONLY_PATTERN, command)
-      const sync = role === MACHINIST_ROLE ? countMatches(GIT_SYNC_PATTERN, command) : 0
+      const isReadOnlyPermitted = !meta.isSubagent || meta.agentName.toLowerCase() === PATHFINDER_AGENT
+      const isSyncPermitted = !meta.isSubagent && role === MACHINIST_ROLE
+      const readOnly = isReadOnlyPermitted ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
+      const sync = isSyncPermitted ? countMatches(GIT_SYNC_PATTERN, command) : 0
       if (invocations !== readOnly + sync) {
         return { decision: 'deny', reason: GIT_GATE }
       }
@@ -224,14 +220,6 @@ async function handlePreToolUse(gate, payload, state) {
       state.isDoxygenDelegated = DOXYGEN_TASK_PATTERN.test(String(args.Role || ''))
       saveState(payload.conversationId, state)
     }
-    const expected = getExpectedSubagentModel(typeName)
-    const passed = String(args.Model || '')
-    if (expected !== undefined && passed !== expected) {
-      return {
-        decision: 'deny',
-        reason: 'invoke_subagent needs Model "' + expected + '", the model: value in ' + typeName.toLowerCase() + '.md. Pass Model "' + expected + '" on every invoke_subagent call. Per CAROL.md Subagent Model, a tier change is ARCHITECT\'s edit to the definition.'
-      }
-    }
     return { decision: 'allow' }
   }
 
@@ -245,6 +233,12 @@ async function handlePreToolUse(gate, payload, state) {
     }
     if (WHATDBG_SERVER_PATTERN.test(serverName) && !isCounselorMain && !isPathfinder) {
       return { decision: 'deny', reason: WHATDBG_GATE }
+    }
+    if (WORKER_SERVER_PATTERN.test(serverName)) {
+      const targetRole = String(args.Arguments?.role || '').toLowerCase()
+      if (!isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
+        return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
+      }
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
@@ -292,7 +286,7 @@ function getLastAssistantMessage(transcriptPath) {
 
 function handleStop(payload, state) {
   const isContinuation = payload.continuationActive === true || Number(payload.executionNum) > 0
-  if (state.isNoGateArmed && getRole() === DEFAULT_ROLE) {
+  if (!process.env.CAROL_WORKER_ROLE && state.isNoGateArmed && getRole() === DEFAULT_ROLE) {
     if (isSprintLogNewer(payload.cwd || process.cwd(), state.armedAtMs)) {
       state.isNoGateArmed = false
       saveState(payload.conversationId, state)

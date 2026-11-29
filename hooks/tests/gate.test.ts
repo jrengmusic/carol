@@ -39,6 +39,9 @@ function getToolInput(testCase: any) {
   if (testCase.tool === 'Agent') {
     return { tool: 'Agent', subagent_type: testCase.subagentType, ...(testCase.model ? { model: testCase.model } : {}) }
   }
+  if (testCase.tool === 'mcp__worker__run') {
+    return { tool: 'mcp__worker__run', role: testCase.workerRole ?? 'pathfinder', prompt: 'x' }
+  }
   return { tool: testCase.tool, questions: [] }
 }
 
