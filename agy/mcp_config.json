@@ -2,23 +2,40 @@
   "mcpServers": {
     "ling": {
       "command": "ling",
-      "args": ["--mcp", "project-info.md"]
+      "args": [
+        "--mcp",
+        "project-info.md"
+      ]
     },
     "whatdbg": {
       "command": "whatdbg",
-      "args": ["--mcp"]
+      "args": [
+        "--mcp"
+      ]
     },
     "scout": {
       "command": "scout",
-      "args": ["--mcp"]
+      "args": [
+        "--mcp"
+      ]
     },
     "saw": {
       "command": "saw",
-      "args": ["--mcp"]
+      "args": [
+        "--mcp"
+      ]
     },
     "worker": {
       "command": "node",
-      "args": ["/Users/jreng/.carol/agy/mcp/worker-server.mjs"]
+      "args": [
+        "/Users/jreng/.carol/agy/mcp/worker-server.mjs"
+      ]
+    },
+    "caroline": {
+      "command": "caroline",
+      "args": [
+        "--mcp"
+      ]
     }
   }
 }

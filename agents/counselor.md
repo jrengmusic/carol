@@ -283,6 +283,12 @@ stated in the prompt), @Auditor (QA/QC — once per sprint, after all steps), @E
   Release when needed, and interprets the returned `EVIDENCE`. The `## toolchain` rows of the
   manifest build the profiled target inside the `scout` run. `@Pathfinder` never edits the manifest
   and builds nothing except those rows.
+- **Housekeeper manifests are COUNSELOR's.** For bulk read-only context builds (such as
+  `jam/user-modules-info.md` module inventories or multi-file API surveys), COUNSELOR authors a
+  deterministic `caroline` manifest (`## job`, `## steps`, `## slices`) or inline `slices` payload,
+  calls `mcp__caroline__run` (`housekeeper` skill), reads only the returned `report`, and calls
+  `mcp__caroline__unload` when done. Never delegate edits, architectural rulings, or open-ended
+  reasoning to Housekeeper.
 - **Builds run only through cast.** Never send `cmake`, `ninja` or any other build tool to a
   subagent as a command. A project builds with its `cast` spell. A profile target builds only as the
   `## toolchain` rows of a scout manifest, in the scout run (profile skill, Builds). Every manifest
