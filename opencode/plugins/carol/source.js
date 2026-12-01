@@ -2,7 +2,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 
 const PROVIDER_ID = 'anthropic'
-const PI_ONLY_AGENT = 'housekeeper'
 const MARKDOWN_EXTENSION = '.md'
 const ARGUMENTS_PLACEHOLDER = '$ARGUMENTS'
 const FRONTMATTER_PATTERN = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/
@@ -103,8 +102,11 @@ function getPermissions(fields, askRules) {
 
 function getModel(fields, aliases) {
   if (fields.model === undefined || fields.model === 'inherit') return undefined
-  const id = aliases[fields.model] ?? fields.model
-  return fields.effort === undefined ? { providerID: PROVIDER_ID, id } : { providerID: PROVIDER_ID, id, variant: fields.effort }
+  const raw = aliases[fields.model] ?? fields.model
+  const slash = raw.indexOf('/')
+  const providerID = slash === -1 ? PROVIDER_ID : raw.slice(0, slash)
+  const id = slash === -1 ? raw : raw.slice(slash + 1)
+  return fields.effort === undefined ? { providerID, id } : { providerID, id, variant: fields.effort }
 }
 
 export function getModelReference(model) {
@@ -117,7 +119,6 @@ export function readAgentDefinitions(root) {
   const askRules = readAskRules(root)
   return new Map(
     readMarkdownFiles(path.join(root, 'agents'))
-      .filter(({ name }) => name !== PI_ONLY_AGENT)
       .map(({ name, fields, body }) => [
         name,
         {

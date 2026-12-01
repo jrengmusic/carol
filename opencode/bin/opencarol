@@ -26,6 +26,10 @@ case "${1:-}" in
         role="machinist"
         shift
         ;;
+    housekeeper)
+        role="housekeeper"
+        shift
+        ;;
 esac
 
 # Project roles need the project scaffold, as `carol` does it (bin/carol cmd_run).
@@ -44,6 +48,10 @@ if [ ! -e "$CLI_CONFIG" ]; then
     printf '{\n  "$schema": "https://opencode.ai/v2/cli.json",\n  "theme": {\n    "name": "end",\n    "mode": "dark"\n  }\n}\n' > "$CLI_CONFIG"
 fi
 
-export OPENCODE_CONFIG_DIR="$OPENCODE_ROOT"
+if [ "$role" = "housekeeper" ]; then
+    export OPENCODE_CONFIG_DIR="$OPENCODE_ROOT/housekeeper"
+else
+    export OPENCODE_CONFIG_DIR="$OPENCODE_ROOT"
+fi
 export OPENCODE_CONFIG_CONTENT="{\"default_agent\":\"$role\"}"
 exec opencode --standalone "$@"
