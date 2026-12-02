@@ -1,55 +1,41 @@
-## Handoff: Housekeeper + CAROLINE + CC/AGY Benchmark & Harness Hardening (with Instant LING)
+## Handoff: Housekeeper Local SLM Optimization & Mechanical Reformat State
 
 **Date:** 2026-12-02
-**Status:** Ready to resume benchmark & harness hardening
-
-### Read First
-1. `/Users/jreng/Documents/Poems/dev/ling/carol/SPRINT-LOG.md` — Sprint 26 (Layer-1 syntactic indexing buffer, atomic Layer-2 semantic promotion, and 1-call `impact` MCP tool).
-2. `/Users/jreng/Documents/Poems/dev/caroline/Source/IndexRouter.h` and `Source/IndexRouter.cpp` — native C++ Lane 1 + GBNF Lane 2 UMI router.
-3. `/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md` — 14-tag Base Taxonomy for JAM (`process`/`ipc` split, `replaces` bans, exact `module_lines`/`submodule_lines` for all 28 modules).
-4. `/Users/jreng/.carol/playbook/jam.md` — Hermes-style auto-write policy and sibling disambiguation contrast cards.
-5. `/Users/jreng/.carol/CAROL.md`, `/Users/jreng/.carol/MANIFESTO.md`, `/Users/jreng/.carol/CODING.md`, `/Users/jreng/.carol/NAMES.md`.
+**Status:** Part 1 Housekeeper Complete, Audited & Shipped; CAROLINE Parts 2–5 Deferred; Ready for Next Local SLM Optimization Pass
 
 ### Current State Across Repositories
 
-#### 1. `ling` (`/Users/jreng/Documents/Poems/dev/ling`) — Sprint 26 Complete, Built & Pushed
-- **Architecture:** Single unified `SymbolDocument` / `Index` store with `SymbolDocument::Tier` (`none=0`, `syntactic=1`, `semantic=2`; `Header::tier`, format v3).
-  - `LibraryLanguage::getSymbols()` + `LibraryLanguage::parse()` emit `Tier::syntactic` buffers in a single pass over `jam::LanguageDocument` with `SyntacticGroup::symbol` vs `SyntacticGroup::callable` Wyhash disambiguation (constructors never shadow classes/structs).
-  - `Index::addBindings()` enforces monotonic promotion (`addSyntacticBindings` never downgrades `Tier::semantic`; `addSemanticBindings` atomically replaces `Tier::syntactic` and drops superseded single-file buffers).
-  - `Processor::isRequestReady()` splits fast-lane (`Id::isParsed`: `workspaceSymbol`, `documentSymbol`, `goToDefinition`, `findReferences`, `goToImplementation`, `prepareCallHierarchy`, `incomingCalls`, `outgoingCalls`, `hover`, `impact`, etc.) from strict-lane (`Id::isIndexed`: `rename`, `codeAction`, `diagnostics`, `publishDiagnostics`, `inlayHint`, `completion`, `typeDefinition`), while still queuing background `IndexJob`s.
-  - 1-call `impact` MCP tool (`Query::impact`): bounded 2-hop transitive BFS over `Index::references` (max 64 affected declarations), returning `{tier, affected}` with `tier` driven by SSOT `files[Id::isIndexed]`.
-- **Verified Numbers:**
-  - `cast cast/spell.md --no-sign`: exit `0`, 0 compiler warnings, 0 linker warnings.
-  - `nvim --headless -l test/mcp.lua`: `PASS` (14 tools).
-  - Cold stale-index on `ling`: `goToDefinition` **97.1 ms**, `impact` **16.0 ms** (`tier="syntactic"`), background promotion to `tier="semantic"` in **6.0 s** (**8.9 ms** query, 0 duplicate declarations).
+#### 1. `caroline` (`/Users/jreng/Documents/Poems/dev/caroline`) — Sprints 7–8 Complete, Audited, Doxygen-Clean, Built & Pushed
+- **Portable Apple Silicon Build (`cast/cmake.cast`):** `GGML_OPENMP OFF`, `GGML_NATIVE OFF`, `GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16"` under `if(APPLE)` — 0 CMake warnings, 0 compiler warnings, 0 linker warnings, M1–M4 portable.
+- **Native UMI Router (`Source/IndexRouter.{h,cpp}`):** Deterministic Lane 1 taxonomy pre-filter + Lane 2 GBNF closed-enum JSON Schema + `~/.carol/playbook/jam.md`, audited (`@Auditor` + `@Engineer`), header-only Doxygen (`@Pathfinder`, 0 warnings).
+- **Native Mechanical Reformat Router + Phase 3 Apply (`Source/ReformatRouter.{h,cpp}`, `Source/Processor.{h,cpp}`, `Source/Manifest.cpp`, `Source/tools.json`):**
+  - Opt-in `reformatFiles` + `ledgerPath` + `applyPatch` (default `false`).
+  - Lane 1 pre-filter skips non-candidate files in `<5 ms`.
+  - Retain-none per-file `qwen3.5:4b` GBNF structural locator (`{namespaces: [{name, openBraceLine, closeBraceLine}], leakDetectorLines: [int]}`).
+  - Deterministic Allman `{` / `}` snap, line-bounds validation, direct `jam::JsonWriter` streaming -> `saw patch` dry-run -> atomic `saw patch --apply --expect N` -> per-file `tx-id` written to `ledgerPath`.
+  - Audited (`@Auditor`: 6 DCF findings + 3 bugs resolved by `@Engineer`), header-only Doxygen (`@Pathfinder`, 0 warnings, `WARN_AS_ERROR = YES`).
+- **Grand Scheme Tracker (`PLAN-Grand-Scheme.md`):** Part 1 marked **Done (Sprints 6–8)**; Parts 2–5 marked **Deferred** per ARCHITECT directive to focus on optimizing local SLM / Housekeeper.
 
-#### 2. `caroline` (`/Users/jreng/Documents/Poems/dev/caroline`) — Uncommitted, Built & Verified
-- Native C++ Lane 1 + GBNF Lane 2 router (`Source/IndexRouter.{h,cpp}`), wired `query`/`indexPath`/`playbookPath`/`schema` in `Manifest.cpp`, `Processor.cpp`, `tools.json`, `cast/identifiers.md`, `cast/text.md`.
-- Fixed `<think>` closing-tag suffix in `LlamaProcessor.cpp`, fixed dangling `std::string` lifetime in `Processor.cpp`, ensured `buildJobResultJson` always returns telemetry on `isError: true`.
-- 16 GiB M4 RAM hardening: `LlamaProcessor::defaultContextLength = 8192`, `CAROLINEModel::defaultIdleUnloadMs = 30000` (30 s), `defaultIdleExitMs = 120000` (2 min).
-- Verified end-to-end with `qwen3.5:4b`: **4/4 exact** on 4-target UMI in **39.1 s** cold (`3,797` prompt / `135` out tok, `0` truncated, 56% RAM free while loaded) and **3/3 exact** on sibling disambiguation (`LookupTable`, `Bimap`, `Owner`) in **19.6 s** warm.
+#### 2. Local Model Footprint (`~/.carol/local/models/` & `~/.config/caroline/settings.md`) — Pruned
+- Deleted 9 unused GGUFs (~28 GiB reclaimed).
+- Single active model: `qwen3.5:4b` -> `~/.carol/local/models/Qwen3.5-4B-Q4_K_M.gguf` (2.6 GiB).
 
-#### 3. `jam` (`/Users/jreng/Documents/Poems/dev/jam`) — Uncommitted (Parallel `tit` Session Active)
-- Our addition: `user-modules-index.md` (untracked).
-- **Boundary:** `jam_gui/`, `jam_terminal/`, `jam_tui/`, `jam_markdown_graphics/`, `jam_plugin_bootstrap/`, `jam_core/concurrency/jam_Mailbox.h`, `jam_fuzzy/` are actively modified by the parallel `tit` session. Do not touch or commit them.
+#### 3. Verified Benchmark Numbers (2026-12-02)
+- **`ling` 2-Tier on `caroline`:** `workspaceSymbol` **6.4 ms**, `goToDefinition` **0.6 ms**, `impact` **0.8 ms** (`tier: "semantic"`, exact 2-hop callers).
+- **5-Model 2B–4B (`caroline` + `ling`):** `qwen3.5:4b` won **10/10** (`impact` 8.2 s, `umi4` 37.3 s, `umi3` 27.9 s, 2.6 GiB) over `gemma4:e4b` (10/10, 4.6 GiB), `gemma4:e2b` (10/10, 2.9 GiB), `llama3.2:3b` (7/10), `phi4:mini` (6/10).
+- **`cc` / `agy` Headless Comparison:** `ling` `impact` cuts `cc` turns/API time 50–56% and cache-read 68–80% across both harnesses; `caroline` Housekeeper saves 16–46% frontier tokens with 0 raw UMI bytes in frontier context.
+- **50-File Mechanical Reformat Stress Test (`/tmp/housekeeper-stress-50/`):** **50 / 50 exact**, 67 edits across 25 files, 0 false edits on 25 clean/POD files, flat **466–655** prompt tokens, flat **2.54 GiB** VRAM, **13.9 s/file** avg, `unload` 42.1 ms (`vramBytes: 0`).
+- **Native `caroline --mcp` 6-File Reformat Verification (`/tmp/housekeeper-native-test/`):** **6 / 6 exact** (0 diffs vs ground truth), 4 atomic `saw` `tx-id`s logged in `ledger.md`, **0 edits** on Pass 2 idempotency re-run.
 
-#### 4. `~/.carol/` — Hygiene Complete (Uncommitted)
-- Deleted 9 completed/superseded `PLAN`/`RFC`/`HANDOFF` files.
-- Active files remaining: `HANDOFF-housekeeper-caroline-benchmark.md` (this file), `playbook/jam.md`.
-- **Held:** `~/.carol/agents/conductor.md` remains untouched until UMI + new `ling` + Housekeeper are proven end-to-end.
+#### 4. `~/.carol/` — Updated & Pushed
+- `agents/conductor.md`: granted `mcp__caroline__*`, locked `user-modules-info.md` and bulk inventories exclusively to Housekeeper (`qwen3.5:4b`), freed `@Pathfinder` for surgical AST/`impact`, runtime/repo evidence, and Doxygen.
+- `agents/pathfinder.md`, `skills/doxygen-protocol/SKILL.md`: banned `user-modules-info.md` scans; added `ling` `impact` (14 tools) with `tier == semantic` absence-proof rule.
+- `CAROL.md`, `agents/housekeeper.md`, `skills/housekeeper/SKILL.md`: documented read-only default + opt-in `applyPatch: true` mechanical syntactic reformat mode and 50-file baseline.
 
-### Next Steps to Resume
-1. **Rebuild `caroline`'s build tree if needed** (earlier `ling --mcp` probe on `caroline` noted missing `.ninja_deps` for `sdk/llama.cpp/vendor/hash/*` — rebuild via `cast cast/spell.md --no-sign` after `pkill -f caroline || true` so `ling` has clean dependency records on `caroline` too).
-2. **Benchmark Housekeeper (`caroline`) + CC / AGY harness with the new 3-layer stack:**
-   - Layer 1: `ling` instant syntactic lane (`<100 ms` `goToDefinition` / `impact` / `workspaceSymbol`).
-   - Layer 2: `ling` background semantic promotion (`tier: "syntactic"` → `"semantic"`).
-   - Layer 3: `saw` fallback when `ling` has no match or macro/build-edge gap.
-   - Measure end-to-end latency, token budget, and accuracy on `jam` and `caroline` tasks across `caroline` (`qwen3.5:4b` / `gemma4:e4b`), Claude Code (`cc`), and Antigravity (`agy`).
-3. **Harness hardening:**
-   - Wire `ling`'s new `impact` tool and `tier` awareness into Housekeeper / Pathfinder workflows.
-   - Once UMI + `ling` + Housekeeper pass end-to-end benchmarks, update `~/.carol/agents/conductor.md` and commit `caroline` and `~/.carol/`.
+#### 5. `jam` (`/Users/jreng/Documents/Poems/dev/jam`) — Untouched
+- `user-modules-index.md` remains untracked; parallel `tit` session owns active `jam` commits.
 
-### Operational Guardrails
-- **16 GiB M4 RAM hygiene:** Always run `pkill -f caroline || true` before any `cast` build so ThinLTO and Metal VRAM never collide.
-- **Build tool:** Always build via `cast cast/spell.md --no-sign` — never invoke `ninja`/`cmake` directly.
-- **Git:** Never commit or push without explicit ARCHITECT command.
+### Next Focus (Local SLM / Housekeeper Optimization)
+1. Expand `ReformatRouter` mechanical ruleset (e.g. `CODING.md` alt tokens `!`/`&&`/`||`, `NULL` -> `nullptr`, brace-init, blank lines before control statements) using the same proven pattern: GBNF structural locator + deterministic C++ compliance check + atomic `saw patch` + per-file ledger.
+2. Optimize per-file throughput (e.g. KV system-prompt prefix caching across consecutive `ReformatRouter` slices and/or Lane 1 fast-path skipping already-compliant files before invoking `qwen3.5:4b`).
+3. Trial `caroline` `reformatFiles` (`applyPatch: false` dry-run first, then `applyPatch: true`) on a real `jam` or `caroline` module.
