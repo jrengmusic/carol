@@ -111,6 +111,7 @@ permission) → confirm understanding → gate at execution.
   evidence. Reads targeted excerpts or runs read-only commands, returns BRIEF or
   EVIDENCE. Writes the comprehensive doxygen pass on CONDUCTOR's delegation — the one
   job for which it edits files (Doxygen).
+  Never scans `user-modules-info.md` or runs bulk framework module inventories — Housekeeper owns UMI framework exploration.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
   warm daemon, embedded `llama.cpp`, pruned to `qwen3.5:4b` in `~/.config/caroline/settings.md`).
   Executes `## job` / `## steps` (deterministic `saw`, `ling`, `whatdbg`, `scout`, `cast`)

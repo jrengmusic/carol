@@ -42,14 +42,19 @@ The core module header includes it (`jam_core.h`, `kuassa_core.h`).
 ## Order
 
 1. Read the CONTRACT: `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, `~/.carol/NAMES.md`.
-2. Read the core module of the project's framework: `jam_core` or `kuassa_core`.
+2. For JAM objectives, **Step 1 is Housekeeper (`mcp__caroline__run`)**, before reading `jam_core` or any JAM module headers.
+   - CONDUCTOR calls `mcp__caroline__run` (`housekeeper` skill, `model: "qwen3.5:4b"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`).
+   - CONDUCTOR reads only the returned JSON/report to shortlist the exact `jam_*` modules and `jam::` types, then calls `mcp__caroline__unload`.
+   - Hooks deny direct reads of `user-modules-info.md` by CONDUCTOR, `@Pathfinder`, or `@Auditor`. `caroline` owns `user-modules-info.md` exclusively.
+   - `@Pathfinder` then reads only the shortlisted module headers, Doxygen XML, and `ling` AST (`findReferences` / `impact`) for Layers 2-5.
+3. Read the core module of the project's framework: `jam_core` or `kuassa_core`.
    - Read the core module header. It lists every submodule that the core gives.
    - Read the core Identifier vocabulary: `cast/core.md`.
    - Every module and every project of the framework uses the core. Thus the core comes first.
-3. Read each other module of the framework that the objective touches, in the same way.
-4. Read JUCE, the building block below the framework (CODING.md "Use the framework API
+4. Read each other module of the framework that the objective touches, in the same way.
+5. Read JUCE, the building block below the framework (CODING.md "Use the framework API
    fully").
-5. Read the project: its doxygen index, and the files that the objective touches.
+6. Read the project: its doxygen index, and the files that the objective touches.
 
 Each read follows the doxygen-protocol skill: the index, then the compound XML, then the LSP
 tool, then the code at file:line.
@@ -134,9 +139,18 @@ A need with no API.
 
 ## Users
 
-- **CONDUCTOR** builds the inventory before the PLAN, through @Pathfinder (plan-writer step
-  4). The PLAN holds the five tables in its `## Framework Inventory` section.
+- **CONDUCTOR** runs Housekeeper (`mcp__caroline__run` with `housekeeper` skill,
+  `model: "qwen3.5:4b"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`,
+  `playbookPath: /Users/jreng/.carol/playbook/jam.md`) as Step 1 for JAM objectives, reads
+  only the returned JSON/report to shortlist the exact `jam_*` modules and `jam::` types, and
+  calls `mcp__caroline__unload`.
+- **CONDUCTOR** builds the inventory before the PLAN, through `@Pathfinder` (plan-writer step
+  4). `@Pathfinder` reads only the shortlisted module headers, Doxygen XML, and `ling` AST
+  (`findReferences` / `impact`) for Layers 2-5. The PLAN holds the five tables in its
+  `## Framework Inventory` section.
 - **CONDUCTOR** quotes the rows of each step in its Engineer delegation. Step validation
   checks the code against those rows.
 - **Auditor** builds its own inventory with this protocol, before it reads the PLAN
   inventory or the code. Then it compares the two (auditor.md, Framework Inventory).
+- **Hook enforcement** denies direct reads of `user-modules-info.md` by CONDUCTOR,
+  `@Pathfinder`, or `@Auditor`. `caroline` owns `user-modules-info.md` exclusively.

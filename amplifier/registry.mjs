@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { StdioMcpClient } from './stdio-client.mjs';
 import { LOCAL_RUNNER_TOOLS, LocalRunner } from './local-runner.mjs';
+import { getRunDenial } from '../claude/hooks/saw-gate.mjs';
 
 const LING_MANIFEST = 'project-info.md';
 const AUTO_APPROVE_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
@@ -130,6 +131,11 @@ export class ToolRegistry {
 
     if (readOnly && (sawArgs.includes('--apply') || isUndoMutate)) {
       throw new Error('saw_read: mutating arguments are not allowed (use saw_run)');
+    }
+
+    const denial = getRunDenial(sawArgs, false, true);
+    if (denial) {
+      throw new Error(denial);
     }
 
     return { ...args, directory: resolvedDir };

@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import {
   getExcerptBlocks,
   getGuardedCommand,
+  getReadDenial,
   getReportDenial,
   getRunDenial,
   getShellDenial,
@@ -229,6 +230,8 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
+    const denial = getReadDenial(e.file_path)
+    if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
     await addContractRead($, e, outcome)
     return outcome

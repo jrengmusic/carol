@@ -52,6 +52,9 @@ const SAW_ROWS = [
 ]
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer, and Pathfinder in a doxygen task, run saw with --apply. Report what must change.'
+const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-info\.md(?::\d+(?:-\d+)?)?$/
+const USER_MODULES_INFO_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
+export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md are denied. Use Housekeeper (mcp__caroline__run with query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md) instead.'
 const EXCERPT_MISSING_GATE = 'The report cites file lines and holds no excerpt block. Run saw MCP with arguments ["excerpt", "<absolute path>:<A>-<B>", ...] for every cited target, and put its output in the report exactly as saw printed it: each ## header and every numbered line. Use no paraphrase.'
 const EXCERPT_CHANGED_GATE = 'These excerpt blocks differ from the output of saw. Copy each one again exactly as saw printed it, the ## header and every numbered line, or remove it:'
 
@@ -140,9 +143,18 @@ export function getGuardedCommand(command, isSubagent) {
   return functions.join('') + command
 }
 
+// The denial text of a direct file read, or undefined.
+export function getReadDenial(filePath) {
+  return USER_MODULES_INFO_PATTERN.test(String(filePath ?? '')) ? USER_MODULES_INFO_GATE : undefined
+}
+
 // The denial text of a saw MCP call, or undefined.
 export function getRunDenial(args, isSubagent, canApply) {
-  return isSubagent && !canApply && args.includes('--apply') ? APPLY_GATE : undefined
+  const list = Array.isArray(args) ? args.map(String) : []
+  if (USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
+    return USER_MODULES_INFO_GATE
+  }
+  return isSubagent && !canApply && list.includes('--apply') ? APPLY_GATE : undefined
 }
 
 // header -> numbered lines, for each excerpt block of the text.

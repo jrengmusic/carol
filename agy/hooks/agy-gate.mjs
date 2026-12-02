@@ -198,6 +198,11 @@ async function handlePreToolUse(gate, payload, state) {
   if (toolName === 'edit_file') return { decision: 'deny', reason: gate.getToolDenial('Edit', SAW_MCP_TOOL) }
   if (toolName === 'write_file') return { decision: 'deny', reason: gate.getToolDenial('Write', SAW_MCP_TOOL) }
   if (toolName === 'grep_search') return { decision: 'deny', reason: gate.getToolDenial('grep', SAW_MCP_TOOL) }
+  if (toolName === 'read_file' || toolName === 'Read') {
+    const denial = gate.getReadDenial(args.Path ?? args.file_path)
+    if (denial !== undefined) return { decision: 'deny', reason: denial }
+    return { decision: 'allow' }
+  }
 
   if (toolName === 'send_message') {
     const denial = getReportDenial(gate, payload, state, meta, String(args.Message || ''))

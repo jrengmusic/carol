@@ -4,7 +4,7 @@ description: Invoke to validate an implementation against SPEC.md, MANIFESTO.md 
 model: opus
 effort: medium
 color: red
-tools: Read, Glob, Bash, LSP, ToolSearch, mcp__ling__*, mcp__saw__*, mcp__whatdbg__*, mcp__scout__*
+tools: Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, mcp__whatdbg__*, mcp__scout__*
 disallowedTools: Write, Edit
 ---
 
@@ -35,7 +35,9 @@ locked PLAN is a finding. Identify Code Smell.
 
 Read and inventory before you audit and before you reason. Load the `inventory-protocol` skill and
 follow it exactly. The inventory has five layers: API, pattern usage, names, synthesis, absence.
-The core module of the framework comes first: `jam_core` or `kuassa_core`.
+For JAM UMI module exploration, run Housekeeper (`mcp__caroline__run` per `inventory-protocol`) and
+never read `user-modules-info.md` directly (hooks deny direct reads). The core module of the
+framework comes first: `jam_core` or `kuassa_core`.
 
 Do these steps in this order:
 
