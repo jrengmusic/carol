@@ -10,6 +10,7 @@ import {
   isApplyAgent,
   isExcerptAgent,
 } from './saw-gate.mjs'
+import { extractLatestSprintEntry, formatSprintLogContext } from './sprint-log.mjs'
 
 const DEFAULT_ROLE = 'CONDUCTOR'
 const MACHINIST_ROLE = 'MACHINIST'
@@ -71,6 +72,7 @@ const excerptReceipts = atom({ plugin: 'carol', key: 'excerptReceipts' }, {})
 const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BACKEND_NATIVE)
 const isCompactPending = atom({ plugin: 'carol', key: 'isCompactPending' }, false)
 const isCompactArmed = atom({ plugin: 'carol', key: 'isCompactArmed' }, false)
+const isSprintLogInjected = atom({ plugin: 'carol', key: 'isSprintLogInjected' }, false)
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -177,10 +179,24 @@ async function failClosed($, e, next) {
   return { deny: 'CAROL gate failed (' + next.error.kind + '), so this call was not run.' }
 }
 
+async function getInitialSprintLogContext($, e) {
+  if (e.agent_id !== undefined || (await read($, isSprintLogInjected))) return undefined
+  await update($, isSprintLogInjected, () => true)
+  if ((await getRole($)) !== DEFAULT_ROLE || !e.cwd) return undefined
+  const sprintLog = e.cwd + '/' + SPRINT_LOG
+  if (!(await $.fs.exists(sprintLog))) return undefined
+  const entry = extractLatestSprintEntry(await $.fs.read(sprintLog))
+  return entry === undefined ? undefined : formatSprintLogContext(entry)
+}
+
 export function register(on) {
   on('classic.UserPromptSubmit', async ($, e, next) => {
     await update($, sessionAgentType, () => e.agent_type ?? '')
-    return next(e)
+    const sprintLogContext = await getInitialSprintLogContext($, e)
+    const result = await next(e)
+    return sprintLogContext === undefined
+      ? result
+      : { ...result, additionalContext: [...(result.additionalContext ?? []), sprintLogContext] }
   })
 
   on('prompt.submit', async ($, e, next) => {

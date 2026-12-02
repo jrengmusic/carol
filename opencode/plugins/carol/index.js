@@ -1,7 +1,8 @@
-import { existsSync, statSync, watch } from 'node:fs'
+import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { getGuardedCommand, isApplyAgent, isExcerptAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   GOPLAN_COMMAND_PATTERN,
   CONTRACT_GATE,
@@ -40,6 +41,7 @@ const SHELL_TOOL = 'shell'
 const WINDOWS_PLATFORM = 'win32'
 const OUTPUT_STYLE_KEY = 'carol.output-style'
 const SESSION_START_KEY = 'carol.session-start'
+const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
   return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set() }
@@ -85,12 +87,21 @@ export default {
       return existsSync(sprintLog) && statSync(sprintLog).mtimeMs > sinceMs
     }
 
-    async function startSession(sessionID) {
+    function readLatestSprintLogContext(session) {
+      if (getRole(session) !== DEFAULT_ROLE) return undefined
+      const sprintLog = path.join(session.location?.directory ?? ctx.location.directory, SPRINT_LOG)
+      if (!existsSync(sprintLog)) return undefined
+      const entry = extractLatestSprintEntry(readFileSync(sprintLog, 'utf8'))
+      return entry === undefined ? undefined : formatSprintLogContext(entry)
+    }
+
+    async function startSession(session) {
       const entries = [
         [OUTPUT_STYLE_KEY, readOutputStyle(root)],
         [SESSION_START_KEY, readSessionStart(root)],
+        [SPRINT_LOG_KEY, readLatestSprintLogContext(session)],
       ].filter(([, value]) => value !== undefined)
-      await Promise.all(entries.map(([key, value]) => ctx.session.instructions.entry.put({ sessionID, key, value })))
+      await Promise.all(entries.map(([key, value]) => ctx.session.instructions.entry.put({ sessionID: session.id, key, value })))
     }
 
     async function getQuestionDenial(event) {
@@ -219,7 +230,7 @@ export default {
       if (session.parentID !== undefined) return
       const state = getState(session.id)
       if (!state.isStarted) {
-        await startSession(session.id)
+        await startSession(session)
         state.isStarted = true
       }
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text

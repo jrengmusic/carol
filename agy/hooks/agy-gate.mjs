@@ -81,7 +81,8 @@ function loadState(conversationId) {
     lastUserInput: '',
     contractReads: [],
     isDoxygenDelegated: false,
-    isReportReturned: false
+    isReportReturned: false,
+    isSprintLogInjected: false
   }
 }
 
@@ -156,8 +157,9 @@ function isSprintLogNewer(cwd, armedAtMs) {
   return fs.statSync(logPath).mtimeMs > armedAtMs
 }
 
-function handlePreInvocation(payload, state) {
+async function handlePreInvocation(sprintLog, payload, state) {
   const userInput = String(payload.lastUserInput || '')
+  let isStateDirty = false
   if (userInput && userInput !== state.lastUserInput) {
     state.lastUserInput = userInput
     if (NO_GATE_PATTERN.test(userInput)) {
@@ -166,9 +168,26 @@ function handlePreInvocation(payload, state) {
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
     state.isReportReturned = false
-    saveState(payload.conversationId, state)
+    isStateDirty = true
   }
-  return {}
+  let output = {}
+  if (userInput && !state.isSprintLogInjected) {
+    state.isSprintLogInjected = true
+    isStateDirty = true
+    const meta = await getConversationMeta(payload)
+    if (!meta.isSubagent && getRole() === DEFAULT_ROLE) {
+      const cwd = payload.cwd || payload.workspacePaths?.[0] || ''
+      const logPath = cwd ? path.join(cwd, SPRINT_LOG) : ''
+      if (logPath && fs.existsSync(logPath)) {
+        const entry = sprintLog.extractLatestSprintEntry(fs.readFileSync(logPath, 'utf8'))
+        if (entry !== undefined) {
+          output = { injectSteps: [{ systemMessage: { systemMessage: sprintLog.formatSprintLogContext(entry) } }] }
+        }
+      }
+    }
+  }
+  if (isStateDirty) saveState(payload.conversationId, state)
+  return output
 }
 
 async function handlePreToolUse(gate, payload, state) {
@@ -309,12 +328,13 @@ process.stdin.on('data', (chunk) => { raw += chunk })
 process.stdin.on('end', async () => {
   try {
     const gate = await import('../../claude/hooks/saw-gate.mjs')
+    const sprintLog = await import('../../claude/hooks/sprint-log.mjs')
     const payload = JSON.parse(raw || '{}')
     const state = loadState(payload.conversationId)
     const event = payload.hookEventName || ''
     let output = {}
 
-    if (event === 'PreInvocation') output = handlePreInvocation(payload, state)
+    if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, payload, state)
     else if (event === 'PreToolUse') output = await handlePreToolUse(gate, payload, state)
     else if (event === 'PostToolUse') output = handlePostToolUse(payload, state)
     else if (event === 'Stop') output = handleStop(payload, state)
