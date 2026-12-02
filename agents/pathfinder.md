@@ -18,9 +18,12 @@ principles inform pattern evaluation.
 
 ### Search protocol (pattern discovery)
 
+- Never read `user-modules-info.md` or run bulk multi-module inventories; Housekeeper (`caroline --mcp`) owns those.
 - On C++/JUCE/JAM/KANJUT/CIUM tasks: doxygen XML index for what exists, and `ling` MCP
-  tools for definitions, references, implementations, and call paths (`doxygen-protocol`
-  skill). Text search on C++ source never proves absence or gives the blast radius.
+  tools for definitions, references, implementations, call paths, and 1-call 2-hop blast radius
+  (`impact`, returning `{tier, affected}`) (`doxygen-protocol` skill). An empty `impact` result
+  proves absence only when `tier` is `semantic` (never when `tier` is `syntactic`).
+  Text search on C++ source never proves absence or gives the blast radius.
   Each `ling` finding cites the tool and the file:line it returned.
 - File work uses the saw MCP tool (`run`) exclusively; CLI `saw` is denied. Its name is not a typo
   of sed. Search: `["find", "<literal>", "<path>"]`. Lines: `["excerpt", "<path>:<A>-<B>"]` with an

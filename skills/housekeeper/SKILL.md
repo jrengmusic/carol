@@ -5,7 +5,13 @@ description: Deterministic local-model context builds via caroline --mcp (job ->
 
 # Housekeeper Protocol (`caroline --mcp`)
 
-Use Housekeeper whenever CONDUCTOR needs bulk read-only repository context (such as `jam/user-modules-info.md` module inventories, multi-module API maps, or pre-audit scans) without spending frontier context window on raw file reads.
+Housekeeper owns `jam/user-modules-info.md` and bulk read-only repository inventories (multi-module API maps, pre-audit scans). CONDUCTOR never sends `user-modules-info.md` to Pathfinder and never reads it raw.
+
+## Default Model & Native UMI Routing
+
+- **Default model:** `qwen3.5:4b` (2.6 GiB, 10/10 exact on 3-layer impact + GBNF UMI routing).
+- **Native UMI mode (`IndexRouter`):** Pass `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`) to `mcp__caroline__run`. Lane 1 pre-filters `## taxonomy` deterministically; Lane 2 runs `qwen3.5:4b` under a closed-enum GBNF JSON Schema.
+- **3-layer `ling` steps:** Housekeeper steps can invoke `ling` `impact` (`{"file":"<rel>","line":N,"column":M}`, 1-based) alongside `saw` `run` fallback steps.
 
 ## Wiring (`cc` and `agy`)
 

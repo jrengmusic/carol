@@ -13,7 +13,8 @@ Two sources answer every symbol question. Text search answers none.
 |----------|--------|
 | What exists: modules, classes, members, API prose | Doxygen XML |
 | Where a symbol is defined | `ling` MCP `goToDefinition` |
-| Who uses a symbol: the blast radius | `ling` MCP `findReferences` |
+| Who uses a symbol: direct references | `ling` MCP `findReferences` |
+| Transitive 2-hop blast radius (callers and referencing declarations) | `ling` MCP `impact` (`{tier, affected}`) |
 | Who calls a function, and what it calls | `ling` MCP `prepareCallHierarchy`, then `incomingCalls` or `outgoingCalls` |
 | Which classes implement a virtual function | `ling` MCP `goToImplementation` |
 | Where a name is, when only the name is known | `ling` MCP `workspaceSymbol`, with `query` set to the name |
@@ -37,7 +38,7 @@ Doxygen prose can be stale. The code is the source of truth.
 
 ## `ling` MCP tool use
 
-- Check each tool's schema (`ling --mcp` exposes 13 read-only AST tools: `goToDefinition`,
+- Check each tool's schema (`ling --mcp` exposes 14 read-only AST tools: `goToDefinition`, `impact`,
   `findReferences`, `hover`, `completion`, `goToImplementation`, `prepareCallHierarchy`,
   `incomingCalls`, `outgoingCalls`, `documentSymbol`, `switchSourceHeader`, `inlayHint`,
   `diagnostics`, `workspaceSymbol`).
@@ -45,6 +46,7 @@ Doxygen prose can be stale. The code is the source of truth.
 - An absence claim cites an empty `findReferences` or `workspaceSymbol` result, and the
   call that gave it.
 - The `ling` MCP server is read-only. Ignore compiler/LSP diagnostics: CAROL.md Build Environment.
+- `impact` returns `{tier, affected}`: an empty result proves absence only when `tier` is `semantic` (never while `tier` is `syntactic`).
 - ling answers for the project whose `project-info.md` is in the session folder. A
   framework file (JAM, KANJUT, CIUM) gets an answer when a unit of that project
   compiles it. When a `ling` result on a framework file is empty or wrong, report it

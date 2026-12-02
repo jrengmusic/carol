@@ -33,4 +33,16 @@ Deterministic local-model worker executed by the `caroline` daemon (`caroline --
 | `qwen3.5:4b` | 2603 | 2324 / 0 | 640 | 37.9 s | Clean 4/4 (exact deps, types, file:line refs) |
 | `qwen3.5:9b` | 5417 | 2324 / 0 | — | >60 s | Clean 4/4 |
 | `gemma4:e2b` | 2947 | 2654 / 180 | 334 | 13.9 s | 3/4 types (dropped `ModelContextClient`/`Server`), 4/4 deps, 0 hallucinations |
-| `gemma4:e4b` | 4731 | 2654 / 180 | 345 | 25.1 s | **Clean 4/4 (recommended)** — fastest 4/4 model, concise, KV cache reuse |
+| `gemma4:e4b` | 4731 | 2654 / 180 | 345 | 25.1 s | Clean 4/4, concise, KV cache reuse |
+
+## Measured 3-Layer + GBNF UMI Baseline (2026-12-02, `caroline 0.1.0` + `ling 0.0.1`)
+
+| Model | GGUF | `impact` (3-layer) | `umi4` (4-req GBNF) | `umi3` (3-sibling GBNF) | Score |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **`qwen3.5:4b` (default)** | 2.6G | **8.2 s** (3/3) | **37.3 s** (4/4) | **27.9 s** (3/3) | **10/10** |
+| `gemma4:e4b` | 4.6G | 12.6 s (3/3) | 45.5 s (4/4) | 35.1 s (3/3) | **10/10** |
+| `gemma4:e2b` | 2.9G | 9.1 s (3/3) | 50.5 s (4/4) | 34.7 s (3/3) | **10/10** |
+| `llama3.2:3b` | 1.9G | 7.6 s (3/3) | 12.0 s (1/4) | 14.4 s (3/3) | 7/10 |
+| `phi4:mini` | 2.3G | 9.7 s (3/3) | 31.1 s (3/4) | 24.2 s (0/3) | 6/10 |
+
+- **Exclusive UMI boundary:** Housekeeper owns `jam/user-modules-info.md` via native `IndexRouter` (`query` + `indexPath` + `playbookPath`). Pathfinder never reads `user-modules-info.md`.
