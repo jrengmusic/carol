@@ -1,6 +1,6 @@
 ---
 name: plan-writer
-description: Writes PLAN-[objective].md at the project root - a BLESSED-compliant incremental execution plan. Load it whenever /goplan runs or ARCHITECT asks ORACLE or COUNSELOR for a plan. Gives the reading steps, the fixed structure, and the plan rules, so no agent reads an old plan for style. The skill writes the plan only. It never executes it.
+description: Writes PLAN-[objective].md at the project root - a BLESSED-compliant incremental execution plan. Load it whenever /goplan runs or ARCHITECT asks ORACLE or CONDUCTOR for a plan. Gives the reading steps, the fixed structure, and the plan rules, so no agent reads an old plan for style. The skill writes the plan only. It never executes it.
 ---
 
 # Plan Writer
@@ -15,8 +15,8 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 
 ## What the plan is
 
-- It is an executable artifact. COUNSELOR executes it with @Engineer, validates each step, and runs @Auditor once at the end.
-- ORACLE writes a plan and never executes it. COUNSELOR writes a plan with `/goplan`, and ARCHITECT's approval of that plan is the `/go`: COUNSELOR then executes it.
+- It is an executable artifact. CONDUCTOR executes it with @Engineer and validates each step. Without explicit `no gate`, CONDUCTOR stops after implementation for ARCHITECT's runtime test before running @Auditor. Under explicit `no gate`, CONDUCTOR runs through @Auditor, doxygen, and `/log`.
+- ORACLE writes a plan and never executes it. CONDUCTOR writes a plan with `/goplan`, and ARCHITECT's approval of that plan is the `/go`: CONDUCTOR then executes it.
 - Writing a PLAN is gated (CAROL.md Decision Gate). The author presents the plan, and ARCHITECT locks it.
 
 ## Steps
@@ -47,10 +47,10 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 [The five tables of the inventory-protocol skill, in its order: API, Pattern usage, Names, Synthesis, Absence. Each row cites file:line or compound XML, and names the step that uses it.]
 
 ## Validation Gate
-Each step is validated by COUNSELOR before proceeding to the next — against
+Each step is validated by CONDUCTOR before proceeding to the next — against
 MANIFESTO.md (BLESSED), NAMES.md, ~/.carol/CODING.md, and the locked PLAN decisions
-(no deviation, no scope drift). @Auditor runs ONCE, after the final step, covering
-the whole sprint — never per step.
+(no deviation, no scope drift). @Auditor runs ONCE — never per step — after ARCHITECT's
+runtime report (or at once after the final code step under explicit `no gate`).
 
 ## Steps
 
@@ -58,7 +58,7 @@ the whole sprint — never per step.
 **Scope:** [files/modules affected]
 **Action:** [precise instruction for @Engineer]
 **Inventory:** [the Framework Inventory rows this step uses — API, pattern, name family, synthesis]
-**Validation:** [what COUNSELOR checks — must cover MANIFESTO.md, NAMES.md, ~/.carol/CODING.md, the Inventory rows of this step, and locked PLAN decisions]
+**Validation:** [what CONDUCTOR checks — must cover MANIFESTO.md, NAMES.md, ~/.carol/CODING.md, the Inventory rows of this step, and locked PLAN decisions]
 
 ### Step 2: [Title]
 ...

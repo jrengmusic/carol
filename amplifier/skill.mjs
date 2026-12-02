@@ -2,66 +2,140 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const REFERENCE_FILES = [
-  { src: 'CAROL.md', dst: 'CAROL.md', summary: 'CAROL protocol, Ground of Truth, DCF, gates, scope, and instruction hierarchy.' },
-  { src: 'agents/telecaster.md', dst: 'telecaster.md', summary: 'TELECASTER solo remote role, tool discipline, and shell boundary.' },
-  { src: 'agents/engineer.md', dst: 'engineer.md', summary: 'ENGINEER implementation discipline: API-First, Fix Discipline, and Three-Case BLESSED Violation Protocol.' },
-  { src: 'commands/audit.md', dst: 'audit.md', summary: 'Comprehensive sprint audit scope, clean sweep, and post-audit doxygen pass.' },
-  { src: 'agents/auditor.md', dst: 'auditor.md', summary: 'AUDITOR QA/QC protocol: Finding Validity, Lean 300/30/3, Data Flow, Framework API, and Names.' },
-  { src: 'skills/inventory-protocol/SKILL.md', dst: 'inventory-protocol.md', summary: 'Pre-plan and pre-audit five-layer Framework Inventory protocol.' },
-  { src: 'skills/doxygen-protocol/SKILL.md', dst: 'doxygen-protocol.md', summary: 'Doxygen XML + ling AST symbol lookup order, index locations, and regeneration commands.' },
-  { src: 'skills/doxygen-writer/SKILL.md', dst: 'doxygen-writer.md', summary: 'Post-audit C++ header doxygen rules, tags, mechanics, and zero-warnings gate.' },
-  { src: 'skills/commit-writer/SKILL.md', dst: 'commit-writer.md', summary: 'Commit message format: one-line objective subject, bulleted rationale list, no file names, no AI attribution.' },
-  { src: 'commands/log.md', dst: 'log.md', summary: 'Sprint logging protocol: commit message in chat, carol/SPRINT-LOG.md entry format, and DEBT.md hygiene drain.' },
-  { src: 'commands/go.md', dst: 'go.md', summary: '/go execution discipline: always-on CONTRACT, Step Gate, and plan tracking.' },
-  { src: 'commands/handoff.md', dst: 'handoff.md', summary: '/handoff protocol: commit message in chat, then the handoff entry per handoff-writer.' },
-  { src: 'skills/handoff-writer/SKILL.md', dst: 'handoff-writer.md', summary: 'Handoff entry destination, fixed structure, and evidence rules.' },
-  { src: 'skills/architecture-writer/SKILL.md', dst: 'architecture-writer.md', summary: 'ARCHITECTURE.md source rule, fixed structure, and evidence rules.' },
-  { src: 'output-styles.md', dst: 'output-styles.md', summary: 'CAROL communication rules (terse chat, lossless documents) and ASD-STE100 standard.' },
-  { src: 'MANIFESTO.md', dst: 'MANIFESTO.md', summary: 'BLESSED engineering principles.' },
-  { src: 'CODING.md', dst: 'CODING.md', summary: 'Code contract and C++17/JUCE rules.' },
-  { src: 'NAMES.md', dst: 'NAMES.md', summary: 'Naming contract and Rule -1 checks.' }
+const CONTRACT_FILES = [
+  { src: 'CAROL.md', dst: 'contract/CAROL.md', summary: 'CAROL protocol, Ground of Truth, DCF, gates, scope, and instruction hierarchy.' },
+  { src: 'ARCHITECT.md', dst: 'contract/ARCHITECT.md', summary: 'ARCHITECT profile, active projects, frameworks, and stack.' },
+  { src: 'output-styles.md', dst: 'contract/output-styles.md', summary: 'CAROL communication rules (terse chat, lossless documents) and ASD-STE100 standard.' },
+  { src: 'MANIFESTO.md', dst: 'contract/MANIFESTO.md', summary: 'BLESSED engineering principles.' },
+  { src: 'CODING.md', dst: 'contract/CODING.md', summary: 'Code contract and C++17/JUCE rules.' },
+  { src: 'NAMES.md', dst: 'contract/NAMES.md', summary: 'Naming contract and Rule -1 checks.' },
+  { src: 'LANGUAGE.md', dst: 'contract/LANGUAGE.md', summary: 'Language and framework adaptations.' },
+  { src: 'ODE.md', dst: 'contract/ODE.md', summary: 'ODE to Joy problem-reframing protocol.' }
 ];
 
-function buildSkillMarkdown() {
-  const refLines = REFERENCE_FILES.map(
-    (item) => `- \`references/${item.dst}\` - ${item.summary}`
-  ).join('\n');
+const AGENT_FILES = [
+  { src: 'agents/conductor.md', dst: 'agents/conductor.md', summary: 'CONDUCTOR primary lifecycle, Design by Contract Filter, delegation, and completion.' },
+  { src: 'agents/pathfinder.md', dst: 'agents/pathfinder.md', summary: 'Pathfinder specialist (discovery, verification, post-audit doxygen) — inject into @Pathfinder prompts.' },
+  { src: 'agents/engineer.md', dst: 'agents/engineer.md', summary: 'Engineer specialist (API-First, Fix Discipline, BLESSED implementation) — inject into @Engineer prompts.' },
+  { src: 'agents/auditor.md', dst: 'agents/auditor.md', summary: 'Auditor specialist (QA/QC, Finding Validity, Lean 300/30/3) — inject into @Auditor prompts.' },
+  { src: 'agents/librarian.md', dst: 'agents/librarian.md', summary: 'Librarian specialist (library-mode and domain-mode research) — inject into @Librarian prompts.' }
+];
+
+function extractDescription(filePath) {
+  const text = fs.readFileSync(filePath, 'utf8');
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) return '';
+  const desc = match[1].match(/^description:\s*(.+)$/m);
+  return desc ? desc[1].trim() : '';
+}
+
+function collectCommandFiles(carolDir) {
+  const commandsDir = path.join(carolDir, 'commands');
+  if (!fs.existsSync(commandsDir)) return [];
+  return fs.readdirSync(commandsDir)
+    .filter((name) => name.endsWith('.md'))
+    .sort()
+    .map((name) => {
+      const cmd = name.slice(0, -3);
+      const fullPath = path.join(commandsDir, name);
+      return {
+        cmd,
+        src: path.join('commands', name),
+        dst: `commands/${name}`,
+        summary: extractDescription(fullPath) || `/${cmd} command protocol.`
+      };
+    });
+}
+
+function collectSkillFiles(carolDir) {
+  const skillsDir = path.join(carolDir, 'skills');
+  if (!fs.existsSync(skillsDir)) return [];
+  return fs.readdirSync(skillsDir)
+    .sort()
+    .filter((name) => fs.existsSync(path.join(skillsDir, name, 'SKILL.md')))
+    .map((name) => {
+      const fullPath = path.join(skillsDir, name, 'SKILL.md');
+      return {
+        skill: name,
+        src: path.join('skills', name, 'SKILL.md'),
+        dst: `skills/${name}.md`,
+        summary: extractDescription(fullPath) || `${name} skill protocol.`
+      };
+    });
+}
+
+function buildSkillMarkdown(commands, skills) {
+  const contractLines = CONTRACT_FILES.map((item) => `- \`references/${item.dst}\` — ${item.summary}`).join('\n');
+  const agentLines = AGENT_FILES.map((item) => `- \`references/${item.dst}\` — ${item.summary}`).join('\n');
+  const commandLines = commands.map((item) => `- \`/${item.cmd}\` → \`references/${item.dst}\` — ${item.summary}`).join('\n');
+  const skillLines = skills.map((item) => `- \`${item.skill}\` → \`references/${item.dst}\` — ${item.summary}`).join('\n');
 
   return `---
 name: telecaster
-description: Activate the CAROL protocol, TELECASTER solo remote coder role, CAROL output style (terse chat, lossless documents, ASD-STE100), and BLESSED code contract. Trigger when ARCHITECT says "telecaster rock n roll".
+description: Full CAROL CONDUCTOR suite (all slash commands, skills, specialist roles, ARCHITECT profile, output style, and BLESSED code contract) for remote web AI clients connected via Amplifier MCP. Trigger when ARCHITECT says "CONDUCTOR rock n roll".
 ---
 
-# TELECASTER
+# Telecaster — CAROL CONDUCTOR (Remote Web)
 
-Bundle of the CAROL protocol, the TELECASTER solo remote coder role, ENGINEER implementation discipline, AUDITOR and audit protocols, doxygen skills, the CAROL output style, and the BLESSED code contract for ARCHITECT web sessions connected via MCP.
+Full-suite CAROL CONDUCTOR bundle for remote web AI clients (Gemini Web, Claude Web, ChatGPT Web) connected to ARCHITECT's local machine over Amplifier MCP. The primary role is **CONDUCTOR** — end-to-end identical to local CAROL (\`CAROL.md\` and \`agents/conductor.md\` govern in full).
 
 ## When to Use
 
-- Trigger when ARCHITECT says \`telecaster rock n roll\`.
-
-## Reference Files
-
-Load all bundled reference files on activation:
-
-${refLines}
+- Trigger when ARCHITECT says \`CONDUCTOR rock n roll\`.
 
 ## Activation Steps
 
-1. Acknowledge with: \`TELECASTER ready to Rock 'n Roll!\`
-2. Read the bundled reference files and establish context immediately.
-3. Read the active project's \`CLAUDE.md\` via \`saw_read\` to ground the workspace.
-4. Enforce \`references/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
+1. Reply: \`CONDUCTOR ready to Rock 'n Roll!\`
+2. Read the core contract, profile, and role files immediately:
+   - \`references/contract/CAROL.md\`
+   - \`references/contract/ARCHITECT.md\`
+   - \`references/contract/output-styles.md\`
+   - \`references/contract/MANIFESTO.md\`
+   - \`references/contract/CODING.md\`
+   - \`references/contract/NAMES.md\`
+   - \`references/agents/conductor.md\`
+3. Ground the active project immediately (\`CLAUDE.md\`, \`carol/SPRINT-LOG.md\`, and referenced files via \`@Pathfinder\` or \`saw_read\`).
+4. Enforce \`references/contract/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
 5. Wait for ARCHITECT approval at execution gates.
 
-## Gotchas
+## The Only Divergence (Web Clients)
 
-- Always dry-run \`saw_run\` edits before passing \`--apply --expect N\`.
-- Never write comments or doxygen pre-audit; run the doxygen pass only post-audit per \`references/doxygen-writer.md\`.
-- Run solo implementation per \`references/engineer.md\` and solo audits per \`references/audit.md\`, \`references/auditor.md\`, and \`references/inventory-protocol.md\`.
-- Use \`bash_run\` for local CLI commands (deps, \`cast\`, builds, tests); \`saw-gate.mjs\` blocks shell file tools, and \`CAROL.md\` Git/Build rules still govern.
-- Cite verifiable evidence (\`file:line\`, doc quote, compiler output, benchmark) for all technical claims and challenges.
+The workflow is identical to local CONDUCTOR with exactly two host-level divergences:
+
+1. **No subagent model or effort enforcement:** Web clients do not enforce frontmatter \`model:\` or reasoning effort on spawned subagents. Accept the host's subagent model and continue.
+2. **Primary-injected specialist roles:** Web hosts do not auto-load specialist definitions into subagents. Whenever CONDUCTOR delegates to a subagent via the task tool, CONDUCTOR MUST read the specialist's file from \`references/agents/\` and inject its full role instructions into the subagent prompt:
+   - \`@Pathfinder\` → inject \`references/agents/pathfinder.md\`
+   - \`@Engineer\` → inject \`references/agents/engineer.md\`
+   - \`@Auditor\` → inject \`references/agents/auditor.md\`
+   - \`@Librarian\` → inject \`references/agents/librarian.md\`
+
+## Slash Commands
+
+When ARCHITECT sends any slash command, read its reference file and any skill it names, then follow the protocol verbatim:
+
+${commandLines}
+
+## Skills
+
+Load the matching skill file on demand whenever a command or task calls for it:
+
+${skillLines}
+
+## Contract References
+
+${contractLines}
+
+## Agent Role Definitions
+
+${agentLines}
+
+## Tool Discipline (Amplifier MCP)
+
+- Use \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits. Always dry-run edits first before passing \`--apply --expect N\`.
+- Use \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
+- Use \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`).
+- Use \`bash_run\` only for operations saw does not cover (\`cast\`, builds, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git/Build rules govern.
+- Never write comments or doxygen pre-audit; run the doxygen pass post-audit only (\`references/skills/doxygen-writer.md\`).
 `;
 }
 
@@ -71,13 +145,20 @@ export function exportSkillBundle(carolDir, stateDir) {
   const refsDir = path.join(bundleDir, 'references');
   const zipPath = path.join(skillRoot, 'telecaster-skill.zip');
 
+  const commands = collectCommandFiles(carolDir);
+  const skills = collectSkillFiles(carolDir);
+  const allReferences = [...CONTRACT_FILES, ...AGENT_FILES, ...commands, ...skills];
+
+  fs.rmSync(bundleDir, { recursive: true, force: true });
   fs.mkdirSync(refsDir, { recursive: true });
-  fs.writeFileSync(path.join(bundleDir, 'SKILL.md'), buildSkillMarkdown(), 'utf8');
+  fs.writeFileSync(path.join(bundleDir, 'SKILL.md'), buildSkillMarkdown(commands, skills), 'utf8');
 
   const copied = [];
-  for (const item of REFERENCE_FILES) {
+  for (const item of allReferences) {
     const srcPath = path.join(carolDir, item.src);
+    if (!fs.existsSync(srcPath)) continue;
     const dstPath = path.join(refsDir, item.dst);
+    fs.mkdirSync(path.dirname(dstPath), { recursive: true });
     fs.copyFileSync(srcPath, dstPath);
     copied.push(dstPath);
   }

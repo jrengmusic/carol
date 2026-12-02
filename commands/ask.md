@@ -4,7 +4,7 @@ description: Scope affirmation gate — confirm comprehensive understanding, sur
 
 ## Ask Protocol
 
-Applies to both **ORACLE** and **COUNSELOR**.
+Applies to both **ORACLE** and **CONDUCTOR**.
 
 You are being asked: **State your understanding of the OBJECTIVE and SCOPE. Then surface any open
 questions no read can answer, and ARCHITECT needs to decide — ask now.**

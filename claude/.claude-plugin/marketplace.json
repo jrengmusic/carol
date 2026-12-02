@@ -5,15 +5,15 @@
     "email": "jrengmusic@users.noreply.github.com"
   },
   "metadata": {
-    "description": "CAROL — Cognitive Amplifier Role Orchestration with LLM agents",
-    "version": "0.0.32"
+    "description": "CAROL — Cognitive Amplifier Role Orchestration for Language model",
+    "version": "0.0.33"
   },
   "plugins": [
     {
       "name": "carol",
       "source": "./",
-      "description": "CAROL framework: ORACLE, COUNSELOR, MACHINIST primaries with Engineer/Pathfinder/Auditor/Librarian secondaries, plus hooks and slash commands.",
-      "version": "0.0.32",
+      "description": "CAROL framework: ORACLE, CONDUCTOR, MACHINIST primaries with Engineer/Pathfinder/Auditor/Librarian secondaries, plus hooks and slash commands.",
+      "version": "0.0.33",
       "category": "orchestration",
       "tags": ["carol", "agents", "protocol", "orchestration", "blessed", "cognitive-amplifier"]
     }

@@ -1,6 +1,6 @@
 {
   "author": "JRENG",
-  "description": "CAROL — Cognitive Amplifier Role Orchestration with LLM agents. Opinionated ritualistic framework that enforces discipline when working with multiple agents.",
+  "description": "CAROL — Cognitive Amplifier Role Orchestration for Language model. Opinionated ritualistic framework that enforces discipline when working with multiple agents.",
   "name": "carol",
-  "version": "0.0.32"
+  "version": "0.0.33"
 }

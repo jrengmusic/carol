@@ -1,6 +1,6 @@
 #!/bin/bash
 # opencarol - CAROL on OpenCode
-# Usage: opencarol [counselor|oracle|machinist] [opencode flags...]
+# Usage: opencarol [conductor|oracle|machinist] [opencode flags...]
 
 SOURCE="${BASH_SOURCE[0]}"
 while [ -h "$SOURCE" ]; do
@@ -13,9 +13,9 @@ CAROL_ROOT="$( cd -P "$OPENCODE_ROOT/.." >/dev/null 2>&1 && pwd )"
 CLI_CONFIG="$OPENCODE_ROOT/cli.json"
 END_CONFIG="$HOME/.config/end/end.lua"
 
-role="counselor"
+role="conductor"
 case "${1:-}" in
-    counselor|counsel)
+    conductor|counsel)
         shift
         ;;
     oracle)

@@ -1,6 +1,6 @@
 ---
 name: goplan
-description: Produce BLESSED-compliant incremental execution plan (consumes RFC.md if one exists) - COUNSELOR
+description: Produce BLESSED-compliant incremental execution plan (consumes RFC.md if one exists) - CONDUCTOR
 ---
 
 ## Plan-Go Protocol
@@ -13,8 +13,14 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 2. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root, in the skill's format.
 3. **Present the plan for approval** — write the same plan to `<Artifact Directory>/PLAN-[objective].md` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "..." }`. Do not re-summarize the plan in chat. Stop and wait for ARCHITECT to approve (`Proceed`).
 
-### Execution (COUNSELOR)
+### Execution (CONDUCTOR)
 
-ARCHITECT's approval (`Proceed` or `/go`) locks the plan. COUNSELOR executes the locked plan to its endpoint at once. Run the `/go` re-read of the contract documents first:
+ARCHITECT's approval (`Proceed` or `/go`) locks the plan. Run the `/go` re-read of the contract documents first, then delegate to @Engineer and validate each step against CONTRACT.
 
-- Delegate to @Engineer for execution; COUNSELOR validates per step and orchestrates; @Auditor sweeps once at sprint completion.
+**Default (gated — no explicit `no gate`):**
+- Implementation endpoint: stop once all code steps are implemented and validated. Do NOT run @Auditor, doxygen, or `/log`.
+- End the turn with the exact line: `Implementation complete. Run /compact, then send the runtime report.` Wait for ARCHITECT's runtime report.
+- Run @Auditor, the Pathfinder doxygen pass, and `/log` only after ARCHITECT completes runtime testing and reports the result.
+
+**Explicit `no gate`:**
+- Full endpoint: execute plan → code → @Auditor → Pathfinder doxygen pass → `/log` to completion without stopping.

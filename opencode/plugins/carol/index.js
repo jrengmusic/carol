@@ -1,7 +1,7 @@
 import { existsSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { getGuardedCommand, isApplyAgent, isExcerptAgent } from '../../../hooks/saw-gate.mjs'
+import { getGuardedCommand, isApplyAgent, isExcerptAgent } from '../../../claude/hooks/saw-gate.mjs'
 import {
   CONTRACT_GATE,
   DEFAULT_ROLE,
@@ -10,6 +10,7 @@ import {
   GIT_INSTRUCTION_PATTERN,
   MACHINIST_ROLE,
   NO_GATE_PATTERN,
+  RUNTIME_REPORT_PATTERN,
   SAW_TOOL,
   SAW_TOOLS,
   SPRINT_LOG,
@@ -167,17 +168,24 @@ export default {
       const state = getState(session.id)
       const isStopHookActive = state.isStopHookActive
       state.isStopHookActive = false
-      const isLogged = isNoGateRun(session) && isSprintLogNewer(session, state)
+      const wasNoGate = isNoGateRun(session)
+      const isLogged = wasNoGate && isSprintLogNewer(session, state)
       if (isLogged) state.isNoGateArmed = false
+      const lastAssistantMessage = getLastAssistantText(await ctx.session.context({ sessionID }))
       const block = getStopBlock({
         isNoGateRun: isNoGateRun(session),
         isSprintLogNewer: isLogged,
         isStopHookActive,
-        lastAssistantMessage: getLastAssistantText(await ctx.session.context({ sessionID })),
+        lastAssistantMessage,
       })
-      if (block === undefined) return
-      state.isStopHookActive = true
-      await ctx.session.synthetic({ sessionID, text: block })
+      if (block !== undefined) {
+        state.isStopHookActive = true
+        await ctx.session.synthetic({ sessionID, text: block })
+        return
+      }
+      if (!wasNoGate && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
+        await ctx.session.compact?.({ sessionID, delivery: 'queue' })
+      }
     }
 
     await ctx.agent.transform((editor) => {

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { getGuardedCommand, getShellDenial } from '../hooks/saw-gate.mjs';
+import { getGuardedCommand, getShellDenial } from '../claude/hooks/saw-gate.mjs';
 
 const LLAMA_HOST = '127.0.0.1';
 const LLAMA_PORT = 9931;

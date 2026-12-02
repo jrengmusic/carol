@@ -36,7 +36,7 @@
 #### 4. `~/.carol/` — Hygiene Complete (Uncommitted)
 - Deleted 9 completed/superseded `PLAN`/`RFC`/`HANDOFF` files.
 - Active files remaining: `HANDOFF-housekeeper-caroline-benchmark.md` (this file), `playbook/jam.md`.
-- **Held:** `~/.carol/agents/counselor.md` remains untouched until UMI + new `ling` + Housekeeper are proven end-to-end.
+- **Held:** `~/.carol/agents/conductor.md` remains untouched until UMI + new `ling` + Housekeeper are proven end-to-end.
 
 ### Next Steps to Resume
 1. **Rebuild `caroline`'s build tree if needed** (earlier `ling --mcp` probe on `caroline` noted missing `.ninja_deps` for `sdk/llama.cpp/vendor/hash/*` — rebuild via `cast cast/spell.md --no-sign` after `pkill -f caroline || true` so `ling` has clean dependency records on `caroline` too).
@@ -47,7 +47,7 @@
    - Measure end-to-end latency, token budget, and accuracy on `jam` and `caroline` tasks across `caroline` (`qwen3.5:4b` / `gemma4:e4b`), Claude Code (`cc`), and Antigravity (`agy`).
 3. **Harness hardening:**
    - Wire `ling`'s new `impact` tool and `tier` awareness into Housekeeper / Pathfinder workflows.
-   - Once UMI + `ling` + Housekeeper pass end-to-end benchmarks, update `~/.carol/agents/counselor.md` and commit `caroline` and `~/.carol/`.
+   - Once UMI + `ling` + Housekeeper pass end-to-end benchmarks, update `~/.carol/agents/conductor.md` and commit `caroline` and `~/.carol/`.
 
 ### Operational Guardrails
 - **16 GiB M4 RAM hygiene:** Always run `pkill -f caroline || true` before any `cast` build so ThinLTO and Metal VRAM never collide.

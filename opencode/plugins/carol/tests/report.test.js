@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import reportCases, { OUTPUT } from '../../../../hooks/tests/report-cases.ts'
+import reportCases, { OUTPUT } from '../../../../claude/hooks/tests/report-cases.ts'
 import { CHILD_SESSION, makeCarol } from './harness.js'
 
 const CORRECTED = 'corrected report'
@@ -11,10 +11,11 @@ function getSubagentOutcome(agent, report, status) {
 }
 
 async function printExcerpt(carol, reportCase) {
-  const input = reportCase.isMcp
-    ? { arguments: ['excerpt', '/x/CAROL.md:1-2'], directory: '/x' }
-    : { command: reportCase.command ?? 'saw excerpt /x/CAROL.md:1-2' }
-  await carol.finishTool(reportCase.isMcp ? 'saw_run' : 'shell', { status: 'completed', input, result: { output: { output: OUTPUT } } }, { isSubagent: true })
+  if (reportCase.command) {
+    await carol.finishTool('shell', { status: 'completed', input: { command: reportCase.command }, result: { output: { output: OUTPUT } } }, { isSubagent: true })
+  } else {
+    await carol.finishTool('saw_run', { status: 'completed', input: { arguments: ['excerpt', '/x/CAROL.md:1-2'], directory: '/x' }, result: { output: { output: OUTPUT } } }, { isSubagent: true })
+  }
 }
 
 for (const reportCase of reportCases) {

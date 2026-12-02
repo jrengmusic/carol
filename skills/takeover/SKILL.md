@@ -1,6 +1,6 @@
 ---
 name: takeover
-description: Recover and continue an interrupted session across any CLI harness (agy, Claude Code, OpenCode, Pi) without a clean handoff. Reads the newest prior session transcript for the current repo, reconciles it with the working tree and repo docs, and reports the exact resume state. Load when /takeover runs or ARCHITECT switches harnesses mid-sprint.
+description: Recover and continue an interrupted session across any CLI harness (agy, Claude Code, OpenCode) without a clean handoff. Reads the newest prior session transcript for the current repo, reconciles it with the working tree and repo docs, and reports the exact resume state. Load when /takeover runs or ARCHITECT switches harnesses mid-sprint.
 ---
 
 # takeover
@@ -15,7 +15,6 @@ Recover an interrupted session on the current repository across any CLI harness.
 | `/takeover agy` | Newest prior agy primary session for `pwd` |
 | `/takeover claude` | Newest prior Claude Code session for `pwd` |
 | `/takeover opencode` | Newest prior OpenCode session for `pwd` |
-| `/takeover pi` | Newest prior Pi session for `pwd` |
 | `/takeover <id>` | Exact session UUID in any harness |
 
 ## Tool Rules
@@ -24,7 +23,7 @@ Recover an interrupted session on the current repository across any CLI harness.
 - Never run `cat`, `head`, `tail`, `jq`, `grep`, or `rg` (`saw-gate.mjs` denies them).
 - Query SQLite databases with `sqlite3 -readonly`.
 - Run `git status --short` and `git diff --stat` (permitted read-only git per `CAROL.md` Git).
-- COUNSELOR may delegate transcript discovery to `@Pathfinder` or read directly. MACHINIST and ORACLE execute directly.
+- CONDUCTOR may delegate transcript discovery to `@Pathfinder` or read directly. MACHINIST and ORACLE execute directly.
 
 ## Harness Session Stores
 
@@ -62,18 +61,13 @@ Recover an interrupted session on the current repository across any CLI harness.
 - Tail query: read the last 20 rows from `message` and `part` for the chosen `session_id`, ordered by `time_created DESC`.
 - Skip the active session when running inside OpenCode.
 
-### Pi
-- Directory: `~/.pi/agent/sessions/--<encoded-cwd>--/` (replace `/` with `-`; keep `.`, example: `--Users-jreng-.carol--`).
-- Files: `<timestamp>_<uuid>.jsonl`, sorted newest first with `ls -t`.
-- Line 1 holds `{"type":"session",...,"cwd":"<path>"}`. Subsequent lines hold `{"type":"message",...}`.
-
 ## Protocol
 
 1. **Resolve `<cwd>`:** Run `pwd` to get the exact absolute repository path.
 2. **Locate candidates:**
-   - If ARCHITECT passed a harness keyword (`agy`, `claude`, `opencode`, `pi`), query only that store.
-   - If ARCHITECT passed `<id>`, locate that UUID across all four stores.
-   - With no argument, query all four stores for `<cwd>` and sort candidates by last modified timestamp (newest first).
+   - If ARCHITECT passed a harness keyword (`agy`, `claude`, `opencode`), query only that store.
+   - If ARCHITECT passed `<id>`, locate that UUID across all three stores.
+   - With no argument, query all three stores for `<cwd>` and sort candidates by last modified timestamp (newest first).
    - Exclude the active session and all subagent sessions.
 3. **Resolve ambiguity:**
    - If no prior session exists for `<cwd>`, report that fact and stop.

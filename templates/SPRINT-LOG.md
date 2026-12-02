@@ -32,7 +32,7 @@
   - ✅ DO `git add -A` to capture every modified file
 
 **SPRINT-LOG WRITTEN BY PRIMARY AGENTS ONLY**
-- **COUNSELOR** writes to SPRINT-LOG
+- **CONDUCTOR** writes to SPRINT-LOG
 - Only when user explicitly says: `"log sprint"`
 - No intermediate summary files
 - No automatic logging after every task
@@ -84,7 +84,7 @@
 
 **Activate PRIMARY:**
 ```
-"@CAROL.md COUNSELOR: Rock 'n Roll"
+"@CAROL.md CONDUCTOR: Rock 'n Roll"
 ```
 
 **Log completed work:**
@@ -100,7 +100,7 @@
 ```
 
 **Available Agents:**
-- **PRIMARY:** COUNSELOR (domain specific strategic analysis)
+- **PRIMARY:** CONDUCTOR (domain specific strategic analysis)
 - **Subagents:** Pathfinder, Engineer, Auditor, Librarian
 
 ---

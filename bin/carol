@@ -18,7 +18,7 @@ CAROL_NATIVE_ROOT="$CAROL_ROOT"
 if command -v cygpath &>/dev/null; then
     CAROL_NATIVE_ROOT="$(cygpath -m "$CAROL_ROOT")"
 fi
-CAROL_LAUNCH=(env "CAROL_ROOT=$CAROL_NATIVE_ROOT" claude --plugin-dir "$CAROL_NATIVE_ROOT")
+CAROL_LAUNCH=(env "CAROL_ROOT=$CAROL_NATIVE_ROOT" claude --plugin-dir "$CAROL_NATIVE_ROOT/claude")
 if [ -f "$CAROL_ROOT/providers/generated/token.settings.json" ]; then
     CAROL_LAUNCH+=(--settings "$CAROL_NATIVE_ROOT/providers/generated/token.settings.json")
 fi
@@ -52,7 +52,7 @@ show_banner() {
         echo -e "$line"
     done
     echo ""
-    echo -e "${CYAN}Cognitive Amplifier Role Orchestration for Large Language Model${NC}"
+    echo -e "${CYAN}Cognitive Amplifier Role Orchestration for Language model${NC}"
 }
 
 # Helper functions
@@ -108,7 +108,7 @@ ensure_marketplace_added() {
         return 0
     fi
     info "Adding $CAROL_MARKETPLACE_NAME..."
-    claude plugin marketplace add "$CAROL_ROOT" 2>&1 || warning "Could not add marketplace. Retry manually: claude plugin marketplace add $CAROL_ROOT"
+    claude plugin marketplace add "$CAROL_ROOT/claude" 2>&1 || warning "Could not add marketplace. Retry manually: claude plugin marketplace add $CAROL_ROOT/claude"
 }
 
 refresh_marketplace() {
@@ -172,8 +172,8 @@ symlink_carol_assets() {
     # MACHINIST and HOUSEKEEPER are top-level primaries, not subagents. Remove any stale
     # symlink so `carol update` cleans up existing projects that were init'd under
     # older versions. MACHINIST launches only via `carol machinist` →
-    # _launch_machinist; HOUSEKEEPER launches only via `housekeeper` (pi).
-    rm -f ".claude/agents/machinist.md" ".claude/agents/housekeeper.md"
+    # _launch_machinist; HOUSEKEEPER runs only as `caroline --mcp`.
+    rm -f ".claude/agents/machinist.md" ".claude/agents/housekeeper.md" ".claude/agents/counselor.md" ".claude/commands/counselor.md"
     # Stale names from pre-0.0.23 layouts: Researcher merged into Librarian,
     # JRENG-CODING-STANDARD.md renamed to CODING.md.
     rm -f ".claude/agents/researcher.md" "carol/JRENG-CODING-STANDARD.md"
@@ -482,9 +482,9 @@ cmd_help() {
     echo -e "  ${YELLOW}install${NC}        Set up global CLAUDE.md loader and ~/.claude symlink (run once per machine)"
     echo -e "  ${YELLOW}init${NC} [--no-synth]  Initialize CAROL in current project (optionally skip CLAUDE.md synthesis)"
     echo -e "  ${YELLOW}oracle${NC} [name]       Launch ORACLE session (research, SPEC, RFC, analysis)"
-    echo -e "  ${YELLOW}counselor${NC} [opus5|opus55] [name]        Launch COUNSELOR (model ladder, default opus55)"
+    echo -e "  ${YELLOW}conductor${NC} [opus5|opus55] [name]        Launch CONDUCTOR (model ladder, default opus55)"
     echo -e "  ${YELLOW}machinist${NC} [name]  Launch MACHINIST session (machine custodian, no project scaffold)"
-    echo -e "  ${YELLOW}amplifier${NC} [dir]  Launch Amplifier MCP gateway for TELECASTER web AI clients"
+    echo -e "  ${YELLOW}amplifier${NC} [dir]  Launch Amplifier MCP gateway for web AI clients (telecaster skill)"
     echo -e "  ${YELLOW}debt${NC} <subcmd>  Manage DEBT.md ledger (add/clear)"
     echo -e "  ${YELLOW}ledger${NC}         Show DEBT.md ledger"
     echo -e "  ${YELLOW}loc${NC} [days]      Show git line-change stats for last N days (default 7)"
@@ -498,7 +498,7 @@ cmd_help() {
     echo ""
     echo -e "${MAGENTA}PRIMARY Agents:${NC}"
     echo -e "  ${CYAN}ORACLE${NC}        Research, ideation, SPEC and RFC production, deep analysis"
-    echo -e "  ${CYAN}COUNSELOR${NC}     Planning, specs, docs, bug fixing, implementation, SPRINT-LOG"
+    echo -e "  ${CYAN}CONDUCTOR${NC}     Planning, specs, docs, bug fixing, implementation, SPRINT-LOG"
     echo -e "  ${CYAN}MACHINIST${NC}     Machine custodian — CAROL, harness, ~/.config, dotfiles, dev env"
     echo ""
     echo -e "${MAGENTA}Secondary Agents:${NC}"
@@ -508,15 +508,15 @@ cmd_help() {
     echo -e "  ${CYAN}Pathfinder${NC}    Pattern discovery (ALWAYS first)"
     echo ""
     echo -e "${MAGENTA}Slash Commands:${NC}"
-    echo -e "  ${YELLOW}/counselor${NC}   Activate COUNSELOR (default on init)"
-    echo -e "  ${YELLOW}/pay${NC}         Drain DEBT.md ledger into next sprint plan (COUNSELOR only)"
-    echo -e "  ${YELLOW}/log${NC}         Log sprint, drain paid debts (COUNSELOR)"
-    echo -e "  ${YELLOW}/changelog${NC}   Write CHANGELOG.md from the sprints since the last one (COUNSELOR)"
+    echo -e "  ${YELLOW}/conductor${NC}   Activate CONDUCTOR (default on init)"
+    echo -e "  ${YELLOW}/pay${NC}         Drain DEBT.md ledger into next sprint plan (CONDUCTOR only)"
+    echo -e "  ${YELLOW}/log${NC}         Log sprint, drain paid debts (CONDUCTOR)"
+    echo -e "  ${YELLOW}/changelog${NC}   Write CHANGELOG.md from the sprints since the last one (CONDUCTOR)"
     echo -e "  ${YELLOW}/stop${NC}        Emergency brake — cease all execution"
     echo -e "  ${YELLOW}/ode${NC}         ODE to Joy — reframe the problem"
     echo ""
     echo -e "  ${MAGENTA}carol${NC} = CAROL plugin enforced. ${MAGENTA}claude${NC} = raw, no CAROL protocol."
-    echo -e "  bare ${YELLOW}carol${NC} auto-selects role: COUNSELOR in a project, MACHINIST elsewhere."
+    echo -e "  bare ${YELLOW}carol${NC} auto-selects role: CONDUCTOR in a project, MACHINIST elsewhere."
     echo ""
     echo -e "${GREY}https://github.com/jrengmusic/carol${NC}"
     echo ""
@@ -615,7 +615,7 @@ print(label)
         local role_color
         case "$role" in
             ORACLE)       role_color='\033[38;2;217;119;41m'  ;;
-            COUNSELOR)    role_color='\033[38;2;0;200;216m'   ;;
+            CONDUCTOR)    role_color='\033[38;2;0;200;216m'   ;;
                 MACHINIST)    role_color='\033[38;2;160;160;160m' ;;
             *)            role_color="$GREY"                  ;;
         esac
@@ -872,9 +872,9 @@ cmd_debt_clear() {
     success "Drained $id"
 }
 
-set_counselor_model() {
-    # COUNSELOR model ladder: opus55 (primary) → opus5.
-    # Writes the exact model ID + effort into counselor.md frontmatter; cmd_run
+set_conductor_model() {
+    # CONDUCTOR model ladder: opus55 (primary) → opus5.
+    # Writes the exact model ID + effort into conductor.md frontmatter; cmd_run
     # reads it back at launch.
     local rung="$1"
     local model effort
@@ -882,10 +882,10 @@ set_counselor_model() {
         opus5)  model="claude-opus-5";    effort="medium" ;;
         opus55) model="claude-opus-5-5";  effort="medium" ;;
     esac
-    local def="$CAROL_ROOT/agents/counselor.md"
-    saw replace -r '^model: .*' "model: $model" "$def" --apply --expect 1 > /dev/null || error "counselor.md holds no single model: line"
-    saw replace -r '^effort: .*' "effort: $effort" "$def" --apply --expect 1 > /dev/null || error "counselor.md holds no single effort: line"
-    success "COUNSELOR seat: $model (effort: $effort)"
+    local def="$CAROL_ROOT/agents/conductor.md"
+    saw replace -r '^model: .*' "model: $model" "$def" --apply --expect 1 > /dev/null || error "conductor.md holds no single model: line"
+    saw replace -r '^effort: .*' "effort: $effort" "$def" --apply --expect 1 > /dev/null || error "conductor.md holds no single effort: line"
+    success "CONDUCTOR seat: $model (effort: $effort)"
 }
 
 symlink_machinist_assets() {
@@ -1023,7 +1023,7 @@ print(role)
                 claude_args+=(--agent "$requested_role")
             fi
         fi
-        export CAROL_ROLE="${requested_role:-COUNSELOR}"
+        export CAROL_ROLE="${requested_role:-CONDUCTOR}"
         printf '%s' "$CAROL_ROLE" > "$CAROL_ROOT/.carol-role"
 
         # MACHINIST resumes bypass project scaffold, same as fresh launch
@@ -1041,16 +1041,16 @@ print(role)
         exec "${CAROL_LAUNCH[@]}" "${claude_args[@]}"
     fi
 
-    # Bare carol = COUNSELOR, always. cwd is always a project.
+    # Bare carol = CONDUCTOR, always. cwd is always a project.
     # MACHINIST only via explicit `carol machinist` or --agent MACHINIST.
     if [ -z "$requested_role" ]; then
-        requested_role="COUNSELOR"
-        claude_args+=(--agent COUNSELOR)
+        requested_role="CONDUCTOR"
+        claude_args+=(--agent CONDUCTOR)
     fi
     export CAROL_ROLE="$requested_role"
     printf '%s' "$CAROL_ROLE" > "$CAROL_ROOT/.carol-role"
 
-    # Project roles (ORACLE, COUNSELOR): need project context
+    # Project roles (ORACLE, CONDUCTOR): need project context
     if ! $in_project; then
         info "No CAROL project here — initializing..."
         [ $skip_synth -eq 1 ] && cmd_init --no-synth || cmd_init
@@ -1131,15 +1131,15 @@ case "${1:-run}" in
         shift
         cmd_run --agent ORACLE "$@"
         ;;
-    counselor|counsel)
+    conductor|counsel)
         shift
         case "${1:-}" in
             opus5|opus55)
-                set_counselor_model "$1"
+                set_conductor_model "$1"
                 shift
                 ;;
         esac
-        cmd_run --agent COUNSELOR "$@"
+        cmd_run --agent CONDUCTOR "$@"
         ;;
     machinist|machine)
         shift

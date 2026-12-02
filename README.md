@@ -40,7 +40,7 @@ CAROL is a framework for **cognitive amplification**, not collaborative design. 
 
 A single agent asked to research, plan, and implement simultaneously contaminates each phase with the others. Research becomes biased toward implementation convenience. Planning becomes biased toward the first idea. Implementation becomes sloppy because the agent already "knows" the answer.
 
-Separation enforces cognitive hygiene: each agent enters its phase clean, without the contamination of previous phases. ORACLE researches without implementation pressure. COUNSELOR plans without code bias. Engineer implements without design second-guessing.
+Separation enforces cognitive hygiene: each agent enters its phase clean, without the contamination of previous phases. ORACLE researches without implementation pressure. CONDUCTOR plans without code bias. Engineer implements without design second-guessing.
 
 **Never mix. Never switch mid-task.** Mixing collapses the boundary that makes each role useful.
 
@@ -138,10 +138,10 @@ documents. Two scopes, one rule each — not a contradiction.
 
 Each role's model is pinned in its agent frontmatter `model:` line, the only source. The
 seat follows documented behavior for the job: delegation-heavy, long-retention primaries
-(COUNSELOR, ORACLE); literal executors fed exact specs (Engineer, MACHINIST); bounded
+(CONDUCTOR, ORACLE); literal executors fed exact specs (Engineer, MACHINIST); bounded
 deep-analysis invocations with coverage-not-filtering steering (Auditor);
-protocol-carrying discovery and research (Pathfinder, Librarian). The COUNSELOR seat has
-a budget ladder — `carol counselor [opus55|opus5]`. Model tier is ARCHITECT's decision
+protocol-carrying discovery and research (Pathfinder, Librarian). The CONDUCTOR seat has
+a budget ladder — `carol conductor [opus55|opus5]`. Model tier is ARCHITECT's decision
 alone; no agent overrides another's seat.
 
 ---
@@ -149,7 +149,7 @@ alone; no agent overrides another's seat.
 ## Why the Auditor Runs Once
 
 Per-step audit invocations multiply token cost and stall the Step Gate. Under 0.0.23,
-COUNSELOR validates each step against the CONTRACT itself — that is what the Step
+CONDUCTOR validates each step against the CONTRACT itself — that is what the Step
 Gate is — and @Auditor sweeps the whole sprint once, after all steps complete, with
 coverage over filtering. One deep audit of the finished surface catches what per-step
 spot checks fragment.
@@ -170,7 +170,7 @@ Previously, technical debt was tracked in a "Technical Debt / Follow-up" subsect
 
 ## Why Deliverable Documents Are Lossless
 
-Output Discipline enforces terseness for conversational responses. Deliverable documents (RFC.md, PLAN.md, handoff artifacts) are different: they are the medium through which one agent communicates to another. If COUNSELOR compresses an RFC point because it seemed minor, ENGINEER never sees it. Information omitted from a handoff artifact is permanently lost in the workflow. Terseness in a deliverable is information loss, not efficiency.
+Output Discipline enforces terseness for conversational responses. Deliverable documents (RFC.md, PLAN.md, handoff artifacts) are different: they are the medium through which one agent communicates to another. If CONDUCTOR compresses an RFC point because it seemed minor, ENGINEER never sees it. Information omitted from a handoff artifact is permanently lost in the workflow. Terseness in a deliverable is information loss, not efficiency.
 
 ---
 
@@ -179,7 +179,7 @@ Output Discipline enforces terseness for conversational responses. Deliverable d
 ### Primary activation
 ```
 @CAROL.md ORACLE: Rock 'n Roll
-@CAROL.md COUNSELOR: Rock 'n Roll
+@CAROL.md CONDUCTOR: Rock 'n Roll
 @CAROL.md MACHINIST: Rock 'n Roll
 carol oracle
 carol machinist
@@ -201,11 +201,11 @@ Subagents invoke via Agent tool. Return BRIEF format to primary.
 
 ## Document Lifecycle
 
-**RFC.md** — ORACLE primarily produces it. Any role may write an RFC when ARCHITECT asks, with the same standing. One RFC per pre-flight session. COUNSELOR reads it and writes PLAN.md. RFC is never edited by COUNSELOR — it is a carrier document, not a living document.
+**RFC.md** — ORACLE primarily produces it. Any role may write an RFC when ARCHITECT asks, with the same standing. One RFC per pre-flight session. CONDUCTOR reads it and writes PLAN.md. RFC is never edited by CONDUCTOR — it is a carrier document, not a living document.
 
-**SPEC.md** — Written once per project (ORACLE or COUNSELOR, per SPEC-WRITER.md). Updated only when project scope changes. If it exists, do not rewrite it. It defines *what* to build.
+**SPEC.md** — Written once per project (ORACLE or CONDUCTOR, per the `spec-writer` skill). Updated only when project scope changes. If it exists, do not rewrite it. It defines *what* to build.
 
-**PLAN.md** — Written per sprint. Ephemeral — abandoned plans are normal. May be held in COUNSELOR's context without being written to disk. Defines *how* to build what SPEC defines.
+**PLAN.md** — Written per sprint. Ephemeral — abandoned plans are normal. May be held in CONDUCTOR's context without being written to disk. Defines *how* to build what SPEC defines.
 
 **ARCHITECTURE.md** — Written when system structure needs to be externalized. Not required for every project.
 
@@ -215,4 +215,4 @@ Subagents invoke via Agent tool. Return BRIEF format to primary.
 
 ---
 
-*Rationale document for CAROL v0.0.32. Enforcement contract: ~/.carol/CAROL.md*
+*Rationale document for CAROL v0.0.33. Enforcement contract: ~/.carol/CAROL.md*

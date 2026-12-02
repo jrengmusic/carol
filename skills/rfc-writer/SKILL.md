@@ -1,6 +1,6 @@
 ---
 name: rfc-writer
-description: Writes an RFC at the project root. Load it whenever ARCHITECT asks any primary (COUNSELOR, ORACLE, MACHINIST) for an RFC. Gives the trigger, the file name, the fixed structure, and the evidence rules, so no agent reads an old RFC for style.
+description: Writes an RFC at the project root. Load it whenever ARCHITECT asks any primary (CONDUCTOR, ORACLE, MACHINIST) for an RFC. Gives the trigger, the file name, the fixed structure, and the evidence rules, so no agent reads an old RFC for style.
 ---
 
 # RFC Writer
@@ -49,11 +49,11 @@ Status: <state>
 ## BLESSED Compliance Checklist
 - [ ] Bounds  - [ ] Lean  - [ ] Explicit  - [ ] SSOT
 - [ ] Stateless  - [ ] Encapsulation  - [ ] Deterministic
-## Open Questions           <decisions COUNSELOR or ARCHITECT settle before implementation>
+## Open Questions           <decisions CONDUCTOR or ARCHITECT settle before implementation>
 ## Handoff Notes            <context, constraints, session decisions the next primary needs>
 ```
 
-- `Status` is `Ready for COUNSELOR handoff` when an implementation primary picks the RFC up. Otherwise `open`.
+- `Status` is `Ready for CONDUCTOR handoff` when an implementation primary picks the RFC up. Otherwise `open`.
 - `Author` and `Targets` go in the lines under `Status` when they help the reader. The heading list stays as above.
 - An empty section stays in the file with the words `None.` A section is never removed.
 - `Scaffold` holds real code or real structure. It never holds pseudocode, unless ARCHITECT asks for it.

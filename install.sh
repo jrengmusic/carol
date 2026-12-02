@@ -115,18 +115,15 @@ setup_path() {
     local CAROL_BIN="$CAROL_ROOT/bin"
     local LOCAL_BIN="$HOME/.local/bin"
 
-    local PI_BIN="$CAROL_ROOT/pi/bin"
-
-    chmod +x "$CAROL_BIN/carol" "$CAROL_BIN/oracle" "$CAROL_BIN/machine" "$CAROL_BIN/amplifier" "$PI_BIN/housekeeper"
+    chmod +x "$CAROL_BIN/carol" "$CAROL_BIN/oracle" "$CAROL_BIN/machine" "$CAROL_BIN/amplifier"
 
     mkdir -p "$LOCAL_BIN"
-    rm -f "$LOCAL_BIN/telecaster"
+    rm -f "$LOCAL_BIN/telecaster" "$LOCAL_BIN/housekeeper"
     ln -sf "$CAROL_BIN/carol"        "$LOCAL_BIN/carol"
     ln -sf "$CAROL_BIN/oracle"       "$LOCAL_BIN/oracle"
     ln -sf "$CAROL_BIN/machine"      "$LOCAL_BIN/machine"
     ln -sf "$CAROL_BIN/amplifier"    "$LOCAL_BIN/amplifier"
-    ln -sf "$PI_BIN/housekeeper"     "$LOCAL_BIN/housekeeper"
-    success "Symlinked carol, oracle, machine, amplifier, housekeeper → $LOCAL_BIN"
+    success "Symlinked carol, oracle, machine, amplifier → $LOCAL_BIN"
 
     if ! echo "$PATH" | tr ':' '\n' | grep -q "$LOCAL_BIN"; then
         notice "$LOCAL_BIN is not in your PATH"
@@ -147,12 +144,12 @@ verify_install() {
         error "Installation failed: agent definitions not found (expected $CAROL_ROOT/agents)"
     fi
 
-    if [ ! -f "$CAROL_ROOT/.claude-plugin/plugin.json" ]; then
-        error "Installation failed: plugin manifest not found (expected $CAROL_ROOT/.claude-plugin/plugin.json)"
+    if [ ! -f "$CAROL_ROOT/claude/.claude-plugin/plugin.json" ]; then
+        error "Installation failed: plugin manifest not found (expected $CAROL_ROOT/claude/.claude-plugin/plugin.json)"
     fi
 
-    if [ ! -f "$CAROL_ROOT/.claude-plugin/marketplace.json" ]; then
-        error "Installation failed: marketplace manifest not found (expected $CAROL_ROOT/.claude-plugin/marketplace.json)"
+    if [ ! -f "$CAROL_ROOT/claude/.claude-plugin/marketplace.json" ]; then
+        error "Installation failed: marketplace manifest not found (expected $CAROL_ROOT/claude/.claude-plugin/marketplace.json)"
     fi
 
     if [ ! -d "$CAROL_ROOT/templates" ]; then
@@ -179,7 +176,7 @@ show_banner() {
     echo -e "\033[38;2;230;25;179m  ░░████████ ████    ████ ████    ████ ░░████████░░ ████████████\033[0m"
     echo -e "\033[38;2;255;0;153m    ░░░░░░░░ ░░░░    ░░░░ ░░░░    ░░░░   ░░░░░░░░   ░░░░░░░░░░░░\033[0m"
     echo ""
-    echo -e "\033[0;36mCognitive Amplifier Role Orchestration for LLM agents\033[0m"
+    echo -e "\033[0;36mCognitive Amplifier Role Orchestration for Language model\033[0m"
 }
 
 # Main installation
@@ -203,7 +200,7 @@ main() {
     echo ""
     info "Run:"
     echo "  carol version"
-    echo "  carol                   # auto-detect role (COUNSELOR in project, MACHINIST elsewhere)"
+    echo "  carol                   # auto-detect role (CONDUCTOR in project, MACHINIST elsewhere)"
     echo "  carol init              # initialize CAROL in current project (plugin mode)"
     echo "  carol machinist         # machine custodian mode (no project scaffold)"
     echo ""

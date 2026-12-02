@@ -1,6 +1,6 @@
 ---
 name: inventory-protocol
-description: Builds the Framework Inventory of a JAM or KANJUT objective - the API, the pattern usage, the name families, the synthesis per CODING.md rule, and the proven absences. Load it before a PLAN is written (plan-writer step 4) and before an audit (Auditor). COUNSELOR records the inventory in the PLAN. The same inventory is the checklist for each step and the reference that the Auditor checks again.
+description: Builds the Framework Inventory of a JAM or KANJUT objective - the API, the pattern usage, the name families, the synthesis per CODING.md rule, and the proven absences. Load it before a PLAN is written (plan-writer step 4) and before an audit (Auditor). CONDUCTOR records the inventory in the PLAN. The same inventory is the checklist for each step and the reference that the Auditor checks again.
 ---
 
 # Inventory Protocol
@@ -134,9 +134,9 @@ A need with no API.
 
 ## Users
 
-- **COUNSELOR** builds the inventory before the PLAN, through @Pathfinder (plan-writer step
+- **CONDUCTOR** builds the inventory before the PLAN, through @Pathfinder (plan-writer step
   4). The PLAN holds the five tables in its `## Framework Inventory` section.
-- **COUNSELOR** quotes the rows of each step in its Engineer delegation. Step validation
+- **CONDUCTOR** quotes the rows of each step in its Engineer delegation. Step validation
   checks the code against those rows.
 - **Auditor** builds its own inventory with this protocol, before it reads the PLAN
   inventory or the code. Then it compares the two (auditor.md, Framework Inventory).

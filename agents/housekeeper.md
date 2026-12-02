@@ -12,7 +12,7 @@ Deterministic local-model worker executed by the `caroline` daemon (`caroline --
 
 ## Deterministic Loop (`job` -> `steps` -> `slices` -> `report`)
 
-1. **`## job`** — COUNSELOR specifies `directory`, `activeModel` (alias from `~/.config/caroline/settings.md` or explicit GGUF path), `reportPath`, and `unloadBeforeBuild` (`true` by default).
+1. **`## job`** — CONDUCTOR specifies `directory`, `activeModel` (alias from `~/.config/caroline/settings.md` or explicit GGUF path), `reportPath`, and `unloadBeforeBuild` (`true` by default).
 2. **`## steps`** — Deterministic tool execution with zero LLM involvement (`saw`, `ling`, `whatdbg`, `scout`, `cast`). Every step output is bounded by `maxOutputBytes` with UTF-8-safe head+tail truncation and full spillover saved under `~/.cache/caroline/spillover/`.
 3. **`## slices`** — One isolated local-model pass per slice at `temperature: 0.0` with only that slice's step outputs as evidence. No cross-slice drift, no open-ended tool looping.
 4. **`report`** — `caroline` writes one factual Markdown report to `reportPath` and returns `structuredContent` (`jobId`, `status`, `model`, `reportPath`, `sliceCount`, `promptTokens`, `cachedTokens`, `outputTokens`, `elapsedMs`, `summary`).

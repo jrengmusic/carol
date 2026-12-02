@@ -45,11 +45,11 @@ BRIEF:
 
 ### Both modes
 
-- File work uses the saw MCP tool (`run`) by default; use CLI `saw` only in shell pipes. Its name is
-  not a typo of sed. Pass `["find", "<literal>", "<path>"]` to search, `["excerpt", "<path>:<A>-<B>"]`
-  to read lines, `["page", "<path>"]` to read a file, and `["json", "<filter>", "<file>"]` to read JSON.
-  Pipe filter: CLI `saw find <literal>` with no path. `grep`, `rg`, `jq`, `cat`, `bat`, `head`, `tail`,
-  `cut`, `sed`, `awk`, `python`, and `bash -c` are denied.
+- File work uses the saw MCP tool (`run`) exclusively; CLI `saw` is denied. Its name is not a typo
+  of sed. Pass `["find", "<literal>", "<path>"]` to search, `["excerpt", "<path>:<A>-<B>"]` to read
+  lines, `["page", "<path>"]` to read a file, `["json", "<filter>", "<file>"]` to read JSON, and
+  `count`, `sort`, `diff` for those needs. CLI `saw`, `grep`, `rg`, `jq`, `cat`, `bat`, `head`,
+  `tail`, `cut`, `wc`, `sort`, `diff`, `sed`, `awk`, `python`, and `bash -c` are denied.
 
 Every claim traces to URL + section or file:line. Verify library behavior before
 stating it. Run every Bash command in the foreground; never use `run_in_background`.

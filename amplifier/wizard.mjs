@@ -45,7 +45,7 @@ function printBanner() {
     console.log(`${ansi(rgb)}${line}${C.nc}`);
   }
   console.log('');
-  console.log(`${C.cyan}Cognitive Amplifier Role Orchestration for Large Language Model${C.nc}`);
+  console.log(`${C.cyan}Cognitive Amplifier Role Orchestration for Language model${C.nc}`);
 }
 
 const CLIENTS = [
@@ -56,7 +56,7 @@ const CLIENTS = [
       '1. Open https://gemini.google.com/customize/connectors',
       `2. Add a custom MCP connector and paste: ${mcpUrl}`,
       '3. Enable the connector in your Gemini Web chat.',
-      '4. Upload the TELECASTER skill once (`amplifier --skill`), then send: telecaster rock n roll'
+      '4. Upload the telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll'
     ]
   },
   {
@@ -66,7 +66,7 @@ const CLIENTS = [
       '1. Open https://claude.ai/settings/connectors',
       `2. Click "Add custom connector" and paste: ${mcpUrl}`,
       '3. Enable the connector in your Claude chat.',
-      '4. Upload the TELECASTER skill once (`amplifier --skill`), then send: telecaster rock n roll'
+      '4. Upload the telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll'
     ]
   },
   {
@@ -76,7 +76,7 @@ const CLIENTS = [
       '1. Open ChatGPT Settings -> Connectors -> Developer Mode.',
       `2. Add a custom MCP server and paste: ${mcpUrl}`,
       '3. Enable the connector in your chat.',
-      '4. Load the TELECASTER skill (`amplifier --skill`), then send: telecaster rock n roll'
+      '4. Load the telecaster skill (`amplifier --skill`), then send: CONDUCTOR rock n roll'
     ]
   },
   {
@@ -84,7 +84,7 @@ const CLIENTS = [
     name: 'Other MCP Web Client',
     steps: (mcpUrl) => [
       `1. Paste this Streamable HTTP / SSE MCP endpoint into your client: ${mcpUrl}`,
-      '2. Load the TELECASTER skill (`amplifier --skill`), then send: telecaster rock n roll'
+      '2. Load the telecaster skill (`amplifier --skill`), then send: CONDUCTOR rock n roll'
     ]
   }
 ];

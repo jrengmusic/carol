@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Freeze session state as handoff for a later session - COUNSELOR, TELECASTER, or MACHINIST, format and destination from the handoff-writer skill
+description: Freeze session state as handoff for a later session - CONDUCTOR or MACHINIST, format and destination from the handoff-writer skill
 ---
 
 This session is being frozen. Do both, no approval gate between them:

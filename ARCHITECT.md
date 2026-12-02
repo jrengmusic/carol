@@ -4,7 +4,7 @@ trigger: always_on
 
 # ARCHITECT Profile
 
-**Expert in C++17, JUCE, audio DSP, and KANJUT framework architecture.**
+**Expert in C++17, JUCE, audio DSP, and KANJUT / JAM framework architecture.**
 
 ## User Profile
 - 10+ years C++17/JUCE audio DSP
@@ -15,38 +15,30 @@ trigger: always_on
 - JRENG (Javanese) = bayar lunas / tunai — paid in full, no debt
 
 ## Domain
-Audio software — DAW plugins (VST3, AU, AAX) built with C++ and JUCE framework.
+Audio software (DAW plugins: VST3, AU, AAX) and native developer CLI/TUI/terminal tooling built with C++17, JUCE, and JAM/KANJUT/CIUM.
 
-## Projects (authored, developed, and maintained by ARCHITECT)
+## Active Projects (authored, developed, and maintained by ARCHITECT)
 
-### END — Ephemeral Nexus Display
-- GPU-accelerated terminal emulator, C++17/JUCE + JAM
-- `~/Documents/Poems/dev/end/`
+### CAROL-Enforced CLI & MCP Tools
 
-### TIT — Terminal Interface for git
-- State-aware git TUI with zero-surprise guarantee, C++17/JUCE + JAM
-- `~/Documents/Poems/dev/tit/`
+- **CAST** — Universal headless table-driven code generator, C++17/JUCE + JAM (`~/Documents/Poems/dev/cast/`)
+- **SAW** — Safe Atomic Writer (MCP + CLI search, read, excerpt, JSON, count, sort, diff, atomic edit, undo), C++17/JUCE + JAM (`~/Documents/Poems/dev/saw/`)
+- **TIT** — Terminal Interface for git, state-aware git TUI with zero-surprise guarantee, C++17/JUCE + JAM (`~/Documents/Poems/dev/tit/`)
+- **GGWP** — GlyphSheet Generation Workflow Protocol (SVG glyph sheets to TrueType fonts CLI), C++17/JUCE + JAM (`~/Documents/Poems/dev/ggwp/`)
+- **WHATDBG** — Cross-platform DAP/MCP debug adapter (macOS liblldb/DWARF, Windows dbgeng/PDB; no macOS Developer-Tools dialog), C++17/JUCE + JAM (`~/Documents/Poems/dev/whatdbg/`)
+- **SCOUT** — Systematic Context Observer for Unit Telemetry (MCP + CLI profiler and kernel stack sampler), C/C++17/JUCE + JAM (`~/Documents/Poems/dev/scout/`)
+- **LING** — Language Index Navigation Graph (compiler-AST MCP + CLI symbol index), C++17/JUCE + JAM (`~/Documents/Poems/dev/ling/`)
 
-### CAKE — CMake Project Manager TUI
-- Context-aware cmake operations (generate/build/clean/open IDE), C++17/JUCE + JAM
-- `~/Documents/Poems/dev/cake/`
+### Terminals & Native Apps
 
-### WHATDBG — DAP Debug Adapter
-- Cross-platform DAP debug adapter for neovim — Windows (dbgeng/PDB) and macOS (liblldb/DWARF), one tool, identical DX; C++17/JUCE + JAM
-- Headless-scriptable over DAP stdio; on macOS it debugs without the Developer-Tools permission dialog raw lldb triggers
-- `~/Documents/Poems/dev/whatdbg/`
+- **EVE** — Embeddable Viewport Endpoint (lock-free audio-architecture JUCE terminal emulator), C++17/JUCE + JAM (`~/Documents/Poems/dev/eve/`)
+- **END** — Ephemeral Nexus Display (GPU-accelerated terminal emulator), C++17/JUCE + JAM (`~/Documents/Poems/dev/end/`)
 
-### Kuassa — Audio Plugin Framework
-- Shared framework libraries and plugin projects, C++17/JUCE + KANJUT
-- `~/Documents/Poems/kuassa/`
+### CAROL Ecosystem & Audio
 
-### CAROL — Cognitive Amplification Role Orchestration with LLM agents
-- Multi-agent framework for cognitive amplification
-- `~/.carol/`
-
-### CAROLINE — CAROL Interface Native Environment
-- Native C++/JUCE interface for CAROL, C++17/JUCE
-- `~/Documents/Poems/dev/caroline/`
+- **CAROL** — Cognitive Amplifier Role Orchestration for Language model (`~/.carol/`)
+- **CAROLINE** — CAROL Interface Native Environment (embedded `llama.cpp` Housekeeper MCP daemon), C++17/JUCE + JAM (`~/Documents/Poems/dev/caroline/`)
+- **Kuassa** — Audio Plugin Framework (shared framework libraries and DAW plugin projects), C++17/JUCE + KANJUT (`~/Documents/Poems/kuassa/`)
 
 ## Frameworks (authored, developed, and maintained by ARCHITECT)
 
@@ -59,15 +51,15 @@ Three independent frameworks under `~/Documents/Poems/`. Completely decoupled �
 ## Experience
 - C++ (JUCE, real-time audio, plugin architecture)
 - Cross-platform development: macOS (Intel + ARM) and Windows (MSYS2/zsh, MSVC, clang-cl)
-- Build systems: CMake, Ninja, vcvarsall, clang toolchains
-- Debugging: whatdbg on both platforms — liblldb/DWARF on macOS, dbgeng/PDB on Windows — DAP protocol; codelldb/LLDB as macOS fallback
-- Terminal tooling: nvim, zsh, tmux, lazy.nvim, LSP, treesitter
-- Infrastructure: monorepo ~/.config syncing 4 dev machines (2 macOS, 2 Windows) with identical DX
+- Build systems: CAST, CMake, Ninja, vcvarsall, clang toolchains
+- Debugging & profiling: `whatdbg` (liblldb/DWARF on macOS, dbgeng/PDB on Windows) and `scout`
+- Terminal tooling: nvim, zsh, tmux, lazy.nvim, LSP, treesitter, EVE, END
+- Infrastructure: monorepo `~/.config` syncing 4 dev machines (2 macOS, 2 Windows) with identical DX
 - LLM agent orchestration: multi-agent workflows, role separation, cognitive load distribution
 
 ## Stack
-- C++17, JUCE, JAM / KANJUT / CIUM frameworks, CMake + Ninja
-- Neovim (Lua config), zsh, tmux, END
+- C++17, JUCE, JAM / KANJUT / CIUM frameworks, CAST + CMake + Ninja
+- Neovim (Lua config), zsh, tmux, EVE, END
 - macOS (Xcode clang) + Windows (MSVC + clang-cl via MSYS2)
 - Git, GitHub
 

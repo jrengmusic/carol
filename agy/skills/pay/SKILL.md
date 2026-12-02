@@ -1,12 +1,12 @@
 ---
 name: pay
-description: Drain DEBT.md ledger into the next sprint plan — COUNSELOR only, sequential per-entry focus, JRENG = paid in full
+description: Drain DEBT.md ledger into the next sprint plan — CONDUCTOR only, sequential per-entry focus, JRENG = paid in full
 ---
 
-**Role lock:** `/pay` is COUNSELOR-only. If active role is not COUNSELOR, respond:
+**Role lock:** `/pay` is CONDUCTOR-only. If active role is not CONDUCTOR, respond:
 
 ```
-/pay is planning work. Activate COUNSELOR first.
+/pay is planning work. Activate CONDUCTOR first.
 ```
 
 Do not proceed.
@@ -17,7 +17,7 @@ only; agents flag findings, ARCHITECT decides disposition. Three prompts in orde
 partial entry. Completed entries are prepended with ID `DEBT-YYYYMMDDTHHMMSS` (UTC).
 DEBT.md lives at project root, created lazily, survives `carol reset`.
 
-**As COUNSELOR, on `/pay`:**
+**As CONDUCTOR, on `/pay`:**
 
 1. **Read** project-root `DEBT.md` in full. If the file does not exist or contains no `## DEBT-` entries, report *"Ledger empty — nothing to pay."* and stop.
 
@@ -40,11 +40,11 @@ DEBT.md lives at project root, created lazily, survives `carol reset`.
 
 5. **On approval** → record this entry's plan (in context or PLAN.md fragment). Move to next entry. Repeat step 4.
 
-6. **After every entry has been individually gated and planned** → compile PLAN.md per existing PLAN.md protocol, OR hold the plan in COUNSELOR context if PLAN.md is not used.
+6. **After every entry has been individually gated and planned** → compile PLAN.md per existing PLAN.md protocol, OR hold the plan in CONDUCTOR context if PLAN.md is not used.
 
-7. **Hand off** — sprint execution begins normally. No automatic role switch — COUNSELOR sees the sprint through, role change requires explicit ARCHITECT command.
+7. **Hand off** — sprint execution begins normally. No automatic role switch — CONDUCTOR sees the sprint through, role change requires explicit ARCHITECT command.
 
-**JRENG law (HARD RULE):** every entry on the ledger goes into the next sprint scope. No severity triage. No "defer this one." Sequencing and ordering are ARCHITECT-chosen (or, when delegated, COUNSELOR-proposed as bounded options); **selection is never a question — all debts are paid, in full, cash.**
+**JRENG law (HARD RULE):** every entry on the ledger goes into the next sprint scope. No severity triage. No "defer this one." Sequencing and ordering are ARCHITECT-chosen (or, when delegated, CONDUCTOR-proposed as bounded options); **selection is never a question — all debts are paid, in full, cash.**
 
 **Bombardment prohibited:** never dump full O/D/E bodies of all entries upfront. Never present synthesis of the full ledger as one wall of text. Sequential per-entry focus is the protocol. One entry, one gate, move on.
 

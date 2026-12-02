@@ -1,6 +1,6 @@
 ---
 name: takeover
-description: Recover and continue an interrupted session from any CLI harness (agy, claude, opencode, pi) — optional argument (agy, claude, opencode, pi, or session-id)
+description: Recover and continue an interrupted session from any CLI harness (agy, claude, opencode) — optional argument (agy, claude, opencode, or session-id)
 ---
 
 Take over an interrupted session on this repository.

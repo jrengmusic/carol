@@ -111,7 +111,7 @@ if [ -f "$CAROL_ROOT/VERSION" ]; then
     IFS= read -r carol_version < "$CAROL_ROOT/VERSION" || true
     carol_version="${carol_version//[[:space:]]/}"
 fi
-carol_version=${carol_version:-"0.0.32"}
+carol_version=${carol_version:-"0.0.33"}
 
 divisor="${CAROL_CONTEXT_DIVISOR:-0}"
 [ -z "$divisor" ] && divisor=0
@@ -198,7 +198,7 @@ esac
 
 case "$agent" in
     ORACLE)    role_bg=$'\033[48;2;217;119;41m\033[38;2;9;13;18m' ;;
-    COUNSELOR) role_bg=$'\033[48;2;0;200;216m\033[38;2;9;13;18m' ;;
+    CONDUCTOR) role_bg=$'\033[48;2;0;200;216m\033[38;2;9;13;18m' ;;
     MACHINIST) role_bg=$'\033[48;2;160;160;160m\033[38;2;9;13;18m' ;;
     ENGINEER)  role_bg=$'\033[48;2;40;120;220m\033[38;2;9;13;18m' ;;
     *)         role_bg=$'\033[48;2;78;140;147m\033[38;2;9;13;18m' ;;

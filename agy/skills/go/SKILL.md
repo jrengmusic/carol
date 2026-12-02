@@ -21,8 +21,9 @@ Rules:
   continue. Implementation details within a locked plan (exact lines, signatures,
   established patterns) are execution — no gate.
 - PROJECT DECISIONS (SPEC.md, PLAN.md, ARCHITECTURE.md) hold throughout.
-- Validate each step yourself against the CONTRACT; @Auditor runs once, after all
-  steps complete.
+- Validate each step yourself against the CONTRACT. Without explicit `no gate`, stop after
+  implementation for ARCHITECT's runtime test; @Auditor runs only after ARCHITECT's runtime
+  report (or at once under explicit `no gate`).
 
 ## Plan Tracking
 

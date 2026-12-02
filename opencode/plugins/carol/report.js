@@ -1,11 +1,10 @@
-import { getExcerptBlocks, getReportDenial, isExcerptAgent, isSawExcerpt } from '../../../hooks/saw-gate.mjs'
+import { getExcerptBlocks, getReportDenial, isExcerptAgent } from '../../../claude/hooks/saw-gate.mjs'
 
 const COMPLETED_STATUS = 'completed'
 const EXCERPT_VERB = 'excerpt'
 
 // tool -> the text that saw excerpt printed in a finished call, or ''.
 const EXCERPT_TEXTS = {
-  shell: (event) => (isSawExcerpt(String(event.input?.command ?? '')) ? (event.result?.output?.output ?? '') : ''),
   saw_run: (event) => (event.input?.arguments?.[0] === EXCERPT_VERB ? (event.result?.output?.output ?? '') : ''),
 }
 

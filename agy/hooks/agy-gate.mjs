@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
-const DEFAULT_ROLE = 'COUNSELOR'
+const DEFAULT_ROLE = 'CONDUCTOR'
 const MACHINIST_ROLE = 'MACHINIST'
 const ENGINEER_AGENT = 'engineer'
 const ROLE_FILE = '.carol-role'
@@ -35,9 +35,9 @@ const DOXYGEN_TASK_PATTERN = /doxygen/i
 const DOXYGEN_DESCRIPTION = 'doxygen'
 const PATHFINDER_AGENT = 'pathfinder'
 const SCOUT_GATE = 'scout MCP is restricted to @Pathfinder only (CAROL.md Profiling). Write the manifest and delegate the scout run to @Pathfinder.'
-const WHATDBG_GATE = 'whatdbg MCP is restricted to COUNSELOR and @Pathfinder only (CAROL.md Debugging).'
+const WHATDBG_GATE = 'whatdbg MCP is restricted to CONDUCTOR and @Pathfinder only (CAROL.md Debugging).'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (counselor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with read_file. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
 const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
@@ -227,11 +227,11 @@ async function handlePreToolUse(gate, payload, state) {
     const serverName = String(args.ServerName || '')
     const { agentName, isSubagent } = meta
     const isPathfinder = agentName.toLowerCase() === PATHFINDER_AGENT
-    const isCounselorMain = !isSubagent && (agentName ? agentName.toUpperCase() === DEFAULT_ROLE : role === DEFAULT_ROLE)
+    const isConductorMain = !isSubagent && (agentName ? agentName.toUpperCase() === DEFAULT_ROLE : role === DEFAULT_ROLE)
     if (SCOUT_SERVER_PATTERN.test(serverName) && !isPathfinder) {
       return { decision: 'deny', reason: SCOUT_GATE }
     }
-    if (WHATDBG_SERVER_PATTERN.test(serverName) && !isCounselorMain && !isPathfinder) {
+    if (WHATDBG_SERVER_PATTERN.test(serverName) && !isConductorMain && !isPathfinder) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
     if (WORKER_SERVER_PATTERN.test(serverName)) {
@@ -305,7 +305,7 @@ process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => { raw += chunk })
 process.stdin.on('end', async () => {
   try {
-    const gate = await import('../../hooks/saw-gate.mjs')
+    const gate = await import('../../claude/hooks/saw-gate.mjs')
     const payload = JSON.parse(raw || '{}')
     const state = loadState(payload.conversationId)
     const event = payload.hookEventName || ''

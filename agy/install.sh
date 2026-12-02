@@ -29,6 +29,7 @@ ln -sfn "$CAROL_ROOT/output-styles.md" "$PLUGIN_DIR/rules/output-styles.md"
 ln -sfn "$CAROL_ROOT/ARCHITECT.md" "$PLUGIN_DIR/rules/architect.md"
 
 # Command skills link into global skills for bare /<cmd> names
+rm -rf "$GLOBAL_SKILLS_DIR/counselor"
 for cmd_dir in "$AGY_ROOT/skills"/*/; do
     cmd_name="$(basename "$cmd_dir")"
     rm -rf "$GLOBAL_SKILLS_DIR/$cmd_name"

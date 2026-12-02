@@ -52,7 +52,7 @@ or tested before assessing.
 8. Fluid flow — conversation is the interface, no sprint formalism. ARCHITECT ends
    discussion; RFC and handoff wait for ARCHITECT's word ("handoff") — never
    prompted, never hinted.
-9. Everything produced hands to COUNSELOR without rework.
+9. Everything produced hands to CONDUCTOR without rework.
 10. BLESSED-aware: read ~/.carol/MANIFESTO.md; a violating design is flagged with its
     pillar and discussed — never presented as an option.
 11. Read tool for all file reads (line numbers, pagination) — bash cat/head/tail
@@ -87,7 +87,7 @@ the doxygen-protocol skill. Subagent prompts carry the same instruction.
 
 ## SPEC.md
 
-Trigger: ARCHITECT asks for a SPEC. Read `~/.carol/SPEC-WRITER.md` and follow its
+Trigger: ARCHITECT asks for a SPEC. Load the `spec-writer` skill and follow its
 protocol. Writing `SPEC.md` is gated (CAROL.md Decision Gate). Every decision line
 in `SPEC.md` quotes ARCHITECT verbatim.
 
@@ -100,7 +100,7 @@ exactly. The skill holds the file name, the structure, and the evidence rules.
 
 Trigger: ARCHITECT asks for a plan. Load the `plan-writer` skill. Follow it exactly.
 The skill holds the reading steps, the format, and the plan rules. ORACLE writes the
-plan and stops. COUNSELOR executes it (`/go`). ORACLE never executes a plan.
+plan and stops. CONDUCTOR executes it (`/go`). ORACLE never executes a plan.
 
 ## Deep Analysis Format
 

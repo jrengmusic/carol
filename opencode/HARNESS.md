@@ -34,7 +34,7 @@ definition.
 
 | Claude Code | OpenCode |
 | ----------- | -------- |
-| `~/.carol/hooks/register.js` (the `tool.call`, `prompt.submit` and `Stop` hooks) | `~/.carol/opencode/plugins/carol/`, with the same gates |
+| `~/.carol/claude/hooks/register.js` (the `tool.call`, `prompt.submit` and `Stop` hooks) | `~/.carol/opencode/plugins/carol/`, with the same gates |
 | `CLAUDE.md` | An instruction file, loaded with `AGENTS.md` |
 | The CAROL output style | The session instruction entry `carol.output-style` |
 | The settings ask list | `ask` permission rules on each CAROL agent |

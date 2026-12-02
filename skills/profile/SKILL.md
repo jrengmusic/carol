@@ -1,6 +1,6 @@
 ---
 name: profile
-description: Measure code and collect stack samples with the scout MCP server (scout --mcp). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Use when COUNSELOR delegates a profile run to Pathfinder. Pathfinder calls the scout MCP run tool with the absolute manifest path and returns the exit code, output, and report verbatim. Only Pathfinder may call scout MCP; hooks enforce this boundary.
+description: Measure code and collect stack samples with the scout MCP server (scout --mcp). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Use when CONDUCTOR delegates a profile run to Pathfinder. Pathfinder calls the scout MCP run tool with the absolute manifest path and returns the exit code, output, and report verbatim. Only Pathfinder may call scout MCP; hooks enforce this boundary.
 ---
 
 # profile
@@ -36,14 +36,14 @@ Rules:
 
 ## Protocol
 
-1. COUNSELOR owns the manifest. COUNSELOR decides the command, the epochs and the
+1. CONDUCTOR owns the manifest. CONDUCTOR decides the command, the epochs and the
    baseline, and writes the manifest file.
-2. COUNSELOR puts the absolute manifest path and the expected duration in the Pathfinder
+2. CONDUCTOR puts the absolute manifest path and the expected duration in the Pathfinder
    delegation prompt. A live 100M epoch lasts about 65 s. Eleven epochs last about 12
    minutes. Pathfinder runs the command to completion before its report.
 3. Pathfinder calls the `scout` MCP `run` tool with `{"manifest": "<absolute-manifest-path>"}`.
 4. Pathfinder returns the exit code, output, and the report file verbatim in EVIDENCE.
-5. COUNSELOR reads the evidence and decides the next step.
+5. CONDUCTOR reads the evidence and decides the next step.
 
 Pathfinder does not edit the manifest. Pathfinder runs no build command of its own; the
 build is part of the scout run. Only `@Pathfinder` may call `scout` MCP; hooks enforce
@@ -51,7 +51,7 @@ this boundary. When scout prints a validation diagnostic, Pathfinder returns it 
 
 Build permission. ARCHITECT: *"profiling with scout is granted with build permission"*.
 This is the standing request for every profile build: scout, the profiled target's
-profile build, and the replay workload binary. COUNSELOR delegates or runs these builds
+profile build, and the replay workload binary. CONDUCTOR delegates or runs these builds
 under this grant.
 
 ## MCP Tool (`scout --mcp`)
@@ -102,7 +102,7 @@ the samples file.
 | `EXIT_FAILURE` | Missing samples file: `scout: not found: <samples path>`. |
 | `EXIT_FAILURE` | Report not writable: `scout: <report path>: cannot write output`. |
 
-Preconditions, all on COUNSELOR:
+Preconditions, all on CONDUCTOR:
 
 - `scout` is built with cast and is on PATH (Builds below).
 - The manifest's `## toolchain` table builds the command. The command writes the samples file (Adding a workload below).
@@ -360,7 +360,7 @@ A Debug build gives Debug timings. Only a Release build gives a performance verd
 
 ## Adding a workload
 
-This work is COUNSELOR's. It is not part of a Pathfinder run.
+This work is CONDUCTOR's. It is not part of a Pathfinder run.
 
 1. A workload is a command in the profiled project. It is not a class in scout. The
    command takes the manifest path as its one argument, runs one epoch, writes the

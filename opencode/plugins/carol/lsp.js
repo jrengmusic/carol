@@ -54,7 +54,7 @@ const INPUT_SCHEMA = {
 }
 
 function readServers(root) {
-  const manifest = JSON.parse(readFileSync(path.join(root, '.claude-plugin', 'plugin.json'), 'utf8'))
+  const manifest = JSON.parse(readFileSync(path.join(root, 'claude', '.claude-plugin', 'plugin.json'), 'utf8'))
   return Object.entries(manifest.lspServers ?? {}).map(([name, server]) => ({ name, ...server }))
 }
 

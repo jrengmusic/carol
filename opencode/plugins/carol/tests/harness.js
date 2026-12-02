@@ -69,7 +69,7 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
   directories.push(root, work)
   mkdirSync(path.join(root, 'agents'))
   Object.entries(DEFINITIONS).forEach(([file, text]) => writeFileSync(path.join(root, 'agents', file), text))
-  for (const source of ['cast', 'commands', '.claude-plugin', 'output-styles.md']) {
+  for (const source of ['cast', 'commands', 'claude/.claude-plugin', 'output-styles.md']) {
     cpSync(path.join(CAROL_ROOT, source), path.join(root, source), { recursive: true })
   }
 
@@ -80,6 +80,7 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
   const hooks = {}
   const synthetics = []
   const entries = []
+  const compacts = []
   const events = makeEventStream()
   const registration = { dispose: async () => {} }
   const ctx = {
@@ -102,6 +103,7 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
       context: async () => [{ type: 'assistant', content: [{ type: 'text', text: lastAssistantMessage }] }],
       synthetic: async (input) => synthetics.push(input),
       wait: async () => {},
+      compact: async (input) => compacts.push(input),
       instructions: { entry: { put: async (input) => entries.push(input) } },
     },
     event: { subscribe: () => events.subscribe() },
@@ -115,6 +117,7 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
     work,
     synthetics,
     entries,
+    compacts,
     async prompt(text) {
       const event = { sessionID: ROOT_SESSION, messageID: 'msg_1', prompt: { text }, delivery: 'steer' }
       await hooks['session.prompt'](event)

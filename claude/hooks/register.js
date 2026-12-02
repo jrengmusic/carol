@@ -8,10 +8,9 @@ import {
   getToolDenial,
   isApplyAgent,
   isExcerptAgent,
-  isSawExcerpt,
 } from './saw-gate.mjs'
 
-const DEFAULT_ROLE = 'COUNSELOR'
+const DEFAULT_ROLE = 'CONDUCTOR'
 const MACHINIST_ROLE = 'MACHINIST'
 const ENGINEER_AGENT = 'engineer'
 const READ_ONLY_GIT_AGENT = 'pathfinder'
@@ -44,7 +43,7 @@ const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT'
 const SAW_MCP_TOOL = 'mcp__saw__run'
 const SAW_MCP_TOOLS = [SAW_MCP_TOOL]
 const EXCERPT_VERB = 'excerpt'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool (counselor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with the Read tool. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
@@ -53,6 +52,9 @@ const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate special
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
+const RUNTIME_REPORT_PATTERN = /Waiting for ARCHITECT runtime report/i
+const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test.'
+const IDLE_STATE = 'idle'
 
 const armedAtMs = atom({ plugin: 'carol', key: 'armedAtMs' }, 0)
 const isNoGateArmed = atom({ plugin: 'carol', key: 'isNoGateArmed' }, false)
@@ -61,6 +63,7 @@ const sessionAgentType = atom({ plugin: 'carol', key: 'sessionAgentType' }, '')
 const contractReads = atom({ plugin: 'carol', key: 'contractReads' }, [])
 const excerptReceipts = atom({ plugin: 'carol', key: 'excerptReceipts' }, {})
 const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BACKEND_NATIVE)
+const isCompactPending = atom({ plugin: 'carol', key: 'isCompactPending' }, false)
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -179,12 +182,14 @@ export function register(on) {
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
+      await update($, isCompactPending, () => false)
     }
     return next(e)
   })
 
   on('classic.Stop', async ($, e, next) => {
-    if (await isNoGateRun($)) {
+    const wasNoGate = await isNoGateRun($)
+    if (wasNoGate) {
       if (await isSprintLogNewer($, e.cwd + '/' + SPRINT_LOG)) {
         await update($, isNoGateArmed, () => false)
       } else if (e.stop_hook_active !== true) {
@@ -194,7 +199,19 @@ export function register(on) {
     if (OPEN_END_PATTERN.test(e.last_assistant_message ?? '') && e.stop_hook_active !== true) {
       return { block: READ_DIRECTIVE }
     }
+    if (!wasNoGate && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
+      await update($, isCompactPending, () => true)
+    }
     return next(e)
+  })
+
+  on('session.state', async ($, e, next) => {
+    const result = await next(e)
+    if (e.status === IDLE_STATE && (await read($, isCompactPending))) {
+      await update($, isCompactPending, () => false)
+      await $.session.compact({ instructions: COMPACT_INSTRUCTIONS }).catch(() => {})
+    }
+    return result
   })
 
   on('tool.call', { tool: ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'] }, async ($, e, next) => {
@@ -239,9 +256,7 @@ export function register(on) {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const verdict = await getBashVerdict($, e.command, e.agentId, e.run_in_background === true)
     if (verdict !== undefined) return verdict
-    const outcome = await next({ ...e, command: getGuardedCommand(e.command, e.agentId !== undefined) })
-    if (e.agentId !== undefined && isSawExcerpt(e.command)) await addExcerptReceipts($, e.agentId, outcome.text ?? '')
-    return outcome
+    return next({ ...e, command: getGuardedCommand(e.command, e.agentId !== undefined) })
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Monitor' }, async ($, e, next) => {

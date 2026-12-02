@@ -5,7 +5,7 @@ description: Deterministic local-model context builds via caroline --mcp (job ->
 
 # Housekeeper Protocol (`caroline --mcp`)
 
-Use Housekeeper whenever COUNSELOR needs bulk read-only repository context (such as `jam/user-modules-info.md` module inventories, multi-module API maps, or pre-audit scans) without spending frontier context window on raw file reads.
+Use Housekeeper whenever CONDUCTOR needs bulk read-only repository context (such as `jam/user-modules-info.md` module inventories, multi-module API maps, or pre-audit scans) without spending frontier context window on raw file reads.
 
 ## Wiring (`cc` and `agy`)
 
@@ -56,4 +56,4 @@ Use Housekeeper whenever COUNSELOR needs bulk read-only repository context (such
 2. **`saw` arguments require `directory` and array `arguments`:** Every `saw` `run` step must pass `{"directory": "<abs_path>", "arguments": ["<verb>", ...]}` (never a single string).
 3. **Chunk large files into <=14 KB slices:** `caroline` truncates each step at `maxOutputBytes` (`16384` bytes default). For large files like `jam/user-modules-info.md` (942 KB), first find section bounds (`saw find --regex "^## " user-modules-info.md`), then split the target table (e.g. `## module` lines `39:337`) into <=14 KB line-range slices (`39:188`, `189:337`) so zero rows spill over.
 4. **Release VRAM after bulk runs:** Always call `mcp__caroline__unload` when the context build finishes before starting builds or switching models.
-5. **Counselor consumes only the report:** Read `reportPath` (or `structuredContent.summary`) and verify any flagged drift directly with targeted `saw` reads before editing.
+5. **Conductor consumes only the report:** Read `reportPath` (or `structuredContent.summary`) and verify any flagged drift directly with targeted `saw` reads before editing.

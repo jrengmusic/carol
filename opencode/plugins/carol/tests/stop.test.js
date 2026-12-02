@@ -6,13 +6,13 @@ import { makeCarol } from './harness.js'
 const LOG_OFFSET_S = 10
 
 const stopCases = [
-  { name: 'armed, no sprint log: first Stop blocked', role: 'COUNSELOR', prompt: 'no gate', log: 'none', active: false, expect: 'block' },
-  { name: 'armed, no sprint log: continuation Stop allowed', role: 'COUNSELOR', prompt: 'no gate', log: 'none', active: true, expect: 'allow' },
-  { name: 'armed, sprint log newer: Stop allowed', role: 'COUNSELOR', prompt: 'no gate', log: 'newer', active: false, expect: 'allow' },
-  { name: 'armed, sprint log older: Stop blocked', role: 'COUNSELOR', prompt: 'no gate', log: 'older', active: false, expect: 'block' },
-  { name: 'armed, plain prompt follows, no sprint log: Stop blocked', role: 'COUNSELOR', prompt: 'no gate', laterPrompt: 'why', log: 'none', active: false, expect: 'block' },
-  { name: 'armed, plain prompt follows, sprint log newer: Stop allowed', role: 'COUNSELOR', prompt: 'no gate', laterPrompt: 'why', log: 'newer', active: false, expect: 'allow' },
-  { name: 'not armed: Stop allowed', role: 'COUNSELOR', prompt: 'hello', log: 'none', active: false, expect: 'allow' },
+  { name: 'armed, no sprint log: first Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', log: 'none', active: false, expect: 'block' },
+  { name: 'armed, no sprint log: continuation Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', log: 'none', active: true, expect: 'allow' },
+  { name: 'armed, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', log: 'newer', active: false, expect: 'allow' },
+  { name: 'armed, sprint log older: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', log: 'older', active: false, expect: 'block' },
+  { name: 'armed, plain prompt follows, no sprint log: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', log: 'none', active: false, expect: 'block' },
+  { name: 'armed, plain prompt follows, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', log: 'newer', active: false, expect: 'allow' },
+  { name: 'not armed: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', log: 'none', active: false, expect: 'allow' },
   { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', log: 'none', active: false, expect: 'allow' },
   { name: 'open end "not read yet": first Stop blocked', role: 'ORACLE', prompt: 'hello', log: 'none', active: false, message: 'The hook file is not read yet.', expect: 'block' },
   { name: 'open end "need to verify": first Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: 'I need to verify the path.', expect: 'block' },
@@ -52,11 +52,27 @@ for (const stopCase of stopCases) {
 }
 
 test('a user prompt resets the continuation', async () => {
-  const carol = await makeCarol({ rootAgent: 'counselor' })
+  const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('no gate')
   await carol.stop()
   await carol.prompt('keep going')
   await carol.stop()
   expect(carol.synthetics.length).toBe(2)
+  await carol.close()
+})
+
+test('gated CONDUCTOR implementation complete triggers compact', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('/goplan')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(1)
+  await carol.close()
+})
+
+test('MACHINIST does not trigger auto-compact', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist', lastAssistantMessage: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('hello')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(0)
   await carol.close()
 })

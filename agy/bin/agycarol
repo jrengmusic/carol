@@ -1,6 +1,6 @@
 #!/bin/bash
 # agycarol - CAROL Framework on Antigravity CLI (agy)
-# Usage: agycarol [counselor|oracle|machinist] [agy flags...]
+# Usage: agycarol [conductor|oracle|machinist] [agy flags...]
 
 SOURCE="${BASH_SOURCE[0]}"
 while [ -h "$SOURCE" ]; do
@@ -10,10 +10,10 @@ while [ -h "$SOURCE" ]; do
 done
 CAROL_ROOT="$( cd -P "$( dirname "$SOURCE" )/../.." >/dev/null 2>&1 && pwd )"
 
-role="counselor"
+role="conductor"
 case "${1:-}" in
-    counselor|counsel)
-        role="counselor"
+    conductor|counsel)
+        role="conductor"
         shift
         ;;
     oracle)
@@ -48,8 +48,8 @@ fi
 
 # Map role to agent name and model
 case "$role" in
-    counselor)
-        AGENT="COUNSELOR"
+    conductor)
+        AGENT="CONDUCTOR"
         MODEL="gemini-4-neon-medium"
         ;;
     oracle)

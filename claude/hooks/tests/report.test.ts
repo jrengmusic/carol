@@ -12,10 +12,10 @@ for (const reportCase of reportCases) {
     on('classic.SubagentStop', () => ({}))
     on('tool.call', ($, e: any) => ({ result: '', text: e.tool === 'Bash' ? OUTPUT : JSON.stringify({ exitCode: 0, output: OUTPUT, errors: '' }) }) as any)
 
-    if (reportCase.isMcp) {
-      await $.tool.call({ tool: 'mcp__saw__run', arguments: ['excerpt', '/x/CAROL.md:1-2'], directory: '/x', agentId: AGENT_ID } as any)
+    if (reportCase.command) {
+      await $.tool.call({ tool: 'Bash', command: reportCase.command, agentId: AGENT_ID } as any)
     } else {
-      await $.tool.call({ tool: 'Bash', command: reportCase.command ?? 'saw excerpt /x/CAROL.md:1-2', agentId: AGENT_ID } as any)
+      await $.tool.call({ tool: 'mcp__saw__run', arguments: ['excerpt', '/x/CAROL.md:1-2'], directory: '/x', agentId: AGENT_ID } as any)
     }
 
     const outcome: any = await $.classic.SubagentStop({ session_id: 't', hook_event_name: 'SubagentStop', agent_id: AGENT_ID, agent_type: type, stop_hook_active: reportCase.active ?? false, last_assistant_message: reportCase.report } as any)

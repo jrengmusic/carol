@@ -1,6 +1,6 @@
 ---
 name: architecture-writer
-description: Writes or updates ARCHITECTURE.md at the project root - the map of what the code is. Load it whenever ARCHITECT asks COUNSELOR or TELECASTER to write or update ARCHITECTURE.md, and in the /audit docs sync. Gives the source rule, the fixed structure, and the evidence rules, so no agent reads an old ARCHITECTURE.md for style.
+description: Writes or updates ARCHITECTURE.md at the project root - the map of what the code is. Load it whenever ARCHITECT asks CONDUCTOR to write or update ARCHITECTURE.md, and in the /audit docs sync. Gives the source rule, the fixed structure, and the evidence rules, so no agent reads an old ARCHITECTURE.md for style.
 ---
 
 # Architecture Writer
@@ -22,7 +22,7 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 
 ## Who and when
 
-1. COUNSELOR writes it. TELECASTER writes it as the solo coder. No other role writes it.
+1. CONDUCTOR writes it. No other role writes it.
 2. Writing ARCHITECTURE.md is gated (CAROL.md Decision Gate). The writer writes it only when ARCHITECT asks, or in the `/audit` docs sync.
 3. The first draft comes after ARCHITECT approves SPEC.md.
 4. An update comes in the same sprint as the code change that makes it necessary.

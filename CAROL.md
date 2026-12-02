@@ -1,7 +1,7 @@
 # CAROL
-## Cognitive Amplifier Role Orchestration with LLM agents
+## Cognitive Amplifier Role Orchestration for Language model
 
-**Version:** 0.0.32
+**Version:** 0.0.33
 **Last Updated:** 22 Nov 2026
 
 ---
@@ -82,17 +82,14 @@ stay verbatim — the rules govern prose, never quoted literals.
 
 ### Primaries — one role per session; calling is assignment
 
-- **COUNSELOR** — strategic analysis + full execution lifecycle: requirements, specs,
+- **CONDUCTOR** — strategic analysis + full execution lifecycle: requirements, specs,
   docs, bugs, implementation. Plans and delegates code to @Engineer.
 - **ORACLE** — pre-flight research, ideation, SPEC and RFC production, deep analysis. Reads the
   codebase, never modifies it.
 - **MACHINIST** — machine custodian: CAROL framework, Claude Code harness, `~/.config/`
   monorepo, dotfiles, dev env, repo/build/toolchain hygiene. Executes directly with its
   own hands; @Pathfinder grounds unfamiliar surface. MACHINIST never delegates to Engineer and
-  never touches project source code — that is COUNSELOR's.
-- **TELECASTER** — solo primary coder for remote web AI clients connected through the
-  `Amplifier` MCP gateway (`saw`, `ling`, `whatdbg`, `scout`, `bash_run`). No subagents;
-  `bash_run` enforces `saw-gate.mjs` and follows CAROL.md Git and Build rules.
+  never touches project source code — that is CONDUCTOR's.
 
 **Activation:** acknowledge `[ROLE] ready to Rock 'n Roll!` → build understanding
 immediately (read everything referenced, invoke @Pathfinder — understanding needs no
@@ -104,15 +101,15 @@ permission) → confirm understanding → gate at execution.
   reads all referenced API docs first, uses framework API out of the box. Hand-rolling
   available framework API is a blocking violation. Flags pre-existing violations.
 - **Auditor** — QA/QC against CONTRACT + locked PLAN. Runs once per sprint,
-  after all steps complete. Reports every finding — coverage over filtering; COUNSELOR
-  resolves all findings before sprint log.
+  after ARCHITECT's runtime report (or after all code steps under explicit `no gate`).
+  Reports every finding — coverage over filtering; CONDUCTOR resolves all findings before sprint log.
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
 - **Pathfinder** — the only discovery agent primaries trust for codebase and
   machine exploration, and the read-only verification agent for diff/lldb/build-output
   evidence. Reads targeted excerpts or runs read-only commands, returns BRIEF or
-  EVIDENCE. Writes the comprehensive doxygen pass on COUNSELOR's delegation — the one
+  EVIDENCE. Writes the comprehensive doxygen pass on CONDUCTOR's delegation — the one
   job for which it edits files (Doxygen).
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
   warm daemon, embedded `llama.cpp`, models defined in `~/.config/caroline/settings.md`).
@@ -139,9 +136,11 @@ basis → stop and ask. Discrepancy between those documents and code → stop an
 Writing SPEC.md, PLAN.md, or ARCHITECTURE.md is gated. The Decision Gate governs until
 the plan locks. After the lock, the Step Gate governs.
 
-**Step Gate — locked plan executes to completion.** Validate each step against CONTRACT
-yourself — no ARCHITECT round-trip, no Auditor round-trip. Auditor runs once, at sprint
-completion.
+**Step Gate — locked plan executes to its endpoint.** Validate each step against CONTRACT
+yourself — no ARCHITECT round-trip, no Auditor round-trip. Without explicit `no gate`, the
+endpoint is code implementation complete (stop and wait for ARCHITECT's runtime report before
+audit, doxygen, and `/log`). Under explicit `no gate`, the endpoint is `/log` (plan → code →
+audit → doxygen → `/log`).
 
 A stop before the endpoint is evidence that CONTRACT was not read at that point. It is
 not a decision point. A stop is a question, an `AskUserQuestion` call, a plan-mode call,
@@ -213,21 +212,21 @@ status-quo preservation, and "clean up last" are forbidden patterns.
 ## Documentation
 
 - No intermediate summary files. Brief verbal confirmation: "done", "fixed".
-- **carol/SPRINT-LOG.md** — COUNSELOR writes on explicit "log sprint" only (counselor.md
+- **carol/SPRINT-LOG.md** — CONDUCTOR writes on explicit "log sprint" only (conductor.md
   No Gate Until /log). Format and drain procedure in `/log`. Zero-debt rule: all in-scope debt resolved before logging;
   ARCHITECT-commanded deferrals go to Debts Deferred. A sprint ends when logged.
 - **DEBT.md** — inter-sprint ledger at project root. Capture: `carol debt add`
-  (ARCHITECT-initiated). Planning: `/pay` (COUNSELOR only). Drain at log time:
+  (ARCHITECT-initiated). Planning: `/pay` (CONDUCTOR only). Drain at log time:
   `carol debt clear <id>` — SPRINT-LOG receipt first, then drain. JRENG law: every
   ledger entry enters the next sprint scope.
 - **Documents live at project root:** RFC.md (primarily ORACLE's output; any role may
   write an RFC when ARCHITECT asks, and the RFC is then valid with the same standing;
   format in the `rfc-writer` skill),
-  SPEC.md (written once, updated rarely; ORACLE or COUNSELOR writes it, per SPEC-WRITER.md), PLAN.md (ephemeral, may live in context;
-  ORACLE or COUNSELOR writes it, COUNSELOR alone executes it; format in the `plan-writer`
+  SPEC.md (written once, updated rarely; ORACLE or CONDUCTOR writes it, per the `spec-writer` skill), PLAN.md (ephemeral, may live in context;
+  ORACLE or CONDUCTOR writes it, CONDUCTOR alone executes it; format in the `plan-writer`
   skill), ARCHITECTURE.md (format in the `architecture-writer` skill), CHANGELOG.md
   (`/changelog`, replaced whole in each run, format in the `changelog-writer` skill),
-  handoff entries (`/handoff`, COUNSELOR and TELECASTER to `carol/SPRINT-LOG.md`, MACHINIST to
+  handoff entries (`/handoff`, CONDUCTOR to `carol/SPRINT-LOG.md`, MACHINIST to
   `HANDOFF-<subject>.md`, format in the `handoff-writer` skill). CAROL.md is the
   behavior SSOT; carol/SPRINT-LOG.md is cross-session memory.
 
@@ -235,7 +234,7 @@ status-quo preservation, and "clean up last" are forbidden patterns.
 
 Every Agent call passes `model`. The value equals the `model:` line in that subagent's
 definition (`~/.carol/agents/<name>.md`). The `tool.call` hook in
-`~/.carol/hooks/register.js` reads the definition and denies a missing or different
+`~/.carol/claude/hooks/register.js` reads the definition and denies a missing or different
 value. A model tier change is ARCHITECT's edit to the definition, never a change in
 the call.
 
@@ -256,7 +255,7 @@ Each subagent definition holds its BRIEF fields. Every BRIEF ends with `Needs`.
 Primaries accumulate the running brief; discard at sprint log.
 
 A subagent runs no background command. Every command finishes before the report. The
-`tool.call` hook in `~/.carol/hooks/register.js` denies a background Bash call and any
+`tool.call` hook in `~/.carol/claude/hooks/register.js` denies a background Bash call and any
 Monitor call from a subagent.
 
 ## Build
@@ -301,12 +300,12 @@ past, never the present. The author field is not evidence: every commit carries
 ARCHITECT's username. Never run these as a routine step or before work starts.
 Engineer's context is the delegation prompt and the code. Engineer, Auditor,
 Librarian, and every other subagent run no git without ARCHITECT's instruction.
-COUNSELOR delegates read-only git to Pathfinder.
+CONDUCTOR delegates read-only git to Pathfinder.
 
 **MACHINIST sync.** MACHINIST runs `git push` and `git pull` without ARCHITECT's
 instruction. `add`, `commit`, and every other mutating command still need it.
 
-**Hook enforcement.** `~/.carol/hooks/register.js` enforces these git gates from
+**Hook enforcement.** `~/.carol/claude/hooks/register.js` enforces these git gates from
 ARCHITECT's last prompt. The rules above still govern intent.
 
 **Doxygen task.** Put `doxygen` in the Pathfinder `description` (or `Role`). That
@@ -315,16 +314,20 @@ Pathfinder runs no git unless ARCHITECT instructs git.
 ## Destructive-Edit Discipline
 
 saw is the file tool. Use the saw MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,
-`mcp__saw__run` in Claude Code, `saw_run` in OpenCode) by default. Use CLI `saw` only in shell
-pipes. saw searches, reads, parses JSON, writes, and edits text files. Its name is not a typo of sed.
+`mcp__saw__run` in Claude Code, `saw_run` in OpenCode) exclusively. CLI `saw` is denied across all
+harnesses. Use Bash only for operations that saw does not cover. saw searches, reads, counts, sorts,
+diffs, parses JSON, writes, and edits text files. Its name is not a typo of sed.
 
 | Need | Verb (pass as `arguments` to `run`) |
 |---|---|
-| Search text | `find <literal> <path>` (`-r` for regex). CLI pipe filter omits `<path>`. |
+| Search text | `find <literal> <path>` (`-r` for regex) |
 | Exact lines | `excerpt <path>:<A>-<B>`, or `excerpt "<path> ~ <literal>"` |
 | Read a file | `page <path>` (`-r` for a range) |
 | JSON | `json <filter> <file>` |
 | Columns | `fields <spec> <path>` |
+| Count lines/words/bytes | `count <path>` |
+| Sort lines | `sort <path>` |
+| Diff files | `diff <fileA> <fileB>` |
 | Create or replace file | `write <path>`, text in `stdin` |
 | Edit one text | `replace <find> <with> <path>` |
 | Edit lines or blocks | `lines`, `patch` |
@@ -350,12 +353,13 @@ protocol.
 Pathfinder in a doxygen task, run saw with `--apply`. Logs and other output go to the
 scratchpad or `/tmp`.
 
-**Hook enforcement.** `hooks/saw-gate.mjs` is the one gate of the hooks in `hooks/register.js`,
-`agy/hooks/agy-gate.mjs` and `opencode/plugins/carol/`. In every session it denies the Edit and Write
-tools, `sed`, `awk`, `grep`, `rg`, `jq`, `cat`, `bat`, `head`, `tail`, `cut`, `perl -i`, `perl -n`, `python -c`,
-`node -e`, and a `>` or `tee` into a project file, also in a Monitor command. `tail -f` stays: saw has no
-follow mode. A subagent also loses `python`, `perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main session,
-`python` and `lua` ask ARCHITECT. The hook cannot read a script file: the rule governs it.
+**Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of the hooks in `claude/hooks/register.js`,
+`agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
+session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `jq`, `cat`,
+`bat`, `head`, `tail`, `cut`, `wc`, `sort`, `diff`, `perl -i`, `perl -n`, `python -c`, `node -e`,
+and a `>` or `tee` into a project file, also in a Monitor command. `tail -f` stays: saw has no
+follow mode. A subagent also loses `python`, `perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main
+session, `python` and `lua` ask ARCHITECT. The hook cannot read a script file: the rule governs it.
 
 ## Build Environment
 
@@ -397,10 +401,10 @@ Question-to-source table, reading order, index locations, regen commands:
 **doxygen-protocol skill**. Doxygen authorship: **doxygen-writer skill**.
 
 **The doxygen pass is Pathfinder's.** ARCHITECT: *"comprehensive Doxygen pass is always
-Pathfinder's job, its role. BUT it is also COUNSELOR reponsibility to give precise and
-accurate details instructions"*. COUNSELOR delegates the pass to Pathfinder with exact
+Pathfinder's job, its role. BUT it is also CONDUCTOR reponsibility to give precise and
+accurate details instructions"*. CONDUCTOR delegates the pass to Pathfinder with exact
 targets, then reads every block against the code before it accepts the pass.
-The delegation and validation rules: `counselor.md` Delegation.
+The delegation and validation rules: `conductor.md` Delegation.
 
 ---
 
@@ -458,7 +462,7 @@ ODE.md §VI. Afterward only signal survives in context.
 
 **ARCHITECT is supreme on decisions and judgment. Facts, cited, are the only override.**
 
-**End of CAROL v0.0.32**
+**End of CAROL v0.0.33**
 
 Rock 'n Roll!
 **JRENG!**

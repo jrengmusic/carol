@@ -1,4 +1,4 @@
-const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'jq', 'cat', 'bat', 'head', 'tail', 'cut']
+const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'jq', 'cat', 'bat', 'head', 'tail', 'cut', 'wc', 'sort', 'diff', 'saw']
 const SCRIPT_TOOLS = ['python', 'python3', 'lua', 'luajit']
 const SUBAGENT_TOOLS = [...SESSION_TOOLS, ...SCRIPT_TOOLS, 'perl', 'ruby', 'node']
 
@@ -14,8 +14,6 @@ const NODE_EVAL_PATTERN = new RegExp(COMMAND_HEAD + 'node\\s+(?:[^|;&]*\\s)?(?:-
 const STREAM_PATTERNS = [['perl', PERL_IN_PLACE_PATTERN], ['perl', PERL_STREAM_PATTERN], ['python', PYTHON_COMMAND_PATTERN], ['node', NODE_EVAL_PATTERN]]
 const TAIL_FOLLOW_PATTERN = /\btail\s+(?:[^|;&\n]*\s)?(?:-[A-Za-z0-9]*[fF][A-Za-z0-9]*|--follow\S*)(?=\s|$)/g
 const NESTED_SHELL_PATTERN = new RegExp(COMMAND_HEAD + '(?:bash|sh|zsh|dash)(?:\\s+(?:-\\w*[cs]\\b|<<)|\\s*(?:$|[;&|\\n]))')
-const SAW_APPLY_PATTERN = new RegExp(COMMAND_HEAD + 'saw\\s[^;&|\\n]*--apply\\b')
-const SAW_EXCERPT_PATTERN =new RegExp(COMMAND_HEAD + 'saw\\s+excerpt(?:\\s|$)')
 const TEE_PATTERN = new RegExp(COMMAND_HEAD + 'tee\\s+([^;&|\\n]*)', 'g')
 const REDIRECT_PATTERN = /(?<![-=<>])(?:\d|&)?>{1,2}\|?\s*(?![&(>])([^\s;&|()<>]+)/g
 const HEREDOC_PATTERN = /<<-?\s*(["']?)([A-Za-z_]\w*)\1([^\n]*)\n(?:[\s\S]*?\n)?[ \t]*\2[ \t]*(?=\n|$)/g
@@ -38,19 +36,23 @@ const DOXYGEN_TASK_PATTERN = /doxygen/i
 const DENIAL_EXIT = 2
 
 const SAW_ROWS = [
-  [['sed', 'gsed', 'Edit'], 'saw replace <find> <with> <path>, then --apply --expect <N> (also saw lines, saw patch)', '["replace", "<find>", "<with>", "<path>"], then "--apply", "--expect", "<N>"'],
-  [['awk', 'gawk', 'mawk', 'nawk', 'cut'], 'saw fields <spec> <path>', '["fields", "<spec>", "<path>"]'],
-  [['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack'], 'saw find <pattern> <path> (-r for regex)', '["find", "<pattern>", "<path>"]'],
-  [['jq'], 'saw json <filter> <file>', '["json", "<filter>", "<file>"]'],
-  [['cat', 'bat'], 'saw page <path>', '["page", "<path>"]'],
-  [['head'], 'saw page -r :<N> <path>', '["page", "-r", ":<N>", "<path>"]'],
-  [['tail'], 'saw page -r -<N>: <path>', '["page", "-r", "-<N>:", "<path>"]'],
-  [['write', 'Write'], 'saw write <path> --apply --expect 1 < text', '["write", "<path>", "--apply", "--expect", "1"], the text in stdin'],
-  [['python', 'lua', 'perl', 'ruby', 'node', 'bash'], 'saw find <pattern> <path>, saw json <filter> <file>, saw fields <spec> <path>, saw page <path>', '["find", "<pattern>", "<path>"], ["json", "<filter>", "<file>"], ["fields", "<spec>", "<path>"], ["page", "<path>"]'],
+  [['sed', 'gsed', 'Edit'], '["replace", "<find>", "<with>", "<path>"], then "--apply", "--expect", "<N>" (also ["lines", ...] and ["patch"])'],
+  [['awk', 'gawk', 'mawk', 'nawk', 'cut'], '["fields", "<spec>", "<path>"]'],
+  [['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack'], '["find", "<pattern>", "<path>"] ("-r" for regex)'],
+  [['jq'], '["json", "<filter>", "<file>"]'],
+  [['cat', 'bat'], '["page", "<path>"]'],
+  [['head'], '["page", "-r", ":<N>", "<path>"]'],
+  [['tail'], '["page", "-r", "-<N>:", "<path>"]'],
+  [['wc'], '["count", "<path>"]'],
+  [['sort'], '["sort", "<path>"]'],
+  [['diff'], '["diff", "<fileA>", "<fileB>"]'],
+  [['write', 'Write'], '["write", "<path>", "--apply", "--expect", "1"], the text in stdin'],
+  [['saw'], '["<verb>", ...] — CLI saw is denied; use the saw MCP tool exclusively'],
+  [['python', 'lua', 'perl', 'ruby', 'node', 'bash'], '["find", "<pattern>", "<path>"], ["json", "<filter>", "<file>"], ["fields", "<spec>", "<path>"], ["page", "<path>"]'],
 ]
-const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, cli, mcp]) => tools.map((tool) => [tool, { cli, mcp }])))
+const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer, and Pathfinder in a doxygen task, run saw with --apply. Report what must change.'
-const EXCERPT_MISSING_GATE = 'The report cites file lines and holds no excerpt block. Run "saw excerpt <absolute path>:<A>-<B> ..." with every cited target, and put its output in the report exactly as saw printed it: each ## header and every numbered line. Use no paraphrase.'
+const EXCERPT_MISSING_GATE = 'The report cites file lines and holds no excerpt block. Run saw MCP with arguments ["excerpt", "<absolute path>:<A>-<B>", ...] for every cited target, and put its output in the report exactly as saw printed it: each ## header and every numbered line. Use no paraphrase.'
 const EXCERPT_CHANGED_GATE = 'These excerpt blocks differ from the output of saw. Copy each one again exactly as saw printed it, the ## header and every numbered line, or remove it:'
 
 function getPattern(tools) {
@@ -106,10 +108,10 @@ function getDeniedTool(unquoted, isSubagent) {
   return (isSubagent ? SUBAGENT_PATTERN : SESSION_PATTERN).exec(masked)?.[1]
 }
 
-// The denial text of one denied tool: its saw call on the command line and on the MCP tool.
+// The denial text of one denied tool: its saw MCP call.
 export function getToolDenial(tool, mcpToolName) {
-  const { cli, mcp } = SAW_CALLS.get(tool)
-  return tool + ' is denied (CAROL.md Destructive-Edit Discipline). Use saw. CLI: ' + cli + '. MCP ' + mcpToolName + ': ' + mcp + '. Help: saw <verb> --help.'
+  const mcp = SAW_CALLS.get(tool)
+  return tool + ' is denied (CAROL.md Destructive-Edit Discipline). Use saw MCP (' + mcpToolName + '): ' + mcp + '. Help: arguments ["<verb>", "--help"].'
 }
 
 export function getScriptDenial(mcpToolName) {
@@ -123,7 +125,7 @@ export function getShellDenial(command, isSubagent, canApply, mcpToolName) {
   if (tool !== undefined) return getToolDenial(tool, mcpToolName)
   if (isSubagent && NESTED_SHELL_PATTERN.test(unquoted)) return getToolDenial('bash', mcpToolName)
   if (hasProjectRedirect(unquoted)) return getToolDenial('write', mcpToolName)
-  return isSubagent && SAW_APPLY_PATTERN.test(unquoted) && !canApply ? APPLY_GATE : undefined
+  return undefined
 }
 
 export function isScriptRun(command) {
@@ -134,12 +136,8 @@ export function isScriptRun(command) {
 export function getGuardedCommand(command, isSubagent) {
   const unquoted = getUnquoted(command).replace(TAIL_FOLLOW_PATTERN, ' ')
   const named = (isSubagent ? SUBAGENT_TOOLS : SESSION_TOOLS).filter((tool) => new RegExp('\\b' + tool + '\\b').test(unquoted))
-  const functions = named.map((tool) => 'function ' + tool + " { echo 'CAROL: " + tool + " is denied, use saw (an installed command)' >&2; return " + DENIAL_EXIT + '; }; ')
+  const functions = named.map((tool) => 'function ' + tool + " { echo 'CAROL: " + tool + " is denied, use the saw MCP tool' >&2; return " + DENIAL_EXIT + '; }; ')
   return functions.join('') + command
-}
-
-export function isSawExcerpt(command) {
-  return SAW_EXCERPT_PATTERN.test(getUnquoted(command))
 }
 
 // The denial text of a saw MCP call, or undefined.

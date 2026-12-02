@@ -15,6 +15,4 @@ export default [
   { name: 'second stop passes', report: 'BRIEF: CAROL.md:1', active: true, expect: 'allow' },
   { name: 'no citation passes', report: 'BRIEF: none', command: 'ls', expect: 'allow' },
   { name: 'another agent type passes', report: 'BRIEF: CAROL.md:1', type: 'Auditor', expect: 'allow' },
-  { name: 'MCP excerpt, verbatim block passes', report: FENCED, isMcp: true, expect: 'allow' },
-  { name: 'MCP excerpt, changed line goes back', report: FENCED.replace('# CAROL', '# Carol'), isMcp: true, expect: 'block' },
 ] as any[]

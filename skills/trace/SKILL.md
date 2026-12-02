@@ -1,6 +1,6 @@
 ---
 name: trace
-description: Debug native binaries through the whatdbg MCP server (breakpoints, crash triage, locals, expressions, stack inspection). Accessible to COUNSELOR and Pathfinder only; hooks enforce this boundary. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
+description: Debug native binaries through the whatdbg MCP server (breakpoints, crash triage, locals, expressions, stack inspection). Accessible to CONDUCTOR and Pathfinder only; hooks enforce this boundary. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
 ---
 
 # trace
@@ -11,8 +11,8 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 
 ## Access
 
-- **COUNSELOR** and **@Pathfinder** may call `whatdbg` MCP tools.
-- Hooks (`~/.carol/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`) deny `whatdbg` MCP calls from all other roles and subagents.
+- **CONDUCTOR** and **@Pathfinder** may call `whatdbg` MCP tools.
+- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`) deny `whatdbg` MCP calls from all other roles and subagents.
 
 ## Tools (`whatdbg` MCP server)
 
@@ -33,7 +33,7 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 4. Call `events` with a bounded `timeoutMs` (up to `60000`) to wait for a `stopped` or `exited` event.
 5. On a stop, inspect with `threads`, `stackTrace`, `scopes`, `variables`, `evaluate`, or `exceptionInfo`.
 6. Always end the session with `disconnect` or `terminate` before returning.
-7. When COUNSELOR delegates a debug run to `@Pathfinder`, COUNSELOR names the binary/pid, breakpoints, and expressions; `@Pathfinder` executes the `whatdbg` MCP calls and returns the raw structured results verbatim in `EVIDENCE`.
+7. When CONDUCTOR delegates a debug run to `@Pathfinder`, CONDUCTOR names the binary/pid, breakpoints, and expressions; `@Pathfinder` executes the `whatdbg` MCP calls and returns the raw structured results verbatim in `EVIDENCE`.
 
 ## Limits
 

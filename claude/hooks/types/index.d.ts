@@ -8,6 +8,7 @@ declare module 'claude-code' {
       sessionAgentType: string
       contractReads: string[]
       excerptReceipts: Record<string, Record<string, string[]>>
+      isCompactPending: boolean
     }
   }
 }

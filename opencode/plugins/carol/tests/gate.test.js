@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import cases from '../../../../hooks/tests/cases.ts'
+import cases from '../../../../claude/hooks/tests/cases.ts'
 import { makeCarol } from './harness.js'
 
 const MODEL_REFERENCES = {
