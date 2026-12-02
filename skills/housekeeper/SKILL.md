@@ -9,9 +9,27 @@ Housekeeper owns `jam/user-modules-info.md` and bulk read-only repository invent
 
 ## Default Model & Native UMI Routing
 
-- **Default model:** `qwen3.5:4b` (2.6 GiB, 10/10 exact on 3-layer impact + GBNF UMI routing).
+- **Default model:** `qwen3.5:4b` (pruned `qwen3.5:4b`-only setup in `~/.config/caroline/settings.md`; 2.6 GiB, 10/10 exact on 3-layer impact + GBNF UMI routing).
 - **Native UMI mode (`IndexRouter`):** Pass `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`) to `mcp__caroline__run`. Lane 1 pre-filters `## taxonomy` deterministically; Lane 2 runs `qwen3.5:4b` under a closed-enum GBNF JSON Schema.
 - **3-layer `ling` steps:** Housekeeper steps can invoke `ling` `impact` (`{"file":"<rel>","line":N,"column":M}`, 1-based) alongside `saw` `run` fallback steps.
+
+## Mechanical Syntactic Reformat Mode (Opt-In)
+
+Housekeeper runs read-only by default. Opt-in `applyPatch: true` executes deterministic mechanical syntactic reformats only, with zero logic edits.
+
+- **`mcp__caroline__run` parameters:**
+  - `directory`: Absolute repository path.
+  - `model`: `"qwen3.5:4b"`.
+  - `reformatFiles`: Target file path array (`[...]`).
+  - `ledgerPath`: Per-file handoff ledger path (for example, `"/tmp/reformat-ledger.md"`).
+  - `applyPatch`: `false` runs a dry-run preview; `true` runs atomic `saw patch --apply --expect N` and writes the per-file ledger handoff.
+- **Supported deterministic mechanical rules:**
+  - `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR` banner: Inserts `//===...` with the exact line indent of the macro.
+  - `namespace` enclosure separators: Inserts `/*` + 76 `_` + `*/` on open and `/**` + 29 `_` + `END OF NAMESPACE` + 30 `_` + `*/\n}// namespace <name>` on close.
+- **Execution and rollback guarantees:**
+  - Lane 1 pre-filter skips non-candidate files in `<5 ms`.
+  - Retain-none per-file slices keep VRAM flat at `2.54 GiB`.
+  - Every applied file records its `saw` `tx-id` in `ledgerPath` for single-step `saw undo <tx-id>`.
 
 ## Wiring (`cc` and `agy`)
 

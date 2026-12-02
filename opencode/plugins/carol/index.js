@@ -3,6 +3,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { getGuardedCommand, isApplyAgent, isExcerptAgent } from '../../../claude/hooks/saw-gate.mjs'
 import {
+  GOPLAN_COMMAND_PATTERN,
   CONTRACT_GATE,
   DEFAULT_ROLE,
   DENIED_TOOLS,
@@ -41,7 +42,7 @@ const OUTPUT_STYLE_KEY = 'carol.output-style'
 const SESSION_START_KEY = 'carol.session-start'
 
 function makeState() {
-  return { armedAtMs: 0, isNoGateArmed: false, isGitInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set() }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set() }
 }
 
 function getRole(session) {
@@ -79,9 +80,9 @@ export default {
       state.armedAtMs = Date.now()
     }
 
-    function isSprintLogNewer(session, state) {
+    function isSprintLogNewer(session, sinceMs) {
       const sprintLog = path.join(session.location?.directory ?? ctx.location.directory, SPRINT_LOG)
-      return existsSync(sprintLog) && statSync(sprintLog).mtimeMs > state.armedAtMs
+      return existsSync(sprintLog) && statSync(sprintLog).mtimeMs > sinceMs
     }
 
     async function startSession(sessionID) {
@@ -169,7 +170,7 @@ export default {
       const isStopHookActive = state.isStopHookActive
       state.isStopHookActive = false
       const wasNoGate = isNoGateRun(session)
-      const isLogged = wasNoGate && isSprintLogNewer(session, state)
+      const isLogged = wasNoGate && isSprintLogNewer(session, state.armedAtMs)
       if (isLogged) state.isNoGateArmed = false
       const lastAssistantMessage = getLastAssistantText(await ctx.session.context({ sessionID }))
       const block = getStopBlock({
@@ -183,7 +184,8 @@ export default {
         await ctx.session.synthetic({ sessionID, text: block })
         return
       }
-      if (!wasNoGate && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
+      if (!wasNoGate && state.isCompactArmed && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
+        state.isCompactArmed = false
         await ctx.session.compact?.({ sessionID, delivery: 'queue' })
       }
     }
@@ -222,6 +224,7 @@ export default {
       }
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
+      if (GOPLAN_COMMAND_PATTERN.test(text)) state.isCompactArmed = true
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
       state.isStopHookActive = false
     })

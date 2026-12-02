@@ -52,7 +52,8 @@ const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate special
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
-const RUNTIME_REPORT_PATTERN = /Waiting for ARCHITECT runtime report/i
+const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
+const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test.'
 const IDLE_STATE = 'idle'
 
@@ -64,6 +65,7 @@ const contractReads = atom({ plugin: 'carol', key: 'contractReads' }, [])
 const excerptReceipts = atom({ plugin: 'carol', key: 'excerptReceipts' }, {})
 const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BACKEND_NATIVE)
 const isCompactPending = atom({ plugin: 'carol', key: 'isCompactPending' }, false)
+const isCompactArmed = atom({ plugin: 'carol', key: 'isCompactArmed' }, false)
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -110,8 +112,8 @@ async function getExpectedModel($, agentType) {
   return line.replace(/^model:\s*/, '')
 }
 
-async function isSprintLogNewer($, sprintLog) {
-  return (await $.fs.exists(sprintLog)) && (await $.fs.stat(sprintLog)).mtimeMs > (await read($, armedAtMs))
+async function isSprintLogNewer($, sprintLog, sinceMs) {
+  return (await $.fs.exists(sprintLog)) && (await $.fs.stat(sprintLog)).mtimeMs > sinceMs
 }
 
 async function getAgent($, agentId) {
@@ -182,15 +184,17 @@ export function register(on) {
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
+      if (GOPLAN_COMMAND_PATTERN.test(e.text)) await update($, isCompactArmed, () => true)
       await update($, isCompactPending, () => false)
     }
     return next(e)
   })
 
   on('classic.Stop', async ($, e, next) => {
+    const sprintLog = e.cwd + '/' + SPRINT_LOG
     const wasNoGate = await isNoGateRun($)
     if (wasNoGate) {
-      if (await isSprintLogNewer($, e.cwd + '/' + SPRINT_LOG)) {
+      if (await isSprintLogNewer($, sprintLog, await read($, armedAtMs))) {
         await update($, isNoGateArmed, () => false)
       } else if (e.stop_hook_active !== true) {
         return { block: STEP_GATE }
@@ -199,7 +203,8 @@ export function register(on) {
     if (OPEN_END_PATTERN.test(e.last_assistant_message ?? '') && e.stop_hook_active !== true) {
       return { block: READ_DIRECTIVE }
     }
-    if (!wasNoGate && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
+    if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
+      await update($, isCompactArmed, () => false)
       await update($, isCompactPending, () => true)
     }
     return next(e)

@@ -112,11 +112,13 @@ permission) → confirm understanding → gate at execution.
   EVIDENCE. Writes the comprehensive doxygen pass on CONDUCTOR's delegation — the one
   job for which it edits files (Doxygen).
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
-  warm daemon, embedded `llama.cpp`, models defined in `~/.config/caroline/settings.md`).
+  warm daemon, embedded `llama.cpp`, pruned to `qwen3.5:4b` in `~/.config/caroline/settings.md`).
   Executes `## job` / `## steps` (deterministic `saw`, `ling`, `whatdbg`, `scout`, `cast`)
   / `## slices` (isolated local-model extraction at `temperature: 0.0`) -> `report`
-  (`housekeeper` skill). Never edits source files, never makes architectural decisions,
-  and unloads VRAM before `cast` or `scout` steps.
+  (`housekeeper` skill). Runs read-only by default. Opt-in `applyPatch: true` permits
+  deterministic mechanical syntactic reformats only (`reformatFiles` + `ledgerPath`, atomic
+  `saw patch` dry-run -> `--apply --expect N` with `tx-id` undo). Never performs logic edits,
+  never makes architectural decisions, and unloads VRAM before `cast` or `scout` steps.
 ---
 
 ## Gates

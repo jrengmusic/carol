@@ -76,3 +76,42 @@ test('MACHINIST does not trigger auto-compact', async () => {
   expect(carol.compacts.length).toBe(0)
   await carol.close()
 })
+
+test('compiler-error follow-up does not re-trigger auto-compact', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('/goplan')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(1)
+  await carol.prompt('compiler error in Foo.cpp')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(1)
+  await carol.close()
+})
+
+test('loose runtime report phrase without Implementation complete does not trigger auto-compact', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Fixed. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('/goplan')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(0)
+  await carol.close()
+})
+
+test('without /goplan in session auto-compact does not trigger', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('fix the bug /go')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(0)
+  await carol.close()
+})
+
+test('next /goplan re-arms one-shot auto-compact', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await carol.prompt('/goplan')
+  await carol.prompt('/go')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(1)
+  await carol.prompt('/goplan')
+  await carol.stop()
+  expect(carol.compacts.length).toBe(2)
+  await carol.close()
+})

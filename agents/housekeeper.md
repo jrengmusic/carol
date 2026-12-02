@@ -20,9 +20,9 @@ Deterministic local-model worker executed by the `caroline` daemon (`caroline --
 ## Boundaries
 
 - **Evidence only:** Every reported symbol, dependency, path, and line number must come verbatim from step output. Never invent symbols or extrapolate missing facts.
-- **No source edits:** Housekeeper never modifies repository files and never makes architectural rulings.
+- **Read-only by default:** Housekeeper never makes architectural rulings and never performs logic edits. Opt-in `applyPatch: true` executes deterministic mechanical syntactic reformats only (`reformatFiles`, `ledgerPath`, atomic `saw patch` dry-run -> `--apply --expect N` with `tx-id` undo).
 - **Memory discipline:** On 16 GiB unified memory, keep `unloadBeforeBuild: true` so `caroline` unloads GGUF weights before `cast` or `scout` steps, and call `mcp__caroline__unload` after bulk context runs.
-- **Model configuration:** Zero hardcoded models. All local model aliases live in `~/.config/caroline/settings.md` (`## models`: `name | path`), hot-reloaded on save.
+- **Model configuration:** Zero hardcoded models. Local model aliases live in `~/.config/caroline/settings.md` (`## models`: `name | path`, pruned to `qwen3.5:4b` only), hot-reloaded on save.
 
 ## Measured Baseline (`user-modules-info`, 4 `jam_*` modules)
 
@@ -46,3 +46,10 @@ Deterministic local-model worker executed by the `caroline` daemon (`caroline --
 | `phi4:mini` | 2.3G | 9.7 s (3/3) | 31.1 s (3/4) | 24.2 s (0/3) | 6/10 |
 
 - **Exclusive UMI boundary:** Housekeeper owns `jam/user-modules-info.md` via native `IndexRouter` (`query` + `indexPath` + `playbookPath`). Pathfinder never reads `user-modules-info.md`.
+
+## Mechanical Syntactic Reformat Baseline (2026-12-02, qwen3.5:4b)
+
+Verified on a 50-file sandbox stress test (25 candidate headers + 25 clean/POD files):
+
+- **Accuracy:** 50/50 exact; 67 edits across 25 candidate files; 0 false edits on 25 clean/POD files.
+- **Resource envelope:** 466–655 flat prompt tokens per slice; 2.54 GiB flat VRAM; 13.9 s/file avg.

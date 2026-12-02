@@ -88,3 +88,102 @@ test('no-gate CONDUCTOR does not trigger auto-compact', async ($, on) => {
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(0)
 })
+
+test('compiler-error follow-up does not re-trigger auto-compact', async ($, on) => {
+  mock.clock(on, { now: ARMED_AT_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('fs.exists', () => ({ value: false }))
+  on('classic.UserPromptSubmit', () => ({}))
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  on('classic.Stop', () => ({}))
+  on('session.state', ($, e) => ({ status: e.status }))
+  const compacts: any[] = []
+  on('session.compact', ($, e) => {
+    compacts.push(e)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+  })
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
+  await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(1)
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: 'compiler error in Foo.cpp', agent_type: '' })
+  await $.prompt.submit({ text: 'compiler error in Foo.cpp', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(1)
+})
+
+test('loose runtime report phrase without Implementation complete does not trigger auto-compact', async ($, on) => {
+  mock.clock(on, { now: ARMED_AT_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('classic.UserPromptSubmit', () => ({}))
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  on('classic.Stop', () => ({}))
+  on('session.state', ($, e) => ({ status: e.status }))
+  const compacts: any[] = []
+  on('session.compact', ($, e) => {
+    compacts.push(e)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+  })
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
+  await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Fixed. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(0)
+})
+
+test('without /goplan in session auto-compact does not trigger', async ($, on) => {
+  mock.clock(on, { now: ARMED_AT_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('classic.UserPromptSubmit', () => ({}))
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  on('classic.Stop', () => ({}))
+  on('session.state', ($, e) => ({ status: e.status }))
+  const compacts: any[] = []
+  on('session.compact', ($, e) => {
+    compacts.push(e)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+  })
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: 'fix the bug /go', agent_type: '' })
+  await $.prompt.submit({ text: 'fix the bug /go', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(0)
+})
+
+test('next /goplan re-arms one-shot auto-compact', async ($, on) => {
+  mock.clock(on, { now: ARMED_AT_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('classic.UserPromptSubmit', () => ({}))
+  on('prompt.submit', ($, e) => ({ text: e.text }))
+  on('classic.Stop', () => ({}))
+  on('session.state', ($, e) => ({ status: e.status }))
+  const compacts: any[] = []
+  on('session.compact', ($, e) => {
+    compacts.push(e)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+  })
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
+  await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Plan ready for approval.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(0)
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/go', agent_type: '' })
+  await $.prompt.submit({ text: '/go', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(1)
+
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
+  await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
+  await $.session.state({ status: 'idle' })
+  expect(compacts.length).toBe(2)
+})

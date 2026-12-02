@@ -13,7 +13,8 @@ const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRAC
 
 export const NO_GATE_PATTERN = /no[ -]?gate/i
 export const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
-export const RUNTIME_REPORT_PATTERN = /Waiting for ARCHITECT runtime report/i
+export const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
+export const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 
 const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
 const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
