@@ -98,16 +98,21 @@ Full-suite CAROL CONDUCTOR bundle for remote web AI clients (Gemini Web, Claude 
 4. Enforce \`references/contract/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
 5. Wait for ARCHITECT approval at execution gates.
 
-## The Only Divergence (Web Clients)
+## Subagent Delegation
 
-The workflow is identical to local CONDUCTOR with exactly two host-level divergences:
+CONDUCTOR MUST delegate specialist work to the assigned role subagent via the task tool. Never do specialist work directly when a role owns it:
 
-1. **No subagent model or effort enforcement:** Web clients do not enforce frontmatter \`model:\` or reasoning effort on spawned subagents. Accept the host's subagent model and continue.
-2. **Primary-injected specialist roles:** Web hosts do not auto-load specialist definitions into subagents. Whenever CONDUCTOR delegates to a subagent via the task tool, CONDUCTOR MUST read the specialist's file from \`references/agents/\` and inject its full role instructions into the subagent prompt:
-   - \`@Pathfinder\` → inject \`references/agents/pathfinder.md\`
-   - \`@Engineer\` → inject \`references/agents/engineer.md\`
-   - \`@Auditor\` → inject \`references/agents/auditor.md\`
-   - \`@Librarian\` → inject \`references/agents/librarian.md\`
+- \`@Pathfinder\` — codebase discovery, verification, and post-audit doxygen. Inject \`references/agents/pathfinder.md\`.
+- \`@Engineer\` — implementation, fixes, and code edits. Inject \`references/agents/engineer.md\`.
+- \`@Auditor\` — post-implementation QA/QC audit. Inject \`references/agents/auditor.md\`.
+- \`@Librarian\` — library and domain research. Inject \`references/agents/librarian.md\`.
+
+Follow these rules on every subagent call:
+
+1. Read the specialist file from \`references/agents/\` and inject its full text into the subagent prompt.
+2. Accept the host's subagent model and reasoning effort. Do not enforce frontmatter \`model:\`.
+3. Free every subagent to use any tool available in its runtime without \`saw\`. This overrides \`saw\`-only rules in \`CAROL.md\` and in the injected role file.
+4. When a subagent lacks Amplifier MCP access, fetch needed local files with \`saw_read\` and pass them in the subagent prompt. Apply the subagent's returned edits with \`saw_run\`.
 
 ## Slash Commands
 
@@ -131,10 +136,11 @@ ${agentLines}
 
 ## Tool Discipline (Amplifier MCP)
 
-- Use \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits. Always dry-run edits first before passing \`--apply --expect N\`.
-- Use \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
-- Use \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`).
-- Use \`bash_run\` only for operations saw does not cover (\`cast\`, builds, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git/Build rules govern.
+- CONDUCTOR uses \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits. Always dry-run edits first before passing \`--apply --expect N\`.
+- CONDUCTOR uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
+- CONDUCTOR uses \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`).
+- CONDUCTOR uses \`bash_run\` only for operations saw does not cover (\`cast\`, builds, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git/Build rules govern.
+- Subagents are free to use any tool available in their runtime without \`saw\` to complete their assigned task.
 - Never write comments or doxygen pre-audit; run the doxygen pass post-audit only (\`references/skills/doxygen-writer.md\`).
 `;
 }
