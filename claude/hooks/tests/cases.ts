@@ -179,4 +179,8 @@ export default [
   { name: '/workers agy allows MACHINIST worker MCP pathfinder', prompts: ['/workers agy'], role: 'MACHINIST', tool: 'mcp__worker__run', workerRole: 'pathfinder', expect: 'allow' },
   { name: '/workers native flips back to Agent allow', prompts: ['/workers agy', '/workers native'], role: 'CONDUCTOR', tool: 'Agent', subagentType: 'Pathfinder', model: 'haiku', expect: 'allow' },
   { name: '/workers native flips back to worker MCP deny', prompts: ['/workers agy', '/workers native'], role: 'CONDUCTOR', tool: 'mcp__worker__run', workerRole: 'pathfinder', expect: 'deny' },
+  { name: 'direct scout MCP denied in main session', prompts: ['hello'], tool: 'mcp__scout__run', expect: 'deny' },
+  { name: 'direct scout MCP denied in Pathfinder', prompts: ['hello'], subagent: true, subagentType: 'Pathfinder', tool: 'mcp__scout__run', expect: 'deny' },
+  { name: 'direct whatdbg MCP denied in main session', prompts: ['hello'], tool: 'mcp__whatdbg__launch', expect: 'deny' },
+  { name: 'direct whatdbg MCP denied in Pathfinder', prompts: ['hello'], subagent: true, subagentType: 'Pathfinder', tool: 'mcp__whatdbg__launch', expect: 'deny' },
 ]

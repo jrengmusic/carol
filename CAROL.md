@@ -107,19 +107,25 @@ permission) → confirm understanding → gate at execution.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
 - **Pathfinder** — the only discovery agent primaries trust for codebase and
-  machine exploration, and the read-only verification agent for diff/lldb/build-output
+  machine exploration, and the read-only verification agent for diff/git/log
   evidence. Reads targeted excerpts or runs read-only commands, returns BRIEF or
   EVIDENCE. Writes the comprehensive doxygen pass on CONDUCTOR's delegation — the one
   job for which it edits files (Doxygen).
   Never scans `user-modules-info.md` or runs bulk framework module inventories — Housekeeper owns UMI framework exploration.
+  Never builds (`cast`), debugs (`whatdbg`), or profiles (`scout`) — Instrumentalist owns build, debug, and profile exclusively.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
   warm daemon, embedded `llama.cpp`, pruned to `qwen3.5:4b` in `~/.config/caroline/settings.md`).
-  Executes `## job` / `## steps` (deterministic `saw`, `ling`, `whatdbg`, `scout`, `cast`)
-  / `## slices` (isolated local-model extraction at `temperature: 0.0`) -> `report`
-  (`housekeeper` skill). Runs read-only by default. Opt-in `applyPatch: true` permits
-  deterministic mechanical syntactic reformats only (`reformatFiles` + `ledgerPath`, atomic
-  `saw patch` dry-run -> `--apply --expect N` with `tx-id` undo). Never performs logic edits,
-  never makes architectural decisions, and unloads VRAM before `cast` or `scout` steps.
+  Executes `## job` / `## steps` (deterministic `saw`, `ling`) / `## slices` (isolated
+  local-model extraction at `temperature: 0.0`) -> `report` (`housekeeper` skill). Runs
+  read-only by default. Opt-in `applyPatch: true` permits deterministic mechanical syntactic
+  reformats only (`reformatFiles` + `ledgerPath`, atomic `saw patch` dry-run -> `--apply --expect N`
+  with `tx-id` undo). Never performs logic edits and never makes architectural decisions.
+- **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
+  (`qwen3.5:4b`). The **only** role allowed to build (`cast`), debug (`whatdbg` via
+  `traceProgram`), and profile (`scout` via `profileManifest`) (`instrumentalist` skill).
+  Reports verbatim compiler errors, debugger state, and profiler tables only — never edits
+  source, never proposes fixes, fails closed with `outputTokens: 0` on compile error or
+  missed breakpoint, and unloads VRAM before `cast` or `scout` steps.
 ---
 
 ## Gates
@@ -265,6 +271,7 @@ Monitor call from a subagent.
 
 **AGENTS BUILD CODE FOR ARCHITECT TO TEST**
 - Agents build/modify code ONLY when ARCHITECT explicitly requests
+- Only Instrumentalist (`caroline --mcp`) executes project builds (`cast`), reporting compiler errors verbatim so CONDUCTOR can fix them
 - ARCHITECT tests and provides feedback
 
 ## Git
@@ -373,17 +380,21 @@ Ignore all LSP errors — false positives from the JUCE module system.
 Headless debugging of native binaries uses the `whatdbg` MCP server (`whatdbg --mcp`) —
 never raw lldb and never Lua wrapper scripts. Raw lldb opens the macOS Developer-Tools
 permission dialog, and a missed click stops the process for ever. `whatdbg` debugs without
-that dialog and exposes all DAP operations as MCP tools. All agents can call `whatdbg` MCP
-tools. The `trace` skill (`~/.carol/skills/trace/`) holds the protocol.
+that dialog and exposes all DAP operations as MCP tools. Only Instrumentalist
+(`caroline --mcp` `traceProgram`) executes `whatdbg` sessions and reports verbatim debugger
+state; hooks deny direct `whatdbg` MCP calls from all other roles (including Pathfinder).
+The `trace` skill (`~/.carol/skills/trace/`) and `instrumentalist` skill hold the protocol.
 
 ## Profiling
 
 Measurement and stack sampling of code use the `scout` MCP server (`scout --mcp`) — never
 a hand-written harness and never a `whatdbg` script. One manifest names the benchmarks,
 the epochs, the baseline, and optional `## sample` stack sampling. `scout --mcp` handles
-`sudo -n` automatically when a `## sample` table is present. All agents can call `scout`
-MCP tools. The `profile` skill (`~/.carol/skills/profile/`) holds the protocol, the
-manifest grammar, and the report grammar.
+`sudo -n` automatically when a `## sample` table is present. Only Instrumentalist
+(`caroline --mcp` `profileManifest`) executes `scout` runs and reports verbatim profiler
+tables; hooks deny direct `scout` MCP calls from all other roles (including Pathfinder).
+The `profile` skill (`~/.carol/skills/profile/`) and `instrumentalist` skill hold the
+protocol, the manifest grammar, and the report grammar.
 
 ## Code Hygiene
 

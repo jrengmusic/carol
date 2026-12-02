@@ -34,8 +34,8 @@ const EXCERPT_TARGET_PATTERN = /^(.+:\d+-\d+) of \d+ sha256:/
 const DOXYGEN_TASK_PATTERN = /doxygen/i
 const DOXYGEN_DESCRIPTION = 'doxygen'
 const PATHFINDER_AGENT = 'pathfinder'
-const SCOUT_GATE = 'scout MCP is restricted to @Pathfinder only (CAROL.md Profiling). Write the manifest and delegate the scout run to @Pathfinder.'
-const WHATDBG_GATE = 'whatdbg MCP is restricted to CONDUCTOR and @Pathfinder only (CAROL.md Debugging).'
+const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
+const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke caroline --mcp with traceProgram.'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
@@ -231,12 +231,10 @@ async function handlePreToolUse(gate, payload, state) {
   if (toolName === 'call_mcp_tool') {
     const serverName = String(args.ServerName || '')
     const { agentName, isSubagent } = meta
-    const isPathfinder = agentName.toLowerCase() === PATHFINDER_AGENT
-    const isConductorMain = !isSubagent && (agentName ? agentName.toUpperCase() === DEFAULT_ROLE : role === DEFAULT_ROLE)
-    if (SCOUT_SERVER_PATTERN.test(serverName) && !isPathfinder) {
+    if (SCOUT_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: SCOUT_GATE }
     }
-    if (WHATDBG_SERVER_PATTERN.test(serverName) && !isConductorMain && !isPathfinder) {
+    if (WHATDBG_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
     if (WORKER_SERVER_PATTERN.test(serverName)) {

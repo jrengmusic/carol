@@ -1,6 +1,6 @@
 ---
 name: profile
-description: Measure code and collect stack samples with the scout MCP server (scout --mcp). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Use when CONDUCTOR delegates a profile run to Pathfinder. Pathfinder calls the scout MCP run tool with the absolute manifest path and returns the exit code, output, and report verbatim. Only Pathfinder may call scout MCP; hooks enforce this boundary.
+description: Measure code and collect stack samples with the scout MCP server (scout --mcp) through Instrumentalist (caroline --mcp profileManifest). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Only Instrumentalist may execute scout; hooks deny direct scout MCP calls from all other roles including Pathfinder.
 ---
 
 # profile
@@ -38,16 +38,12 @@ Rules:
 
 1. CONDUCTOR owns the manifest. CONDUCTOR decides the command, the epochs and the
    baseline, and writes the manifest file.
-2. CONDUCTOR puts the absolute manifest path and the expected duration in the Pathfinder
-   delegation prompt. A live 100M epoch lasts about 65 s. Eleven epochs last about 12
-   minutes. Pathfinder runs the command to completion before its report.
-3. Pathfinder calls the `scout` MCP `run` tool with `{"manifest": "<absolute-manifest-path>"}`.
-4. Pathfinder returns the exit code, output, and the report file verbatim in EVIDENCE.
+2. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` with `profileManifest` (absolute path), `reportPath`, and `unloadBeforeBuild: true`. A live 100M epoch lasts about 65 s. Eleven epochs last about 12 minutes.
+3. Instrumentalist unloads GGUF weights, runs `scout <manifest>` to completion, parses `## <project>`, and writes the GBNF summary plus verbatim `scout` report to `reportPath`.
+4. On toolchain or validation failure, Instrumentalist fails closed (`outputTokens: 0`) and returns verbatim `scout`/compiler output.
 5. CONDUCTOR reads the evidence and decides the next step.
 
-Pathfinder does not edit the manifest. Pathfinder runs no build command of its own; the
-build is part of the scout run. Only `@Pathfinder` may call `scout` MCP; hooks enforce
-this boundary. When scout prints a validation diagnostic, Pathfinder returns it under `Needs` and stops.
+Instrumentalist does not edit the manifest or source files. Only Instrumentalist (`caroline --mcp`) may execute `scout`; hooks deny direct `scout` MCP calls from all other roles (including Pathfinder).
 
 Build permission. ARCHITECT: *"profiling with scout is granted with build permission"*.
 This is the standing request for every profile build: scout, the profiled target's
@@ -360,7 +356,7 @@ A Debug build gives Debug timings. Only a Release build gives a performance verd
 
 ## Adding a workload
 
-This work is CONDUCTOR's. It is not part of a Pathfinder run.
+This work is CONDUCTOR's. It is not part of an Instrumentalist run.
 
 1. A workload is a command in the profiled project. It is not a class in scout. The
    command takes the manifest path as its one argument, runs one epoch, writes the

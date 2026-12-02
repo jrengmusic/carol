@@ -1,6 +1,6 @@
 ---
 name: trace
-description: Debug native binaries through the whatdbg MCP server (breakpoints, crash triage, locals, expressions, stack inspection). Accessible to CONDUCTOR and Pathfinder only; hooks enforce this boundary. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
+description: Debug native binaries through Instrumentalist (caroline --mcp traceProgram) over whatdbg --mcp (breakpoints, crash triage, locals, expressions, stack inspection). Only Instrumentalist may execute whatdbg; hooks deny direct whatdbg MCP calls from all other roles including Pathfinder. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
 ---
 
 # trace
@@ -11,8 +11,8 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 
 ## Access
 
-- **CONDUCTOR** and **@Pathfinder** may call `whatdbg` MCP tools.
-- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`) deny `whatdbg` MCP calls from all other roles and subagents.
+- Only **Instrumentalist** (`caroline --mcp` with `traceProgram`) executes `whatdbg` sessions.
+- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`) deny direct `whatdbg` MCP calls from all roles and subagents (including Pathfinder).
 
 ## Tools (`whatdbg` MCP server)
 
@@ -33,7 +33,7 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 4. Call `events` with a bounded `timeoutMs` (up to `60000`) to wait for a `stopped` or `exited` event.
 5. On a stop, inspect with `threads`, `stackTrace`, `scopes`, `variables`, `evaluate`, or `exceptionInfo`.
 6. Always end the session with `disconnect` or `terminate` before returning.
-7. When CONDUCTOR delegates a debug run to `@Pathfinder`, CONDUCTOR names the binary/pid, breakpoints, and expressions; `@Pathfinder` executes the `whatdbg` MCP calls and returns the raw structured results verbatim in `EVIDENCE`.
+7. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` (`traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `reportPath`, `unloadBeforeBuild: true`). Instrumentalist builds (if requested), executes `whatdbg` deterministically, fails closed (`outputTokens: 0`) on compile error or missed breakpoint, and returns verbatim evidence.
 
 ## Limits
 
