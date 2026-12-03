@@ -12,6 +12,9 @@ const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
+const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
+const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
+const TRUTH_COMMAND_FILE = path.join('commands', 'truth.md')
 
 const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
 const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
@@ -143,8 +146,9 @@ function isLingActive(gate, payload) {
 
 async function handlePreInvocation(sprintLog, payload, state) {
   const userInput = String(payload.lastUserInput || '')
+  const isNewUserInput = Boolean(userInput && userInput !== state.lastUserInput)
   let isStateDirty = false
-  if (userInput && userInput !== state.lastUserInput) {
+  if (isNewUserInput) {
     state.lastUserInput = userInput
     if (NO_GATE_PATTERN.test(userInput)) {
       state.isNoGateArmed = true
@@ -153,7 +157,7 @@ async function handlePreInvocation(sprintLog, payload, state) {
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
     isStateDirty = true
   }
-  let output = {}
+  const injectSteps = []
   if (userInput && !state.isSprintLogInjected) {
     state.isSprintLogInjected = true
     isStateDirty = true
@@ -164,13 +168,22 @@ async function handlePreInvocation(sprintLog, payload, state) {
       if (logPath && fs.existsSync(logPath)) {
         const entry = sprintLog.extractLatestSprintEntry(fs.readFileSync(logPath, 'utf8'))
         if (entry !== undefined) {
-          output = { injectSteps: [{ systemMessage: { systemMessage: sprintLog.formatSprintLogContext(entry) } }] }
+          injectSteps.push({ systemMessage: { systemMessage: sprintLog.formatSprintLogContext(entry) } })
         }
       }
     }
   }
+  if (isNewUserInput && TRUTH_COMMAND_PATTERN.test(userInput)) {
+    const truthPath = path.join(CAROL_ROOT, TRUTH_COMMAND_FILE)
+    if (fs.existsSync(truthPath)) {
+      const body = fs.readFileSync(truthPath, 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
+      if (body !== '') {
+        injectSteps.push({ systemMessage: { systemMessage: body } })
+      }
+    }
+  }
   if (isStateDirty) saveState(payload.conversationId, state)
-  return output
+  return injectSteps.length > 0 ? { injectSteps } : {}
 }
 
 async function handlePreToolUse(gate, payload, state) {

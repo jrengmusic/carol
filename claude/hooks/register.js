@@ -55,6 +55,9 @@ const OPEN_END_PATTERN = /\b(?:not (?:yet )?(?:read|seen|checked|verified)|(?:st
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
 const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
+const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
+const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
+const TRUTH_COMMAND_FILE = '/commands/truth.md'
 const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test.'
 const IDLE_STATE = 'idle'
 
@@ -160,6 +163,14 @@ async function getInitialSprintLogContext($, e) {
   return entry === undefined ? undefined : formatSprintLogContext(entry)
 }
 
+async function getTruthCommandContext($, e) {
+  if (e.agent_id !== undefined || !TRUTH_COMMAND_PATTERN.test(e.prompt ?? '')) return undefined
+  const truthPath = (await $.env.get('CAROL_ROOT')) + TRUTH_COMMAND_FILE
+  if (!(await $.fs.exists(truthPath))) return undefined
+  const body = (await $.fs.read(truthPath)).replace(FRONTMATTER_PATTERN, '').trim()
+  return body === '' ? undefined : body
+}
+
 async function isLingActive($) {
   return $.fs.exists((await $.session.cwd()) + '/' + LING_MANIFEST)
 }
@@ -168,10 +179,12 @@ export function register(on) {
   on('classic.UserPromptSubmit', async ($, e, next) => {
     await update($, sessionAgentType, () => e.agent_type ?? '')
     const sprintLogContext = await getInitialSprintLogContext($, e)
+    const truthContext = await getTruthCommandContext($, e)
+    const injected = [sprintLogContext, truthContext].filter((value) => value !== undefined)
     const result = await next(e)
-    return sprintLogContext === undefined
+    return injected.length === 0
       ? result
-      : { ...result, additionalContext: [...(result.additionalContext ?? []), sprintLogContext] }
+      : { ...result, additionalContext: [...(result.additionalContext ?? []), ...injected] }
   })
 
   on('prompt.submit', async ($, e, next) => {
