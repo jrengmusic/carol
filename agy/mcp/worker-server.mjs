@@ -1,24 +1,29 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline'
 
 const PROTOCOL_VERSION = '2025-03-26'
-const SERVER_INFO = { name: 'carol-worker', version: '0.1.0' }
+const SERVER_INFO = { name: 'carol-worker', version: '0.2.0' }
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const AGENTS_DIR = path.join(CAROL_ROOT, 'agents')
 const AGY_BIN = 'agy'
 const DEFAULT_TIMEOUT_MS = 600_000
+const DEFAULT_WAIT_MS = 120_000
+const MIN_WAIT_MS = 1_000
+const MAX_WAIT_MS = 150_000
 const KILL_GRACE_MS = 3_000
+const FINISHED_TTL_MS = 600_000
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
 const ROLE_MODELS = Object.freeze({
   engineer: 'gemini-4-hydrogen-medium',
   librarian: 'gemini-4-hydrogen-medium',
-  auditor: 'gemini-4-carbon-medium',
+  auditor: 'gemini-4-neon-medium',
 })
 
 const VALID_ROLES = Object.keys(ROLE_MODELS)
@@ -26,7 +31,7 @@ const VALID_ROLES = Object.keys(ROLE_MODELS)
 const TOOLS = [
   {
     name: 'run',
-    description: 'Run or resume a headless agy CAROL specialist worker (engineer, librarian, auditor) at 1x default-agent quota with zero --agent flag.',
+    description: 'Run or resume a headless agy CAROL specialist worker (engineer, librarian, auditor) at 1x default-agent quota with zero --agent flag. Waits up to waitMs (default 120000ms); if still running, returns { status: "running", jobId, elapsedMs } for polling via wait.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -35,8 +40,22 @@ const TOOLS = [
         cwd: { type: 'string', description: 'Working directory for the worker process.' },
         conversationId: { type: 'string', description: 'Existing conversationId to resume a warm worker session.' },
         model: { type: 'string', description: 'Optional explicit agy model ID override.' },
+        waitMs: { type: 'integer', description: 'Max milliseconds to wait before returning running status (1000-150000, default 120000).' },
       },
       required: ['role', 'prompt'],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'wait',
+    description: 'Wait up to waitMs (default 120000ms) for a running worker jobId and return either { status: "running", jobId, elapsedMs } or the final worker result.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        jobId: { type: 'string', description: 'Job ID returned by run or a previous wait call.' },
+        waitMs: { type: 'integer', description: 'Max milliseconds to wait before returning running status (1000-150000, default 120000).' },
+      },
+      required: ['jobId'],
       additionalProperties: false,
     },
   },
@@ -51,20 +70,22 @@ const TOOLS = [
   },
   {
     name: 'kill',
-    description: 'Remove a worker session entry from the in-memory session map.',
+    description: 'Terminate an active worker jobId and/or remove a conversationId from the in-memory session map.',
     inputSchema: {
       type: 'object',
       properties: {
-        conversationId: { type: 'string', description: 'Conversation ID to remove.' },
+        jobId: { type: 'string', description: 'Active job ID to terminate.' },
+        conversationId: { type: 'string', description: 'Conversation ID to remove from the session map.' },
       },
-      required: ['conversationId'],
       additionalProperties: false,
     },
   },
 ]
 
 const sessions = new Map()
+const jobs = new Map()
 const activeChildren = new Set()
+const inFlightRequests = new Map()
 
 function readRolePrompt(role) {
   const filePath = path.join(AGENTS_DIR, `${role}.md`)
@@ -73,6 +94,17 @@ function readRolePrompt(role) {
   }
   const raw = fs.readFileSync(filePath, 'utf8')
   return raw.replace(FRONTMATTER_PATTERN, '').trim()
+}
+
+function resolveWaitMs(rawWaitMs) {
+  if (rawWaitMs === undefined || rawWaitMs === null) {
+    return DEFAULT_WAIT_MS
+  }
+  const parsed = Number(rawWaitMs)
+  if (!Number.isFinite(parsed)) {
+    return DEFAULT_WAIT_MS
+  }
+  return Math.max(MIN_WAIT_MS, Math.min(MAX_WAIT_MS, Math.trunc(parsed)))
 }
 
 function parseAgyJson(stdout) {
@@ -130,7 +162,7 @@ process.on('SIGINT', () => {
 
 process.on('exit', cleanupChildren)
 
-function runWorker({ role, prompt, cwd, conversationId, model }) {
+function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
   const normalizedRole = String(role || '').toLowerCase()
   if (!Object.hasOwn(ROLE_MODELS, normalizedRole)) {
     throw new Error(`Unsupported role "${role}". Valid roles: ${VALID_ROLES.join(', ')}`)
@@ -166,74 +198,111 @@ function runWorker({ role, prompt, cwd, conversationId, model }) {
     args.push('-r', resumeId)
   }
 
-  return new Promise((resolve, reject) => {
-    const child = spawn(AGY_BIN, args, {
-      cwd: resolvedCwd,
-      env: {
-        ...process.env,
-        CAROL_ROOT,
-        CAROL_WORKER_ROLE: normalizedRole,
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
+  const child = spawn(AGY_BIN, args, {
+    cwd: resolvedCwd,
+    env: {
+      ...process.env,
+      PWD: resolvedCwd,
+      CAROL_ROOT,
+      CAROL_WORKER_ROLE: normalizedRole,
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
 
-    activeChildren.add(child)
+  activeChildren.add(child)
 
-    let stdoutBytes = 0
-    let stderrBytes = 0
-    const stdoutChunks = []
-    const stderrChunks = []
-    let timedOut = false
-    let outputOverflow = false
+  const jobId = crypto.randomUUID()
+  const job = {
+    jobId,
+    role: normalizedRole,
+    model: resolvedModel,
+    cwd: resolvedCwd,
+    resumeId,
+    startedAt: Date.now(),
+    child,
+    done: false,
+    cancelled: false,
+    result: null,
+    error: null,
+    promise: null,
+    pruneTimer: null,
+  }
 
-    const timer = setTimeout(() => {
-      timedOut = true
+  let stdoutBytes = 0
+  let stderrBytes = 0
+  const stdoutChunks = []
+  const stderrChunks = []
+  let timedOut = false
+  let outputOverflow = false
+
+  const hardTimer = setTimeout(() => {
+    timedOut = true
+    terminateChild(child)
+  }, DEFAULT_TIMEOUT_MS)
+
+  child.stdout.on('data', (chunk) => {
+    stdoutBytes += chunk.length
+    if (stdoutBytes > MAX_OUTPUT_BYTES) {
+      outputOverflow = true
       terminateChild(child)
-    }, DEFAULT_TIMEOUT_MS)
+      return
+    }
+    stdoutChunks.push(chunk)
+  })
 
-    child.stdout.on('data', (chunk) => {
-      stdoutBytes += chunk.length
-      if (stdoutBytes > MAX_OUTPUT_BYTES) {
-        outputOverflow = true
-        terminateChild(child)
-        return
-      }
-      stdoutChunks.push(chunk)
-    })
+  child.stderr.on('data', (chunk) => {
+    stderrBytes += chunk.length
+    if (stderrBytes <= MAX_OUTPUT_BYTES) {
+      stderrChunks.push(chunk)
+    }
+  })
 
-    child.stderr.on('data', (chunk) => {
-      stderrBytes += chunk.length
-      if (stderrBytes <= MAX_OUTPUT_BYTES) {
-        stderrChunks.push(chunk)
-      }
-    })
+  function finishJob(result, error) {
+    if (job.done) {
+      return
+    }
+    clearTimeout(hardTimer)
+    activeChildren.delete(child)
+    job.done = true
+    job.result = result
+    job.error = error
+    job.pruneTimer = setTimeout(() => {
+      jobs.delete(jobId)
+    }, FINISHED_TTL_MS)
+    job.pruneTimer.unref()
+  }
 
+  job.promise = new Promise((resolve) => {
     child.on('error', (err) => {
-      clearTimeout(timer)
-      activeChildren.delete(child)
-      reject(err)
+      finishJob(null, err)
+      resolve()
     })
 
     child.on('close', (code) => {
-      clearTimeout(timer)
-      activeChildren.delete(child)
-
       const stdout = Buffer.concat(stdoutChunks).toString('utf8')
       const stderr = Buffer.concat(stderrChunks).toString('utf8')
 
+      if (job.cancelled) {
+        finishJob(null, new Error(`Worker job ${jobId} was cancelled`))
+        resolve()
+        return
+      }
       if (timedOut) {
-        reject(new Error(`Worker timed out after ${DEFAULT_TIMEOUT_MS}ms`))
+        finishJob(null, new Error(`Worker timed out after ${DEFAULT_TIMEOUT_MS}ms`))
+        resolve()
         return
       }
       if (outputOverflow) {
-        reject(new Error(`Worker output exceeded ${MAX_OUTPUT_BYTES} bytes`))
+        finishJob(null, new Error(`Worker output exceeded ${MAX_OUTPUT_BYTES} bytes`))
+        resolve()
         return
       }
 
       const parsed = parseAgyJson(stdout)
       if (!parsed) {
         const detail = stderr.trim() || stdout.trim() || `exit code ${code}`
-        reject(new Error(`Worker returned non-JSON output: ${detail}`))
+        finishJob(null, new Error(`Worker returned non-JSON output: ${detail}`))
+        resolve()
         return
       }
 
@@ -249,40 +318,149 @@ function runWorker({ role, prompt, cwd, conversationId, model }) {
         })
       }
 
-      resolve({
-        content: [
-          {
-            type: 'text',
-            text: JSON.stringify({
-              conversationId: resolvedId,
-              role: normalizedRole,
-              model: resolvedModel,
-              status,
-              response: responseText,
-            }),
-          },
-        ],
-        isError: code !== 0 || status !== 'SUCCESS',
-      })
+      finishJob(
+        {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                conversationId: resolvedId,
+                role: normalizedRole,
+                model: resolvedModel,
+                status,
+                response: responseText,
+              }),
+            },
+          ],
+          isError: code !== 0 || status !== 'SUCCESS',
+        },
+        null,
+      )
+      resolve()
     })
   })
+
+  jobs.set(jobId, job)
+  return job
 }
 
-async function handleToolCall(name, args) {
+function consumeCompletedJob(job) {
+  if (job.pruneTimer) {
+    clearTimeout(job.pruneTimer)
+  }
+  jobs.delete(job.jobId)
+  if (job.error) {
+    throw job.error
+  }
+  return job.result
+}
+
+function cancelJob(job) {
+  job.cancelled = true
+  terminateChild(job.child)
+  if (job.pruneTimer) {
+    clearTimeout(job.pruneTimer)
+  }
+  jobs.delete(job.jobId)
+}
+
+async function waitForJob(job, waitMs, requestId) {
+  if (job.done) {
+    return consumeCompletedJob(job)
+  }
+
+  let sliceTimer = null
+  const slicePromise = new Promise((resolve) => {
+    sliceTimer = setTimeout(() => resolve('slice'), waitMs)
+  })
+
+  if (requestId !== undefined) {
+    inFlightRequests.set(requestId, {
+      cancel: () => {
+        if (sliceTimer) {
+          clearTimeout(sliceTimer)
+        }
+        cancelJob(job)
+      },
+    })
+  }
+
+  try {
+    await Promise.race([job.promise, slicePromise])
+  } finally {
+    if (sliceTimer) {
+      clearTimeout(sliceTimer)
+    }
+    if (requestId !== undefined) {
+      inFlightRequests.delete(requestId)
+    }
+  }
+
+  if (job.done) {
+    return consumeCompletedJob(job)
+  }
+
+  return {
+    content: [
+      {
+        type: 'text',
+        text: JSON.stringify({
+          jobId: job.jobId,
+          role: job.role,
+          model: job.model,
+          status: 'running',
+          elapsedMs: Date.now() - job.startedAt,
+        }),
+      },
+    ],
+    isError: false,
+  }
+}
+
+async function handleToolCall(name, args, requestId) {
   if (name === 'models') {
     return {
       content: [{ type: 'text', text: JSON.stringify(ROLE_MODELS) }],
     }
   }
   if (name === 'kill') {
+    const jobId = String(args?.jobId || '').trim()
     const conversationId = String(args?.conversationId || '').trim()
-    const removed = conversationId.length > 0 && sessions.delete(conversationId)
+    let killedJob = false
+    if (jobId.length > 0 && jobs.has(jobId)) {
+      cancelJob(jobs.get(jobId))
+      killedJob = true
+    }
+    const removedSession = conversationId.length > 0 && sessions.delete(conversationId)
+    if (conversationId.length > 0) {
+      for (const job of jobs.values()) {
+        if (job.resumeId === conversationId) {
+          cancelJob(job)
+          killedJob = true
+        }
+      }
+    }
     return {
-      content: [{ type: 'text', text: JSON.stringify({ removed, conversationId }) }],
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify({ killedJob, removedSession, jobId, conversationId }),
+        },
+      ],
     }
   }
   if (name === 'run') {
-    return runWorker(args || {})
+    const waitMs = resolveWaitMs(args?.waitMs)
+    const job = startWorkerJob(args || {})
+    return waitForJob(job, waitMs, requestId)
+  }
+  if (name === 'wait') {
+    const jobId = String(args?.jobId || '').trim()
+    if (jobId.length === 0 || !jobs.has(jobId)) {
+      throw new Error(`Unknown jobId: ${jobId}`)
+    }
+    const waitMs = resolveWaitMs(args?.waitMs)
+    return waitForJob(jobs.get(jobId), waitMs, requestId)
   }
   throw new Error(`Unknown tool: ${name}`)
 }
@@ -301,13 +479,20 @@ async function handleRpc(msg) {
       })
     case 'notifications/initialized':
       return null
+    case 'notifications/cancelled': {
+      const target = inFlightRequests.get(params?.requestId)
+      if (target) {
+        target.cancel()
+      }
+      return null
+    }
     case 'ping':
       return reply({})
     case 'tools/list':
       return reply({ tools: TOOLS })
     case 'tools/call':
       try {
-        const result = await handleToolCall(params?.name, params?.arguments || {})
+        const result = await handleToolCall(params?.name, params?.arguments || {}, id)
         return reply(result)
       } catch (err) {
         return reply({
@@ -322,7 +507,7 @@ async function handleRpc(msg) {
 
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity })
 
-rl.on('line', async (line) => {
+rl.on('line', (line) => {
   const trimmed = line.trim()
   if (trimmed.length === 0) {
     return
@@ -334,8 +519,9 @@ rl.on('line', async (line) => {
     process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } })}\n`)
     return
   }
-  const response = await handleRpc(msg)
-  if (response !== null) {
-    process.stdout.write(`${JSON.stringify(response)}\n`)
-  }
+  handleRpc(msg).then((response) => {
+    if (response !== null) {
+      process.stdout.write(`${JSON.stringify(response)}\n`)
+    }
+  })
 })

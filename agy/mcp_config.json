@@ -1,10 +1,9 @@
 {
   "mcpServers": {
     "ling": {
-      "command": "ling",
+      "command": "node",
       "args": [
-        "--mcp",
-        "project-info.md"
+        "/Users/jreng/.carol/agy/mcp/ling-launcher.mjs"
       ]
     },
     "whatdbg": {
