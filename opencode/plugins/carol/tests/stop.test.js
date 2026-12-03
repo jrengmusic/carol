@@ -16,7 +16,7 @@ const stopCases = [
   { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', log: 'none', active: false, expect: 'allow' },
   { name: 'open end "not read yet": first Stop blocked', role: 'ORACLE', prompt: 'hello', log: 'none', active: false, message: 'The hook file is not read yet.', expect: 'block' },
   { name: 'open end "need to verify": first Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: 'I need to verify the path.', expect: 'block' },
-  { name: 'open end: continuation Stop allowed', role: 'MACHINIST', prompt: 'hello', log: 'none', active: true, message: 'I need to verify the path.', expect: 'allow' },
+  { name: 'open end: continuation Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: true, message: 'I need to verify the path.', expect: 'block' },
   { name: 'open end "have not read": first Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: 'I have not read the type yet.', expect: 'block' },
   { name: 'open end "have not seen": first Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: 'I have not seen the result.', expect: 'block' },
   { name: 'open end "haven\'t checked": first Stop blocked', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: "I haven't checked the wiring.", expect: 'block' },

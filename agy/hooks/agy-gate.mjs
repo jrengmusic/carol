@@ -35,7 +35,7 @@ const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with read_file. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
-const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n't) (?:read|seen|checked|verified)|unread|do not know)\b/i
+const OPEN_END_PATTERN = /\b(?:not (?:yet )?(?:read|seen|checked|verified)|(?:still )?needs? to (?:be )?verif(?:y|ied)|(?:have|has|had)(?: not|n['’]t) (?:read|seen|checked|verified)|unread|(?:(?:do|did|does|could|would)(?: not|n['’]t)|can(?: not|not|['’]t)) (?:know|read|check|find|identify|verify|determine|prove|confirm|give you)|not found|not identified)\b/i
 
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
@@ -275,7 +275,7 @@ function handleStop(payload, state) {
       return { decision: 'continue', reason: STEP_GATE }
     }
   }
-  if (!isContinuation && OPEN_END_PATTERN.test(getLastAssistantMessage(payload.transcriptPath))) {
+  if (OPEN_END_PATTERN.test(getLastAssistantMessage(payload.transcriptPath))) {
     return { decision: 'continue', reason: READ_DIRECTIVE }
   }
   return {}

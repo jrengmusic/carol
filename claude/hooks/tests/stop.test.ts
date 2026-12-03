@@ -16,7 +16,7 @@ const stopCases = [
   { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'open end "not read yet": first Stop blocked', role: 'ORACLE', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'The hook file is not read yet.', expect: 'block' },
   { name: 'open end "need to verify": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I need to verify the path.', expect: 'block' },
-  { name: 'open end: continuation Stop allowed', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I need to verify the path.', expect: 'allow' },
+  { name: 'open end: continuation Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I need to verify the path.', expect: 'block' },
   { name: 'open end "have not read": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I have not read the type yet.', expect: 'block' },
   { name: 'open end "have not seen": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I have not seen the result.', expect: 'block' },
   { name: 'open end "haven\'t checked": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: "I haven't checked the wiring.", expect: 'block' },
@@ -27,7 +27,8 @@ const stopCases = [
   { name: 'open end "did not check": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I did not check the process list.', expect: 'block' },
   { name: 'open end "can\'t give you": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: "I can't give you the cause from what's on disk.", expect: 'block' },
   { name: 'open end "not found": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Result not found.', expect: 'block' },
-  { name: 'open end "did not know": continuation Stop allowed', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I did not know the cause.', expect: 'allow' },
+  { name: 'open end "did not know": continuation Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I did not know the cause.', expect: 'block' },
+  { name: 'open end "is not read": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Whether agy advertises systemPrompt is not read.', expect: 'block' },
   { name: 'no open end: Stop allowed', role: 'ORACLE', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Done. register.js:105 reads the field.', expect: 'allow' },
 ]
 

@@ -50,7 +50,7 @@ const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, r
 const WORKERS_AGY_GATE = 'Subagent backend is set to agy (/workers agy). Delegate specialist roles via mcp__worker__run, not Agent/Task. Run /workers native to switch back.'
 const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate specialist roles via Agent, or run /workers agy to switch to headless agy workers.'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
-const OPEN_END_PATTERN = /\b(?:not read yet|(?:still )?needs? to (?:be )?verif(?:y|ied)|not yet verified|(?:have|has|had)(?: not|n['’]t) (?:read|seen|checked|verified)|unread|(?:(?:do|did|does|could|would)(?: not|n['’]t)|can(?: not|not|['’]t)) (?:know|read|check|find|identify|verify|determine|prove|confirm|give you)|not found|not identified)\b/i
+const OPEN_END_PATTERN = /\b(?:not (?:yet )?(?:read|seen|checked|verified)|(?:still )?needs? to (?:be )?verif(?:y|ied)|(?:have|has|had)(?: not|n['’]t) (?:read|seen|checked|verified)|unread|(?:(?:do|did|does|could|would)(?: not|n['’]t)|can(?: not|not|['’]t)) (?:know|read|check|find|identify|verify|determine|prove|confirm|give you)|not found|not identified)\b/i
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
 const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
@@ -191,7 +191,7 @@ export function register(on) {
         return { block: STEP_GATE }
       }
     }
-    if (OPEN_END_PATTERN.test(e.last_assistant_message ?? '') && e.stop_hook_active !== true) {
+    if (OPEN_END_PATTERN.test(e.last_assistant_message ?? '')) {
       return { block: READ_DIRECTIVE }
     }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
