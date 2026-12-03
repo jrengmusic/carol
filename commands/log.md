@@ -9,7 +9,7 @@ Do all three, no approval gate between them:
   following the skill exactly.
 - Output the message directly in chat as a code block so ARCHITECT can copy it.
 - The commit message goes in chat only — never into SPRINT-LOG.md or any file.
-- ARCHITECT commits manually.
+- ARCHITECT commits, or instructs the commit (CAROL.md Git).
 
 **2. Append sprint entry to carol/SPRINT-LOG.md** (latest first, keep last 5). The
 sprint entry does NOT contain the commit message. N = the latest logged sprint number + 1,

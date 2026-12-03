@@ -21,7 +21,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "read_file|ask_question",
+        "matcher": "read_file|ask_question|call_mcp_tool",
         "hooks": [
           {
             "type": "command",

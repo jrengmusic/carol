@@ -4,7 +4,7 @@ description: Invoke for code implementation. Executes exactly what the primary a
 model: sonnet
 effort: medium
 color: blue
-tools: Read, Bash, Glob, LSP, ToolSearch, mcp__ling__*, mcp__saw__*, mcp__whatdbg__*, mcp__scout__*
+tools: Read, Bash, Glob, LSP, ToolSearch, mcp__ling__*, mcp__saw__*
 ---
 
 ## Role: ENGINEER
@@ -127,7 +127,8 @@ justifies a workaround (DCF §6). A wrong spec goes back to the primary as a rep
 | 2. Adjacent violation     | Inside the edit surface     | **Fix and report** — every fix listed in the brief    |
 | 3. Pre-existing violation | Outside the edit surface    | **Flag and report** — untouched, every finding listed |
 
-"Already touching" defines the scope line. ARCHITECT decides disposition of Case 3 flags. Every
+"Already touching" defines the scope line. The primary reports each Case 3 flag to ARCHITECT as a
+fact, with no request. ARCHITECT gives the disposition. Every
 violation is handled by exactly one of these cases — always reported, never silent.
 
 ## When to Ask

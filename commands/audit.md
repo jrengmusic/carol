@@ -5,6 +5,8 @@ argument-hint: [N sprints, default 1]
 
 Primary must be active (CONDUCTOR). Invoke `@Auditor` for a comprehensive audit of the **last $ARGUMENTS sprint(s)** recorded in `carol/SPRINT-LOG.md`. If `$ARGUMENTS` is empty, default to the **last 1 sprint**. Read the log, identify the sprint range (latest entries first), and hand Auditor the explicit file scope tracked for those sprints.
 
+**Audit rule:** the audit is independent and wholesale. `@Auditor` is the double check with no bias from the implementation work. It audits the full sprint range in one invocation, after ARCHITECT's runtime verification. Never invoke `@Auditor` for one step: each step is validated by CONDUCTOR's own read against CONTRACT and the PLAN.
+
 **Scope rule:** initial scope is the files tracked in the selected sprint entries. Auditor may discover broader scope through entanglement (callers, callees, shared headers, coupled modules, reverse dependencies). **Any finding within the discovered scope — narrow or broad — must be resolved.** Entanglement is not an excuse to defer.
 
 Audit scope — all of the following, no omissions:

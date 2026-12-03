@@ -63,7 +63,7 @@ function makeAgentRegistry(configModels) {
   }
 }
 
-export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle = '', lastAssistantMessage = '', configModels = {}, lingActive = false } = {}) {
+export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle = '', lastAssistantMessage = '', childLastAssistantMessage = '', configModels = {}, lingActive = false } = {}) {
   mkdirSync(STATE_DIRECTORY, { recursive: true })
   const root = mkdtempSync(path.join(STATE_DIRECTORY, 'opencode-root-'))
   const work = mkdtempSync(path.join(STATE_DIRECTORY, 'opencode-work-'))
@@ -102,7 +102,7 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
         return registration
       },
       get: async ({ sessionID }) => sessions[sessionID],
-      context: async () => [{ type: 'assistant', content: [{ type: 'text', text: lastAssistantMessage }] }],
+      context: async ({ sessionID }) => [{ type: 'assistant', content: [{ type: 'text', text: sessionID === CHILD_SESSION ? childLastAssistantMessage : lastAssistantMessage }] }],
       synthetic: async (input) => synthetics.push(input),
       wait: async () => {},
       compact: async (input) => compacts.push(input),
@@ -151,6 +151,9 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
     },
     async stop(sessionID = ROOT_SESSION) {
       await events.push({ type: 'session.execution.succeeded', data: { sessionID } })
+    },
+    async interrupt(reason, sessionID = ROOT_SESSION) {
+      await events.push({ type: 'session.execution.interrupted', data: { sessionID, reason } })
     },
     async close() {
       cleanup()

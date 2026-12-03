@@ -25,7 +25,6 @@ exists is always wrong."* An inventory that lists the API only cannot find the e
 pattern.
 
 ## Scope
-## Scope
 
 Every inventory covers up to three targets:
 

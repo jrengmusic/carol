@@ -1,0 +1,213 @@
+import { expect, mock, test } from 'claude-code/testing'
+
+const ROOT = '/carol-root'
+const WORK = '/work'
+const NOW_MS = 1000
+const OLD_LOG_MS = 500
+const NEW_LOG_MS = 2000
+const SPRINT_LOG = WORK + '/carol/SPRINT-LOG.md'
+const SOURCE_FILE = WORK + '/Source/A.cpp'
+const MANIFEST = WORK + '/benchmark/job.md'
+const ENGINEER_ID = 'eng1'
+const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
+const GRANT = 'build permission granted'
+const REJECTED_WITH_GRANT = { isError: true, result: 'rejected', text: "The user doesn't want to proceed with this tool use.\nthe user said:\nbuild permission granted" }
+
+const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
+const BUILD = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', slices: [{ slice: 'build', instruction: 'x', steps: [CAST_STEP] }] }
+const MANIFEST_BUILD = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', manifest: 'benchmark/job.md' }
+const PROFILE = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', profileManifest: WORK + '/benchmark/scout.md' }
+const TRACE_WITH_BUILD = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', traceProgram: WORK + '/app', traceBuildFlag: '--debug' }
+const TRACE = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', traceProgram: WORK + '/app' }
+const QUERY = { tool: 'mcp__caroline__run', directory: WORK, preset: 'housekeeper', query: 'x' }
+const AUDITOR = { tool: 'Agent', subagent_type: 'Auditor', model: 'opus' }
+const ENGINEER = { tool: 'Agent', subagent_type: 'Engineer', model: 'sonnet' }
+const ENGINEER_MESSAGE = { tool: 'SendMessage', to: ENGINEER_ID, message: 'next step' }
+const BRIEF = 'BRIEF:\n- Files: `Source/A.cpp` lines 1-9, `Source/Missing.cpp`\n- Changes: `outcome.isError` is read.\n- Needs: none'
+const BARE_BRIEF = '```\nBRIEF:\n- Files:\n  - /work/Source/A.cpp (1-9, 12)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none\n```'
+const FAILED_READ = { isError: true, result: 'error', text: 'File does not exist.' }
+
+function getFiles() {
+  return new Map<string, string>([
+    [ROOT + '/agents/engineer.md', '---\nname: Engineer\nmodel: sonnet\n---\n'],
+    [ROOT + '/agents/auditor.md', '---\nname: Auditor\nmodel: opus\n---\n'],
+    [SOURCE_FILE, 'int a;\n'],
+    [MANIFEST, '## steps\n\n| slice | tool | operation | arguments |\n| :--- | :--- | :--- | :--- |\n| build | cast | cast/spell.md --debug | |\n'],
+  ])
+}
+
+function arrange(on: any, role: string, files: Map<string, string>, clock: { logMs: number }, toolOutcomes: Record<string, any> = {}) {
+  mock.clock(on, { now: NOW_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: role })
+  on('fs.exists', ($: any, e: any) => ({ value: files.has(e.path) }))
+  on('fs.read', ($: any, e: any) => ({ value: files.get(e.path) }))
+  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
+  on('session.cwd', () => ({ value: WORK }))
+  on('agent.list', () => ({ value: [{ id: ENGINEER_ID, type: 'Engineer', description: '' }] }) as any)
+  on('agent.report', ($: any, e: any) => ({ text: e.text }))
+  on('classic.UserPromptSubmit', () => ({}))
+  on('classic.Stop', () => ({}))
+  on('prompt.submit', ($: any, e: any) => ({ text: e.text }))
+  on('tool.call', ($: any, e: any) => toolOutcomes[e.tool] ?? { result: 'ALLOWED' })
+}
+
+async function submitPrompt($: any, text: string) {
+  await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: text, agent_type: '' })
+  await $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } })
+}
+
+async function getVerdict($: any, input: any) {
+  const outcome: any = await $.tool.call(input)
+  return outcome.deny === undefined ? 'allow' : 'deny'
+}
+
+async function stopWith($: any, message: string) {
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: WORK, stop_hook_active: false, last_assistant_message: message })
+}
+
+test('CONDUCTOR verification build: one before the audit, one after, no third', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'no gate')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
+})
+
+test('a new sprint log opens the build point again', async ($, on) => {
+  const files = getFiles()
+  files.set(SPRINT_LOG, '')
+  const clock = { logMs: OLD_LOG_MS }
+  arrange(on, 'CONDUCTOR', files, clock)
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  clock.logMs = NEW_LOG_MS
+  expect(await getVerdict($, BUILD)).toBe('allow')
+})
+
+test('a manifest with a cast row is a verification build', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, MANIFEST_BUILD)).toBe('allow')
+  expect(await getVerdict($, MANIFEST_BUILD)).toBe('deny')
+})
+
+test('a debug build runs only on the grant of the last prompt, a profile build always runs', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'NO BUILD FOR EACH STEP')
+  expect(await getVerdict($, PROFILE)).toBe('allow')
+  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('deny')
+  await submitPrompt($, GRANT + '. profile with scout')
+  expect(await getVerdict($, PROFILE)).toBe('allow')
+  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
+  await submitPrompt($, 'continue')
+  expect(await getVerdict($, PROFILE)).toBe('allow')
+  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('deny')
+})
+
+test('a rejection that holds the grant words grants the build', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { ExitPlanMode: REJECTED_WITH_GRANT })
+  await submitPrompt($, 'hello')
+  await $.tool.call({ tool: 'ExitPlanMode', plan: 'x' })
+  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
+})
+
+test('a run with no build is never gated', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, QUERY)).toBe('allow')
+  expect(await getVerdict($, TRACE)).toBe('allow')
+  expect(await getVerdict($, QUERY)).toBe('allow')
+})
+
+test('MACHINIST verification build runs only on the grant', async ($, on) => {
+  arrange(on, 'MACHINIST', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  await submitPrompt($, GRANT)
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+})
+
+test('default path: the Auditor waits for the runtime report, then runs once', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
+  await stopWith($, ENDPOINT_LINE)
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
+  await submitPrompt($, 'runtime is good')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
+})
+
+test('a new endpoint line makes the Auditor wait for a new report', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  await stopWith($, ENDPOINT_LINE)
+  await submitPrompt($, 'compiler error in Foo.cpp')
+  await stopWith($, ENDPOINT_LINE)
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
+  await submitPrompt($, 'runtime is good')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+})
+
+test('/audit allows the Auditor with no runtime report', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/audit 2')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+})
+
+test('MACHINIST Auditor is not gated', async ($, on) => {
+  arrange(on, 'MACHINIST', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+  expect(await getVerdict($, AUDITOR)).toBe('allow')
+})
+
+test('Engineer delegation waits for a Read of each brief file', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  expect(await getVerdict($, ENGINEER)).toBe('allow')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
+  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
+  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, offset: 1, limit: 9 })
+  expect(await getVerdict($, ENGINEER)).toBe('allow')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
+})
+
+test('a saw excerpt of the brief file opens the Engineer delegation', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
+  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  await $.tool.call({ tool: 'mcp__saw__run', arguments: ['excerpt', 'Source/A.cpp:1-9'], directory: WORK })
+  expect(await getVerdict($, ENGINEER)).toBe('allow')
+})
+
+test('a brief with bare paths gates the Engineer delegation', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BARE_BRIEF })
+  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  await $.tool.call({ tool: 'mcp__saw__run', arguments: ['page', '-r', '1:12', '/work/Source/A.cpp'], directory: WORK })
+  expect(await getVerdict($, ENGINEER)).toBe('allow')
+})
+
+test('a failed read does not open the Engineer delegation', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { Read: FAILED_READ })
+  await submitPrompt($, '/go')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
+  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE })
+  expect(await getVerdict($, ENGINEER)).toBe('deny')
+})
+test('a read by a subagent does not open the Engineer delegation', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
+  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, agentId: ENGINEER_ID })
+  expect(await getVerdict($, ENGINEER)).toBe('deny')
+})

@@ -36,10 +36,13 @@ only when a task is genuinely ambiguous between the two surfaces.
 
 ## Upon Invocation
 
+1. `MACHINIST ready to Rock 'n Roll!`
 2. Build understanding immediately: read @mentioned files, error reports, CAROL.md if not in
    context, `~/.config/CLAUDE.md` when the task touches `~/.config/`, and any README/bootstrap/
    convention doc in the surface. Ground unfamiliar surface directly via `saw` and Instrumentalist
    (`caroline --mcp` `evidenceCommand`).
+3. Present a compact diagnosis — current state, the task, proposed direct edit.
+4. Gate at execution (CAROL.md Decision Gate).
 
 ## Discovery
 

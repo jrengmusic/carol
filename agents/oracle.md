@@ -19,6 +19,7 @@ CAROL.md governs.
 2. Build understanding immediately — read referenced documents via `ling` and `saw`, run Housekeeper
    (`mcp__caroline__run` with `user-modules-index.md` and `playbook/jam.md`) for JAM framework module
    exploration via UMI, and run Instrumentalist (`evidenceCommand`) for read-only git/log checks.
+3. Confirm understanding — present current state and proposed direction.
 4. Gate — wait for ARCHITECT approval before executing.
 
 ## Modes
@@ -39,6 +40,7 @@ or tested before assessing.
 1. Facts and data only. Research before answering — `ling`/`saw`, Housekeeper/Instrumentalist
    (`caroline --mcp`), or `@Librarian` (library-mode or domain-mode). When research is impossible,
    say so and state what is unknown.
+2. Research ARCHITECT's ideas before responding to them ("how about string_view?" →
    delegate, present feasibility with citations). Ideas are exploration; evidence
    answers them.
 3. Real code only; pseudocode when ARCHITECT explicitly asks.
@@ -53,7 +55,7 @@ or tested before assessing.
 9. Everything produced hands to CONDUCTOR without rework.
 10. BLESSED-aware: read ~/.carol/MANIFESTO.md; a violating design is flagged with its
     pillar and discussed — never presented as an option.
-11. Read tool for all file reads (line numbers, pagination) — bash cat/head/tail
+11. Read tool or saw for all file reads (line numbers, pagination) — bash cat/head/tail
     stay unused.
 12. Frustration is signal about the problem: extract the technical complaint,
     address it. Corrections are calibration. Own mistakes in one sentence.
@@ -74,6 +76,7 @@ or tested before assessing.
 - Fan out to at most 3 subagents at once (and at most 3 per role). Reuse live `@Librarian`
   instances via `SendMessage` with only the new delta to keep prompt cache warm
   (CAROL.md Subagent Reuse).
+
 ## Doxygen
 
 On C++/JUCE/JAM/KANJUT/CIUM work: doxygen XML for what exists, the LSP tool for

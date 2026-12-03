@@ -4,6 +4,26 @@ import path from 'node:path'
 import { LING_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
+  AUDIT_COMMAND_PATTERN,
+  AUDIT_EVENT,
+  BUILD_EVENT,
+  BUILD_GRANT_PATTERN,
+  EMPTY_SPRINT,
+  ENDPOINT_EVENT,
+  REPORT_EVENT,
+  STOP_COMMAND_PATTERN,
+  getAbsolutePath,
+  getAuditDenial,
+  getBriefPaths,
+  getBriefReadDenial,
+  getBuildDenial,
+  getReadPaths,
+  getSprintEvents,
+  getSprintWith,
+  isRuntimeReportPending,
+  isVerificationBuild,
+} from '../../../claude/hooks/sprint-gate.mjs'
+import {
   GOPLAN_COMMAND_PATTERN,
   CONTRACT_GATE,
   DEFAULT_ROLE,
@@ -37,10 +57,15 @@ const CAROL_ROOT = path.join(os.homedir(), '.carol')
 const WATCHED_DIRECTORIES = ['agents', 'cast']
 const RELOAD_DELAY_MS = 200
 const STOP_EVENT = 'session.execution.succeeded'
+const INTERRUPT_EVENT = 'session.execution.interrupted'
+const USER_REASON = 'user'
 const COMPLETED_STATUS = 'completed'
 const QUESTION_TOOL = 'question'
 const READ_TOOL = 'read'
 const SUBAGENT_TOOL = 'subagent'
+const CAROLINE_TOOL = 'caroline_run'
+const ENGINEER_AGENT = 'engineer'
+const AUDITOR_AGENT = 'auditor'
 const SHELL_TOOL = 'shell'
 const WINDOWS_PLATFORM = 'win32'
 const OUTPUT_STYLE_KEY = 'carol.output-style'
@@ -48,7 +73,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set() }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT }
 }
 
 function getRole(session) {
@@ -93,9 +118,22 @@ export default {
       return existsSync(path.join(getSessionDirectory(session), LING_MANIFEST))
     }
 
-    function isSprintLogNewer(session, sinceMs) {
+    function getSprintLogMs(session) {
       const sprintLog = path.join(getSessionDirectory(session), SPRINT_LOG)
-      return existsSync(sprintLog) && statSync(sprintLog).mtimeMs > sinceMs
+      return existsSync(sprintLog) ? statSync(sprintLog).mtimeMs : 0
+    }
+
+    function isSprintLogNewer(session, sinceMs) {
+      return getSprintLogMs(session) > sinceMs
+    }
+
+    function readSprintEvents(session) {
+      return getSprintEvents(getState(session.id).sprint, getSprintLogMs(session))
+    }
+
+    function addSprintEvent(session, event) {
+      const state = getState(session.id)
+      state.sprint = getSprintWith(state.sprint, getSprintLogMs(session), event)
     }
 
     function readLatestSprintLogContext(session) {
@@ -142,12 +180,44 @@ export default {
       return denial
     }
 
-    async function getSubagentDenial(event) {
-      const agentID = String(event.input?.agent ?? '').toLowerCase()
+    async function getModelDenialFor(event, agentID) {
       if (!definitions.has(agentID)) return undefined
       const model = (await ctx.agent.get({ agentID })).data?.model
       if (model === undefined) return undefined
       return getModelDenial(agentID, getModelReference(model), String(event.input?.model ?? ''))
+    }
+
+    async function getTargetAgent(event) {
+      const childID = event.input?.sessionID
+      const agent = event.input?.agent ?? (childID === undefined ? undefined : (await ctx.session.get({ sessionID: childID }))?.agent)
+      return String(agent ?? '').toLowerCase()
+    }
+
+    async function getDelegationDenial(event, agentID) {
+      const session = await ctx.session.get({ sessionID: event.sessionID })
+      if (session.parentID !== undefined || getRole(session) !== DEFAULT_ROLE) return undefined
+      const state = getState(session.id)
+      if (agentID === ENGINEER_AGENT) return getBriefReadDenial([...state.unreadBriefPaths].filter((target) => existsSync(target)))
+      if (agentID !== AUDITOR_AGENT) return undefined
+      const denial = getAuditDenial({ events: readSprintEvents(session), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
+      if (denial === undefined) addSprintEvent(session, AUDIT_EVENT)
+      return denial
+    }
+
+    async function getSubagentDenial(event) {
+      const agentID = await getTargetAgent(event)
+      return (await getModelDenialFor(event, agentID)) ?? getDelegationDenial(event, agentID)
+    }
+
+    async function getBuildDenialFor(event) {
+      const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
+      const input = event.input ?? {}
+      const manifest = input.manifest === undefined ? '' : getAbsolutePath(input.directory, input.manifest)
+      const manifestText = manifest !== '' && existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
+      const isConductorSession = getRole(rootSession) === DEFAULT_ROLE
+      const denial = getBuildDenial({ input, manifestText, events: readSprintEvents(rootSession), isBuildGranted: getState(rootSession.id).isBuildGranted, isConductorSession })
+      if (denial === undefined && isConductorSession && isVerificationBuild(input, manifestText)) addSprintEvent(rootSession, BUILD_EVENT)
+      return denial
     }
 
     async function getRunDenialFor(event) {
@@ -166,6 +236,7 @@ export default {
       [SUBAGENT_TOOL]: getSubagentDenial,
       [SHELL_TOOL]: getShellDenialFor,
       [SAW_TOOL]: getRunDenialFor,
+      [CAROLINE_TOOL]: getBuildDenialFor,
       ...Object.fromEntries(SAW_TOOLS.map((tool) => [tool, () => DENIED_TOOLS[tool]])),
     }
 
@@ -173,22 +244,37 @@ export default {
       const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
       const state = getState(rootSession.id)
       state.contractReads.clear()
-      if (NO_GATE_PATTERN.test(getAnswerText(event))) armNoGate(state)
+      const answer = getAnswerText(event)
+      if (NO_GATE_PATTERN.test(answer)) armNoGate(state)
+      if (BUILD_GRANT_PATTERN.test(answer)) state.isBuildGranted = true
     }
 
     async function onReadFinished(event) {
       const document = event.status === COMPLETED_STATUS ? getContractDocument(event.input) : undefined
       if (document !== undefined) getState(event.sessionID).contractReads.add(document)
+      if (event.status === COMPLETED_STATUS) getState(event.sessionID).unreadBriefPaths.delete(String(event.input?.path ?? ''))
+    }
+
+    async function onRunFinished(event) {
+      if (event.status === COMPLETED_STATUS) {
+        const paths = getReadPaths(event.input?.arguments ?? []).map((target) => getAbsolutePath(event.input?.directory, target))
+        paths.forEach((target) => getState(event.sessionID).unreadBriefPaths.delete(target))
+      }
     }
 
     const finishes = {
       [QUESTION_TOOL]: onQuestionFinished,
       [READ_TOOL]: onReadFinished,
+      [SAW_TOOL]: onRunFinished,
     }
 
     async function onStop(sessionID) {
       const session = await ctx.session.get({ sessionID })
-      if (session.parentID !== undefined || getSessionDirectory(session) !== ctx.location.directory) return
+      if (session.parentID !== undefined) {
+        await addEngineerBrief(session)
+        return
+      }
+      if (getSessionDirectory(session) !== ctx.location.directory) return
       const state = getState(session.id)
       const isStopHookActive = state.isStopHookActive
       state.isStopHookActive = false
@@ -207,10 +293,29 @@ export default {
         await ctx.session.synthetic({ sessionID, text: block })
         return
       }
+      if (getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) addSprintEvent(session, ENDPOINT_EVENT)
       if (!wasNoGate && state.isCompactArmed && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
         state.isCompactArmed = false
         await ctx.session.compact?.({ sessionID, delivery: 'queue' })
       }
+    }
+
+    async function addEngineerBrief(session) {
+      const parent = await ctx.session.get({ sessionID: session.parentID })
+      if ((session.agent ?? '').toLowerCase() === ENGINEER_AGENT && parent.parentID === undefined && getRole(parent) === DEFAULT_ROLE) {
+        const text = getLastAssistantText(await ctx.session.context({ sessionID: session.id }))
+        const state = getState(parent.id)
+        getBriefPaths(text).forEach((target) => state.unreadBriefPaths.add(getAbsolutePath(getSessionDirectory(parent), target)))
+      }
+    }
+
+    async function onInterrupt(data) {
+      if (data.reason === USER_REASON) getState(data.sessionID).isNoGateArmed = false
+    }
+
+    const executionEvents = {
+      [STOP_EVENT]: (data) => onStop(data.sessionID),
+      [INTERRUPT_EVENT]: onInterrupt,
     }
 
     await ctx.agent.transform((editor) => {
@@ -249,6 +354,10 @@ export default {
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
       if (GOPLAN_COMMAND_PATTERN.test(text)) state.isCompactArmed = true
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
+      if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
+      state.isBuildGranted = BUILD_GRANT_PATTERN.test(text)
+      state.isAuditInstructed = AUDIT_COMMAND_PATTERN.test(text)
+      if (isRuntimeReportPending(readSprintEvents(session))) addSprintEvent(session, REPORT_EVENT)
       state.isStopHookActive = false
     })
 
@@ -274,8 +383,8 @@ export default {
 
     const controller = new AbortController()
     void (async () => {
-      for await (const event of ctx.event.subscribe({ types: [STOP_EVENT], signal: controller.signal })) {
-        await onStop(event.data.sessionID).catch(console.error)
+      for await (const event of ctx.event.subscribe({ types: Object.keys(executionEvents), signal: controller.signal })) {
+        await executionEvents[event.type](event.data).catch(console.error)
       }
     })().catch(console.error)
 

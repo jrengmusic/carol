@@ -30,6 +30,16 @@ const stopCases = [
   { name: 'open end "did not know": continuation Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I did not know the cause.', expect: 'block' },
   { name: 'open end "is not read": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Whether agy advertises systemPrompt is not read.', expect: 'block' },
   { name: 'no open end: Stop allowed', role: 'ORACLE', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Done. register.js:105 reads the field.', expect: 'allow' },
+  { name: 'answer shape "worth noting": Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Fixed. Worth noting: the cache is cold.', expect: 'block' },
+  { name: 'answer shape scope remark: Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: "That is a change outside this sprint's scope, so it is your decision.", expect: 'block' },
+  { name: 'answer shape "and you stopped": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I have no Bash, and you stopped Engineer.', expect: 'block' },
+  { name: 'answer shape "permission was granted": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I am running that one build. Build permission was granted.', expect: 'block' },
+  { name: 'answer shape "because you asked": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'It exists because you asked for a tmux cell CLI.', expect: 'block' },
+  { name: 'answer shape: continuation Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'One caveat remains.', expect: 'block' },
+  { name: 'plain result: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Fixed. Operators.h:99 reads the expanded text.', expect: 'allow' },
+  { name: 'armed, /stop follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: '/stop', hasLog: false, logMs: 0, active: false, expect: 'allow' },
+  { name: 'armed, user interrupt follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'user', hasLog: false, logMs: 0, active: false, expect: 'allow' },
+  { name: 'armed, system interrupt follows: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'system', hasLog: false, logMs: 0, active: false, expect: 'block' },
 ]
 
 for (const stopCase of stopCases) {
@@ -38,6 +48,8 @@ for (const stopCase of stopCases) {
     mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: stopCase.role })
     on('fs.exists', () => ({ value: stopCase.hasLog }))
     on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: stopCase.logMs, isLink: false } }))
+    on('session.cwd', () => ({ value: '/work' }))
+    on('classic.Interrupt', () => ({}))
     on('classic.UserPromptSubmit', () => ({}))
     on('prompt.submit', ($, e) => ({ text: e.text }))
     on('classic.Stop', () => ({}))
@@ -48,6 +60,9 @@ for (const stopCase of stopCases) {
       await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: stopCase.laterPrompt, agent_type: '' })
       await $.prompt.submit({ text: stopCase.laterPrompt, wait: false, origin: { kind: 'composer' } })
     }
+    if (stopCase.interrupt !== undefined) {
+      await $.classic.Interrupt({ session_id: 't', hook_event_name: 'Interrupt', source: stopCase.interrupt, reason: 'stop' })
+    }
 
     const outcome: any = await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: stopCase.active, last_assistant_message: stopCase.message ?? '' })
     expect(outcome.block === undefined ? 'allow' : 'block').toBe(stopCase.expect)
@@ -57,6 +72,8 @@ for (const stopCase of stopCases) {
 test('gated CONDUCTOR implementation complete triggers compact on idle', async ($, on) => {
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))
@@ -79,6 +96,7 @@ test('no-gate CONDUCTOR does not trigger auto-compact', async ($, on) => {
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
   on('fs.exists', () => ({ value: true }))
   on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: NEWER_MS, isLink: false } }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))
@@ -100,6 +118,7 @@ test('compiler-error follow-up does not re-trigger auto-compact', async ($, on) 
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
   on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))
@@ -126,6 +145,8 @@ test('compiler-error follow-up does not re-trigger auto-compact', async ($, on) 
 test('loose runtime report phrase without Implementation complete does not trigger auto-compact', async ($, on) => {
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))
@@ -146,6 +167,8 @@ test('loose runtime report phrase without Implementation complete does not trigg
 test('without /goplan in session auto-compact does not trigger', async ($, on) => {
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))
@@ -166,6 +189,8 @@ test('without /goplan in session auto-compact does not trigger', async ($, on) =
 test('next /goplan re-arms one-shot auto-compact', async ($, on) => {
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+  on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
   on('classic.UserPromptSubmit', () => ({}))
   on('prompt.submit', ($, e) => ({ text: e.text }))
   on('classic.Stop', () => ({}))

@@ -27,16 +27,16 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 
 ## Protocol
 
-1. Confirm the target binary is already built. This skill does not build.
-2. Call `launch` (or `attach` when the target needs command-line arguments or is already running).
-3. For breakpoint traces, call `setBreakpoints` with absolute source paths, then `configurationDone`. For crash triage, skip `setBreakpoints` and call `configurationDone`.
-4. Call `events` with a bounded `timeoutMs` (up to `60000`) to wait for a `stopped` or `exited` event.
-5. On a stop, inspect with `threads`, `stackTrace`, `scopes`, `variables`, `evaluate`, or `exceptionInfo`.
-6. Always end the session with `disconnect` or `terminate` before returning.
-7. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` (`traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `reportPath`, `unloadBeforeBuild: true`). Instrumentalist builds (if requested), executes `whatdbg` deterministically, fails closed (`outputTokens: 0`) on compile error or missed breakpoint, and returns verbatim evidence.
+1. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` (`traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `reportPath`, `unloadBeforeBuild: true`).
+2. With `traceBuildFlag`, Instrumentalist builds the target first. This is a debug build: it runs only on ARCHITECT's grant (CAROL.md Build). Without `traceBuildFlag`, the target binary is already built.
+3. Instrumentalist calls `launch`, then `setBreakpoints` with absolute source paths, then `configurationDone`.
+4. Instrumentalist polls `events` with a bounded `timeoutMs` (up to `60000`) for a `stopped` or `exited` event.
+5. On a stop, Instrumentalist reads `stackTrace`, `scopes`, `variables`, and `evaluate`.
+6. Instrumentalist always ends the session with `disconnect` (`terminateDebuggee: true`).
+7. Instrumentalist fails closed (`outputTokens: 0`) on a compile error or a missed breakpoint, and returns verbatim evidence.
 
 ## Limits
 
-- `launch` takes `program` and `cwd` only; it passes no command-line arguments and sets no environment. Start binaries that need arguments separately, then call `attach` with the `pid`.
+- `launch` takes `program` and `cwd` only; it passes no command-line arguments and sets no environment. `traceProgram` has no `attach` route, so a target that needs command-line arguments has no trace through Instrumentalist.
 - Breakpoints use absolute `file` paths and 1-based `line` numbers.
 - Function names resolve without `-g`; `file:line` locations and locals require `-g`.

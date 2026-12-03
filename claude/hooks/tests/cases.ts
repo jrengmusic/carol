@@ -133,7 +133,7 @@ export default [
   { name: 'agent wrong model denied', prompts: ['hello'], tool: 'Agent', subagentType: 'Librarian', model: 'opus', expect: 'deny' },
   { name: 'agent missing model denied', prompts: ['hello'], tool: 'Agent', subagentType: 'Librarian', expect: 'deny' },
   { name: 'agent engineer sonnet allowed', prompts: ['hello'], tool: 'Agent', subagentType: 'Engineer', model: 'sonnet', expect: 'allow' },
-  { name: 'agent auditor opus allowed', prompts: ['hello'], tool: 'Agent', subagentType: 'Auditor', model: 'opus', expect: 'allow' },
+  { name: 'agent auditor opus allowed', prompts: ['hello'], role: 'MACHINIST', tool: 'Agent', subagentType: 'Auditor', model: 'opus', expect: 'allow' },
   { name: 'agent without definition allowed', prompts: ['hello'], tool: 'Agent', subagentType: 'general-purpose', expect: 'allow' },
   { name: 'no-gate CONDUCTOR AskUserQuestion denied', prompts: ['no gate'], role: 'CONDUCTOR', tool: 'AskUserQuestion', expect: 'deny' },
   { name: 'no-gate hyphen EnterPlanMode denied', prompts: ['do it, no-gate'], role: 'CONDUCTOR', tool: 'EnterPlanMode', expect: 'deny' },

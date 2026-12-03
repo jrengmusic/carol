@@ -6,6 +6,7 @@ import path from 'node:path'
 const DEFAULT_ROLE = 'CONDUCTOR'
 const MACHINIST_ROLE = 'MACHINIST'
 const ENGINEER_AGENT = 'engineer'
+const AUDITOR_AGENT = 'auditor'
 const ROLE_FILE = '.carol-role'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
 const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
@@ -31,6 +32,7 @@ const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
 const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
+const CAROLINE_SERVER_PATTERN = /^(?:carol_)?caroline$/
 const SAW_MCP_TOOL = 'carol_saw'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke caroline --mcp with traceProgram.'
@@ -39,6 +41,11 @@ const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.m
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const READ_DIRECTIVE = "If your reasoning still leaves an open end to fill in, read again thoroughly with read_file. Find the answer as a citable fact from the codebase, checked against ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md, and from the agreed rulings in the RFC and the PLAN. Above all, use ARCHITECT's explicit discussion recorded in the chat history. Never fill in a gap. Never leave an open end that reading can answer. Respond only with a citable fact."
 const OPEN_END_PATTERN = /\b(?:not (?:yet )?(?:read|seen|checked|verified)|(?:still )?needs? to (?:be )?verif(?:y|ied)|(?:have|has|had)(?: not|n['’]t) (?:read|seen|checked|verified)|unread|(?:(?:do|did|does|could|would)(?: not|n['’]t)|can(?: not|not|['’]t)) (?:know|read|check|find|identify|verify|determine|prove|confirm|give you)|not found|not identified)\b/i
+const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
+const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
+const ASSISTANT_TYPE = 'PLANNER_RESPONSE'
+const TOOL_RESULT_TYPE = 'GENERIC'
+const USER_CANCELED_REASON = 'USER_CANCELED'
 
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
@@ -66,21 +73,30 @@ function getStatePath(conversationId) {
   return path.join(STATE_DIR, 'agy-gate-' + safeId + '.json')
 }
 
-function loadState(conversationId) {
-  const statePath = getStatePath(conversationId)
-  if (fs.existsSync(statePath)) {
-    try {
-      return JSON.parse(fs.readFileSync(statePath, 'utf8'))
-    } catch {}
-  }
+function makeState(sprintGate) {
   return {
     armedAtMs: 0,
     isNoGateArmed: false,
     isGitInstructed: false,
+    isBuildGranted: false,
+    isAuditInstructed: false,
     lastUserInput: '',
     contractReads: [],
-    isSprintLogInjected: false
+    isSprintLogInjected: false,
+    sprint: sprintGate.EMPTY_SPRINT,
+    unreadBriefPaths: [],
+    briefStepIndex: -1
   }
+}
+
+function loadState(sprintGate, conversationId) {
+  const statePath = getStatePath(conversationId)
+  if (fs.existsSync(statePath)) {
+    try {
+      return { ...makeState(sprintGate), ...JSON.parse(fs.readFileSync(statePath, 'utf8')) }
+    } catch {}
+  }
+  return makeState(sprintGate)
 }
 
 function saveState(conversationId, state) {
@@ -129,14 +145,76 @@ function getCommandOutput(gate, command, meta) {
   return isRewritten ? { decision: 'allow', overwrite: { CommandLine: guarded } } : { decision: 'allow' }
 }
 
-function isSprintLogNewer(cwd, armedAtMs) {
+function getSprintLogMs(cwd) {
   const logPath = path.join(cwd, SPRINT_LOG)
-  if (!fs.existsSync(logPath)) return false
-  return fs.statSync(logPath).mtimeMs > armedAtMs
+  return fs.existsSync(logPath) ? fs.statSync(logPath).mtimeMs : 0
+}
+
+function isSprintLogNewer(cwd, armedAtMs) {
+  return getSprintLogMs(cwd) > armedAtMs
 }
 
 function getWorkspaceDirectory(payload) {
   return payload.cwd || payload.workspacePaths?.[0] || ''
+}
+
+function isConductorSession() {
+  return !process.env.CAROL_WORKER_ROLE && getRole() === DEFAULT_ROLE
+}
+
+function readSprintEvents(sprintGate, payload, state) {
+  return sprintGate.getSprintEvents(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)))
+}
+
+function addSprintEvent(sprintGate, payload, state, event) {
+  state.sprint = sprintGate.getSprintWith(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), event)
+  saveState(payload.conversationId, state)
+}
+
+function getEngineerBrief(entry) {
+  const line = String(entry.content ?? '').match(ENGINEER_RESULT_PATTERN)?.[0] ?? '{}'
+  try {
+    return String(JSON.parse(line).response ?? '')
+  } catch {}
+  return ''
+}
+
+function addBriefPaths(sprintGate, payload, state) {
+  const cwd = getWorkspaceDirectory(payload)
+  const results = getTranscriptEntries(payload.transcriptPath).filter((entry) => entry.type === TOOL_RESULT_TYPE && entry.step_index > state.briefStepIndex)
+  const paths = results.flatMap((entry) => sprintGate.getBriefPaths(getEngineerBrief(entry))).map((target) => sprintGate.getAbsolutePath(cwd, target))
+  if (results.length > 0) {
+    state.unreadBriefPaths = [...new Set([...state.unreadBriefPaths, ...paths])]
+    state.briefStepIndex = results.at(-1).step_index
+    saveState(payload.conversationId, state)
+  }
+}
+
+function removeBriefPaths(sprintGate, payload, state, paths) {
+  if (isConductorSession()) {
+    addBriefPaths(sprintGate, payload, state)
+    state.unreadBriefPaths = state.unreadBriefPaths.filter((target) => !paths.includes(target))
+    saveState(payload.conversationId, state)
+  }
+}
+
+function getDelegationDenial(sprintGate, payload, state, targetRole) {
+  if (targetRole === ENGINEER_AGENT) {
+    addBriefPaths(sprintGate, payload, state)
+    return sprintGate.getBriefReadDenial(state.unreadBriefPaths.filter((target) => fs.existsSync(target)))
+  }
+  if (targetRole !== AUDITOR_AGENT) return undefined
+  const denial = sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
+  if (denial === undefined) addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+  return denial
+}
+
+function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
+  const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
+  const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
+  const denial = sprintGate.getBuildDenial({ input, manifestText, events: readSprintEvents(sprintGate, payload, state), isBuildGranted: state.isBuildGranted, isConductorSession: isConductor })
+  if (denial === undefined && isConductor && sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
+  return denial
 }
 
 function isLingActive(gate, payload) {
@@ -144,7 +222,7 @@ function isLingActive(gate, payload) {
   return cwd !== '' && fs.existsSync(path.join(cwd, gate.LING_MANIFEST))
 }
 
-async function handlePreInvocation(sprintLog, payload, state) {
+async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
   const userInput = String(payload.lastUserInput || '')
   const isNewUserInput = Boolean(userInput && userInput !== state.lastUserInput)
   let isStateDirty = false
@@ -155,6 +233,10 @@ async function handlePreInvocation(sprintLog, payload, state) {
       state.armedAtMs = Date.now()
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
+    if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
+    state.isBuildGranted = sprintGate.BUILD_GRANT_PATTERN.test(userInput)
+    state.isAuditInstructed = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
+    if (sprintGate.isRuntimeReportPending(readSprintEvents(sprintGate, payload, state))) addSprintEvent(sprintGate, payload, state, sprintGate.REPORT_EVENT)
     isStateDirty = true
   }
   const injectSteps = []
@@ -186,7 +268,7 @@ async function handlePreInvocation(sprintLog, payload, state) {
   return injectSteps.length > 0 ? { injectSteps } : {}
 }
 
-async function handlePreToolUse(gate, payload, state) {
+async function handlePreToolUse(gate, sprintGate, payload, state) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
   const role = getRole()
@@ -244,6 +326,12 @@ async function handlePreToolUse(gate, payload, state) {
       if (!isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
         return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
       }
+      const denial = !isSubagent && role === DEFAULT_ROLE ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
+      if (denial !== undefined) return { decision: 'deny', reason: denial }
+    }
+    if (CAROLINE_SERVER_PATTERN.test(serverName)) {
+      const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, !isSubagent && role === DEFAULT_ROLE)
+      if (denial !== undefined) return { decision: 'deny', reason: denial }
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
@@ -256,11 +344,12 @@ async function handlePreToolUse(gate, payload, state) {
   return { decision: 'allow' }
 }
 
-function handlePostToolUse(payload, state) {
+function handlePostToolUse(sprintGate, payload, state) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
 
   if (toolName === 'read_file' && !payload.error) {
+    removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')])
     const match = String(args.Path || '').match(CONTRACT_DOCUMENT_PATTERN)
     const isFullRead = args.StartLine === undefined && args.EndLine === undefined
     if (match && isFullRead && !state.contractReads.includes(match[1])) {
@@ -270,28 +359,36 @@ function handlePostToolUse(payload, state) {
   } else if (toolName === 'ask_question') {
     state.contractReads = []
     saveState(payload.conversationId, state)
+  } else if (toolName === 'call_mcp_tool' && !payload.error && SAW_SERVER_PATTERN.test(String(args.ServerName || ''))) {
+    const paths = sprintGate.getReadPaths(args.Arguments?.arguments ?? []).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
+    removeBriefPaths(sprintGate, payload, state, paths)
   }
 
   return {}
 }
 
-function getLastAssistantMessage(transcriptPath) {
-  if (!transcriptPath || !fs.existsSync(transcriptPath)) return ''
-  try {
-    const lines = fs.readFileSync(transcriptPath, 'utf8').trim().split('\n')
-    for (let i = lines.length - 1; i >= 0; --i) {
-      const entry = JSON.parse(lines[i])
-      if (entry.type === 'PLANNER_RESPONSE' && typeof entry.content === 'string') {
-        return entry.content
-      }
-    }
-  } catch {}
-  return ''
+function getTranscriptEntries(transcriptPath) {
+  if (!transcriptPath || !fs.existsSync(transcriptPath)) return []
+  return fs.readFileSync(transcriptPath, 'utf8').trim().split('\n').flatMap((line) => {
+    try {
+      return [JSON.parse(line)]
+    } catch {}
+    return []
+  })
 }
 
-function handleStop(payload, state) {
+function getLastAssistantMessage(transcriptPath) {
+  const entry = getTranscriptEntries(transcriptPath).findLast((candidate) => candidate.type === ASSISTANT_TYPE && typeof candidate.content === 'string')
+  return entry?.content ?? ''
+}
+
+function handleStop(sprintGate, payload, state) {
   const isContinuation = payload.continuationActive === true || Number(payload.executionNum) > 0
-  if (!process.env.CAROL_WORKER_ROLE && state.isNoGateArmed && getRole() === DEFAULT_ROLE) {
+  if (payload.terminationReason === USER_CANCELED_REASON && state.isNoGateArmed) {
+    state.isNoGateArmed = false
+    saveState(payload.conversationId, state)
+  }
+  if (state.isNoGateArmed && isConductorSession()) {
     if (isSprintLogNewer(payload.cwd || process.cwd(), state.armedAtMs)) {
       state.isNoGateArmed = false
       saveState(payload.conversationId, state)
@@ -299,9 +396,14 @@ function handleStop(payload, state) {
       return { decision: 'continue', reason: STEP_GATE }
     }
   }
-  if (OPEN_END_PATTERN.test(getLastAssistantMessage(payload.transcriptPath))) {
+  const lastAssistantMessage = getLastAssistantMessage(payload.transcriptPath)
+  if (OPEN_END_PATTERN.test(lastAssistantMessage)) {
     return { decision: 'continue', reason: READ_DIRECTIVE }
   }
+  if (!process.env.CAROL_WORKER_ROLE && sprintGate.ANSWER_SHAPE_PATTERN.test(lastAssistantMessage)) {
+    return { decision: 'continue', reason: sprintGate.ANSWER_SHAPE_DIRECTIVE }
+  }
+  if (isConductorSession() && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) addSprintEvent(sprintGate, payload, state, sprintGate.ENDPOINT_EVENT)
   return {}
 }
 
@@ -312,15 +414,16 @@ process.stdin.on('end', async () => {
   try {
     const gate = await import('../../claude/hooks/saw-gate.mjs')
     const sprintLog = await import('../../claude/hooks/sprint-log.mjs')
+    const sprintGate = await import('../../claude/hooks/sprint-gate.mjs')
     const payload = JSON.parse(raw || '{}')
-    const state = loadState(payload.conversationId)
+    const state = loadState(sprintGate, payload.conversationId)
     const event = payload.hookEventName || ''
     let output = {}
 
-    if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, payload, state)
-    else if (event === 'PreToolUse') output = await handlePreToolUse(gate, payload, state)
-    else if (event === 'PostToolUse') output = handlePostToolUse(payload, state)
-    else if (event === 'Stop') output = handleStop(payload, state)
+    if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, sprintGate, payload, state)
+    else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state)
+    else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state)
+    else if (event === 'Stop') output = handleStop(sprintGate, payload, state)
 
     process.stdout.write(JSON.stringify(output) + '\n')
   } catch (error) {

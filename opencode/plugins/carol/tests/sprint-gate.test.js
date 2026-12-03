@@ -1,0 +1,166 @@
+import { expect, test } from 'bun:test'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { CHILD_SESSION, makeCarol } from './harness.js'
+
+const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
+const GRANT = 'build permission granted'
+const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
+const BRIEF = 'BRIEF:\n- Files:\n  - Source/A.cpp (1-9)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none'
+const AUDITOR = { agent: 'auditor' }
+const ENGINEER = { agent: 'engineer' }
+const COMPLETED = 'completed'
+
+function getBuild(carol) {
+  return { directory: carol.work, preset: 'instrumentalist', slices: [{ slice: 'build', instruction: 'x', steps: [CAST_STEP] }] }
+}
+
+function getProfile(carol) {
+  return { directory: carol.work, preset: 'instrumentalist', profileManifest: path.join(carol.work, 'scout.md') }
+}
+
+function writeSource(carol) {
+  const source = path.join(carol.work, 'Source', 'A.cpp')
+  mkdirSync(path.dirname(source), { recursive: true })
+  writeFileSync(source, 'int a;\n')
+  return source
+}
+
+test('CONDUCTOR verification build: one before the audit, one after, no third', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('no gate')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  await carol.close()
+})
+
+test('a debug build runs only on the grant of the last prompt, a profile build always runs', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  const debug = { directory: carol.work, preset: 'instrumentalist', traceProgram: path.join(carol.work, 'app'), traceBuildFlag: '--debug' }
+  await carol.prompt('NO BUILD FOR EACH STEP')
+  expect(await carol.callTool('caroline_run', getProfile(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
+  await carol.prompt(GRANT)
+  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
+  await carol.prompt('continue')
+  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
+  await carol.close()
+})
+
+test('a run with no build is never gated', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('hello')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', query: 'x' })).toBe('allow')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', query: 'x' })).toBe('allow')
+  await carol.close()
+})
+
+test('MACHINIST verification build runs only on the grant', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist' })
+  await carol.prompt('hello')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.prompt(GRANT)
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.close()
+})
+
+test('default path: the Auditor waits for the runtime report, then runs once', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: ENDPOINT_LINE })
+  await carol.prompt('/go')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  await carol.stop()
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  await carol.prompt('runtime is good')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  await carol.close()
+})
+
+test('/audit allows the Auditor with no runtime report', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('/audit 2')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  await carol.close()
+})
+
+test('MACHINIST Auditor is not gated', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist' })
+  await carol.prompt('hello')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  await carol.close()
+})
+
+test('Engineer delegation waits for a read of each brief file', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
+  const source = writeSource(carol)
+  await carol.prompt('/go')
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.stop(CHILD_SESSION)
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('deny')
+  expect(await carol.callTool('subagent', { sessionID: CHILD_SESSION })).toBe('deny')
+  await carol.finishTool('read', { input: { path: source, offset: 1, limit: 9 }, status: COMPLETED })
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  expect(await carol.callTool('subagent', { sessionID: CHILD_SESSION })).toBe('allow')
+  await carol.close()
+})
+
+test('a saw excerpt of the brief file opens the Engineer delegation', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
+  writeSource(carol)
+  await carol.prompt('/go')
+  await carol.stop(CHILD_SESSION)
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('deny')
+  await carol.finishTool('saw_run', { input: { arguments: ['excerpt', 'Source/A.cpp:1-9'], directory: carol.work }, status: COMPLETED })
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.close()
+})
+
+test('a failed read does not open the Engineer delegation', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
+  const source = writeSource(carol)
+  await carol.prompt('/go')
+  await carol.stop(CHILD_SESSION)
+  await carol.finishTool('read', { input: { path: source }, status: 'error' })
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('deny')
+  await carol.close()
+})
+
+test('a user interrupt disarms no gate', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('no gate')
+  await carol.interrupt('user')
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(0)
+  await carol.close()
+})
+
+test('a shutdown interrupt keeps no gate armed', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('no gate')
+  await carol.interrupt('shutdown')
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(1)
+  await carol.close()
+})
+
+test('/stop disarms no gate', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('no gate')
+  await carol.prompt('/stop')
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(0)
+  await carol.close()
+})
+
+test('answer shape "worth noting": Stop blocked', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist', lastAssistantMessage: 'Fixed. Worth noting: the cache is cold.' })
+  await carol.prompt('hello')
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(1)
+  await carol.close()
+})

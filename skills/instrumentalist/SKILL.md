@@ -7,12 +7,16 @@ description: Invoke Instrumentalist via caroline --mcp (preset instrumentalist: 
 
 Instrumentalist is the sole CAROL role allowed to build (`cast`), debug (`whatdbg`), profile (`scout`), and execute delegated read-only evidence (`git status/log/diff/show`, `log-check`). Runs deterministically inside `caroline --mcp` (`preset: "instrumentalist"` -> `Qwen3.5-4B`, `reasoning: false`, `temp: 0.0`, `unloadBeforeBuild: true`) with zero source edits and zero fix proposals.
 
+## Build Purposes
+
+A build never validates code. CONDUCTOR validates each step by its own read against CONTRACT and the PLAN. A build has three purposes only: profiling (`profileManifest`), debugging (`traceProgram` with `traceBuildFlag`), and final verification (`cast`). A scout profile build has ARCHITECT's standing grant (profile skill, Protocol). A debug build runs only when ARCHITECT's last prompt says "build permission granted" (CAROL.md Build). The hooks deny every other build.
+
 ## Invocations (`mcp__caroline__run`)
 
 1. **Debug Trace (`traceProgram`):** Pass `directory`, `preset: "instrumentalist"`, `traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `traceTimeoutMs`, `reportPath`. Fails closed (`outputTokens: 0`) on compile error or missed breakpoint; appends verbatim DAP outputs to `reportPath`.
 2. **Profile Run (`profileManifest`):** Pass `directory`, `preset: "instrumentalist"`, `profileManifest`, `reportPath`. Runs `scout` with `unloadBeforeBuild: true`, parses fixed-point `ms` descending with `sharePercent`, appends verbatim `scout` report.
 3. **Read-Only Evidence (`evidenceCommand`):** Pass `directory`, `preset: "instrumentalist"`, `evidenceCommand` (`git-status`, `git-log`, `git-show`, `git-diff`, or `log-check`), optional `evidenceArgs` / `evidencePath` / `evidencePattern`, `reportPath`. Deterministic C++ parsers compute exact counts, redact `Author:`, attach `--stat` caveats, and append `### Verbatim Evidence`.
-4. **Build Check (`cast`):** Pass `steps` with `tool: "cast"`, `operation: "cast/spell.md --debug"`, `unloadBeforeBuild: true`. Fails closed with verbatim compiler diagnostics (errors/warnings only).
+4. **Verification Build (`cast`):** Pass `steps` with `tool: "cast"`, `operation: "cast/spell.md --debug"`, `unloadBeforeBuild: true`. Fails closed with verbatim compiler diagnostics (errors/warnings only). A sprint has exactly two verification builds: one before the Auditor runs and one after it. The hook denies a third.
 
 ## Memory Cleanup
 

@@ -32,7 +32,6 @@ Doxygen prose can be stale. The code is the source of truth.
 
 ## Order
 
-1. Read `index.xml` for each framework active in the task, and the project index.
 1. For project or reference-project exploration, run Housekeeper Project Explorer (`mcp__caroline__run` with `directory`, `preset: "housekeeper"`, `query` — no `indexPath`) over `docs/xml/index.xml` to shortlist candidate symbols and files.
 2. Read `index.xml` / compound XML for the shortlisted symbols and active frameworks: members, bases, API prose.
 3. Ask the `ling` MCP tools every question about a definition, a use, or a call path.

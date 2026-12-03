@@ -4,6 +4,7 @@ import {
   getShellDenial as getSawShellDenial,
   getToolDenial,
 } from '../../../claude/hooks/saw-gate.mjs'
+import { ANSWER_SHAPE_DIRECTIVE, ANSWER_SHAPE_PATTERN } from '../../../claude/hooks/sprint-gate.mjs'
 export const DEFAULT_ROLE = 'CONDUCTOR'
 export const MACHINIST_ROLE = 'MACHINIST'
 export const SPRINT_LOG = 'carol/SPRINT-LOG.md'
@@ -82,5 +83,6 @@ export function getModelDenial(agentID, expected, passed) {
 export function getStopBlock({ isNoGateRun, isSprintLogNewer, isStopHookActive, lastAssistantMessage }) {
   if (isNoGateRun && !isSprintLogNewer && !isStopHookActive) return STEP_GATE
   if (OPEN_END_PATTERN.test(lastAssistantMessage)) return READ_DIRECTIVE
+  if (ANSWER_SHAPE_PATTERN.test(lastAssistantMessage)) return ANSWER_SHAPE_DIRECTIVE
   return undefined
 }

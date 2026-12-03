@@ -139,8 +139,9 @@ ${agentLines}
 
 - CONDUCTOR uses \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits. Always dry-run edits first before passing \`--apply --expect N\`.
 - CONDUCTOR uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
-- CONDUCTOR uses \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`).
-- CONDUCTOR uses \`bash_run\` only for operations saw does not cover (\`cast\`, builds, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git/Build rules govern.
+- Amplifier has no \`caroline\` server (\`amplifier/registry.mjs\`). CONDUCTOR calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly. This replaces the Instrumentalist route in \`CAROL.md\` Debugging and Profiling.
+- CONDUCTOR uses \`bash_run\` only for operations saw does not cover (\`cast\`, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git rules govern.
+- \`CAROL.md\` Build governs every build. A build never validates code. A sprint has two verification builds: one before the audit and one after it. A scout profile build has ARCHITECT's standing grant. A debug build runs only on ARCHITECT's grant.
 - Subagents are free to use any tool available in their runtime without \`saw\` to complete their assigned task.
 - Never write comments or doxygen pre-audit; run the doxygen pass post-audit only (\`references/skills/doxygen-writer.md\`).
 `;

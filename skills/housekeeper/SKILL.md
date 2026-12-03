@@ -22,6 +22,10 @@ Housekeeper runs on `caroline --mcp` (`Qwen3.5-4B-Q4_K_M.gguf`, 2.54 GiB VRAM) u
 4. **Syntactic Compliance & Mechanical Reformat (`TemplateRouter`, `templateName: "compliance"` or `"reformat"`):**
    - Pass `directory`, `templateName: "compliance"` (or `"reformat"`), `targetFiles: [...]`, `ledgerPath`, and `applyPatch: false` (dry-run) or `true` (atomic apply).
    - Behavior-preserving syntactic edits only (`CODING.md`, `NAMES.md`, `BLESSED`), verified line-for-line against live file contents before `saw patch`.
+
+## Tools
+
+| Tool | Purpose |
 | :--- | :--- |
 | `mcp__caroline__run` | Execute a preset-configured route (`query`+`indexPath`, `templateName`+`targetFiles`, manifest, or inline `slices`). |
 | `mcp__caroline__status` | Inspect daemon PID, loaded model, VRAM bytes, upstream server readiness, and active job. |

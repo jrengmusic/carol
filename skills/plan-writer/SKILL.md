@@ -15,14 +15,14 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 
 ## What the plan is
 
-- It is an executable artifact. CONDUCTOR executes it with @Engineer and validates each step. Without explicit `no gate`, CONDUCTOR stops after implementation for ARCHITECT's runtime test before running @Auditor. Under explicit `no gate`, CONDUCTOR runs through @Auditor, doxygen, and `/log`.
+- It is an executable artifact. CONDUCTOR executes it with @Engineer and validates each step. Without explicit `no gate`, CONDUCTOR stops after implementation for ARCHITECT's runtime test before running @Auditor. Under explicit `no gate`, CONDUCTOR runs with no runtime verification: one verification build, @Auditor, one verification build, doxygen, and `/log` (CAROL.md Build).
 - ORACLE writes a plan and never executes it. CONDUCTOR writes a plan with `/goplan`, and ARCHITECT's approval of that plan is the `/go`: CONDUCTOR then executes it.
 - Writing a PLAN is gated (CAROL.md Decision Gate). The author presents the plan, and ARCHITECT locks it.
 
 ## Steps
 
 1. **Read the RFC** at the project root (`RFC.md` or `RFC-[objective].md`). It is optional. Skip it when ARCHITECT says "no RFC". If it is present and ARCHITECT did not say "no RFC", consume it. If it is absent, take the objective from ARCHITECT's prompt. Never invent an RFC. Never block on a missing one.
-2. **Read the CONTRACT documents** that the objective touches: `~/.carol/MANIFESTO.md` (BLESSED), `~/.carol/NAMES.md` (lexicon, identifiers), `~/.carol/CODING.md` (coding standards), `~/.carol/LANGUAGE.md` (language and framework adaptations). Read the sections that the objective needs, not the whole files.
+2. **Read the CONTRACT documents** that the objective touches: `~/.carol/MANIFESTO.md` (BLESSED), `~/.carol/NAMES.md` (lexicon, identifiers), `~/.carol/CODING.md` (coding standards), `~/.carol/LANGUAGE.md` (language and framework adaptations).
 3. **Read SPEC.md** if it exists. The plan must align with it.
 4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, run Housekeeper (`mcp__caroline__run` with `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its five layers: API, pattern usage, names, synthesis, absence. The plan commits to use the inventoried API and the established patterns to their fullest extent.
 5. **Write `PLAN-[objective].md`** at the project root, in the format below.
@@ -50,7 +50,7 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 Each step is validated by CONDUCTOR before proceeding to the next — against
 MANIFESTO.md (BLESSED), NAMES.md, ~/.carol/CODING.md, and the locked PLAN decisions
 (no deviation, no scope drift). @Auditor runs ONCE — never per step — after ARCHITECT's
-runtime report (or at once after the final code step under explicit `no gate`).
+runtime report (or after the final code step and one verification build, under explicit `no gate`).
 
 ## Steps
 

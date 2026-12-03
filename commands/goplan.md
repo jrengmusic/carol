@@ -20,7 +20,7 @@ ARCHITECT's approval of the plan is the `/go`. At approval, the plan locks. Run 
 **Default (gated — no explicit `no gate`):**
 - Implementation endpoint: stop once all code steps are implemented and validated. Do NOT run @Auditor, doxygen, or `/log`.
 - End the turn with the exact line: `Implementation complete. Waiting for ARCHITECT runtime report.` The CAROL hook compacts the session automatically.
-- Run @Auditor, the Housekeeper doxygen pass (`caroline --mcp`, `templateName: "doxygen"`), and `/log` only after ARCHITECT completes runtime testing and reports the result.
+- Run @Auditor, the Housekeeper doxygen pass (`caroline --mcp`, `templateName: "doxygen"`), and `/log` only after ARCHITECT completes runtime testing and reports the result. One verification build runs before @Auditor and one after it. No other point has a build (CAROL.md Build).
 
 **Explicit `no gate`:**
-- Full endpoint: execute plan → code → @Auditor → Housekeeper doxygen pass → `/log` to completion without stopping.
+- Full endpoint, with no runtime verification: execute plan → code → one verification build → @Auditor → one verification build → Housekeeper doxygen pass → `/log` to completion without stopping. No other point has a build (CAROL.md Build).
