@@ -323,8 +323,6 @@ void loadPreset(const juce::File& file);
 
 // GOOD: Name reveals the precondition
 void loadPresetIfNotDirty(const juce::File& file);
-// Or better, be explicit in implementation:
-if (isPresetDirty()) return; // Now readers see the guard
 ```
 
 ---
@@ -362,7 +360,7 @@ const juce::String& url; // Domain abbreviation, widely understood
 **Scope-dependent brevity:**
 ```cpp
 // Short scope: brevity acceptable
-auto isValid = [&](const auto& x) { return x.isNotEmpty(); };
+auto isValid = [] (const auto& x) { return x.isNotEmpty(); };
 
 // Class member: clarity required
 class Manager

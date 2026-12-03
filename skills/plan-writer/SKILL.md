@@ -18,6 +18,8 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 - It is an executable artifact. CONDUCTOR executes it with @Engineer and validates each step. Without explicit `no gate`, CONDUCTOR stops after implementation for ARCHITECT's runtime test before running @Auditor. Under explicit `no gate`, CONDUCTOR runs with no runtime verification: one verification build, @Auditor, one verification build, doxygen, and `/log` (CAROL.md Build).
 - ORACLE writes a plan and never executes it. CONDUCTOR writes a plan with `/goplan`, and ARCHITECT's approval of that plan is the `/go`: CONDUCTOR then executes it.
 - Writing a PLAN is gated (CAROL.md Decision Gate). The author presents the plan, and ARCHITECT locks it.
+- The plan at the project root is the plan. A harness plan file (Claude Code plan mode, an agy Artifact Directory file) is a draft. At approval, move it to the project root and delete the harness file. No second copy stays.
+- When ARCHITECT overrules a plan decision in the running sprint, ARCHITECT's direction overrides the plan. Update the plan file with the ruling, quoted verbatim.
 
 ## Steps
 

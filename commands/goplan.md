@@ -10,8 +10,9 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 
 1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, contract documents, SPEC.md, Housekeeper UMI shortlist + CONDUCTOR `ling`/`saw` inventory).
 2. **Enter plan mode** — invoke `EnterPlanMode` before writing.
-3. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root, in the skill's format.
+3. Follow `plan-writer` step 5 exactly: write the plan in the skill's format. In plan mode, the harness holds it in its own plan file.
 4. **Present the plan** to ARCHITECT for approval — do not begin execution.
+5. **Move the plan** at approval: write it to `PLAN-[objective].md` at the project root, then delete the harness plan file (delegate the `rm` to @Engineer). This is a move, not a copy. The plan at the project root is the plan.
 
 ### Execution (CONDUCTOR)
 

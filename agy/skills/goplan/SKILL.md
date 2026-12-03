@@ -12,6 +12,7 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, contract documents, SPEC.md, Housekeeper UMI shortlist + CONDUCTOR `ling`/`saw` inventory).
 2. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root, in the skill's format.
 3. **Present the plan for approval** — write the same plan to `<Artifact Directory>/PLAN-[objective].md` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "..." }`. Do not re-summarize the plan in chat. Stop and wait for ARCHITECT to approve (`Proceed`).
+4. **Delete the Artifact Directory file** at approval. This is a move, not a copy. The plan at the project root is the plan.
 
 ### Execution (CONDUCTOR)
 
