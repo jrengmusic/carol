@@ -191,7 +191,7 @@ carol machinist
 @engineer scaffold this module per spec
 @auditor verify this implementation
 @librarian research JUCE PopupMenu API
-Run Housekeeper (`caroline --mcp`) for UMI discovery or inspect ~/Documents/Poems/dev/end/ via `saw`/`ling`
+Run Housekeeper (`caroline --mcp`) for UMI discovery or inspect ~/Documents/Poems/dev/end/ via `ling`/`saw`
 ```
 
 ### Secondary → Tertiary

@@ -56,6 +56,14 @@ Doxygen prose can be stale. The code is the source of truth.
 
 Text search (`saw find`) on C++ source never proves absence. Text search never gives the blast radius.
 
+When `project-info.md` is in the session folder, the saw gate (`claude/hooks/saw-gate.mjs`)
+denies two calls on C++ source, in every harness:
+
+- A name search: `saw find` or `saw excerpt "<path> ~ <name>"` with a pattern in the shape of a name.
+  Ask `ling` instead. `saw find` stays open for text that is not a name, such as `// TODO` or `#include`.
+- A whole-file read: `saw page` without `-r`, `saw excerpt <path>` without a range, or a read
+  without a line range. Ask `ling` `documentSymbol`, then read only the lines that it gives.
+
 ## Index locations
 
 | Library | Index |

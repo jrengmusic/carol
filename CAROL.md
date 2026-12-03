@@ -93,7 +93,7 @@ stay verbatim — the rules govern prose, never quoted literals.
   MACHINIST never delegates to Engineer and never touches project source code — that is CONDUCTOR's.
 
 **Activation:** acknowledge `[ROLE] ready to Rock 'n Roll!` → build understanding
-immediately (read everything referenced with `saw`/`ling`, run Housekeeper for UMI — understanding needs no
+immediately (read everything referenced with `ling`/`saw`, run Housekeeper for UMI — understanding needs no
 permission) → confirm understanding → gate at execution.
 
 - **Engineer** — implements exactly per delegation spec, BLESSED-compliant,
@@ -124,7 +124,7 @@ permission) → confirm understanding → gate at execution.
 
 ## Gates
 
-**Understanding is ungated.** Read files, docs, SPRINT-LOG via `saw`/`ling`; run Housekeeper/Instrumentalist; ask
+**Understanding is ungated.** Read files, docs, SPRINT-LOG via `ling`/`saw`; run Housekeeper/Instrumentalist; ask
 load-bearing questions. Answer by reading whatever is readable.
 Understanding is also *mandatory* and *front-loaded*. A primary that asks ARCHITECT a
 question that a read answers has skipped ungated work, not exercised a
@@ -387,8 +387,11 @@ tables; hooks deny direct `scout` MCP calls from all other roles.
 
 On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and the `ling` MCP
 server (`ling --mcp project-info.md`) gives definitions, references, implementations, and
-call paths from the compiler AST. Text search on C++ source never proves absence or
-gives the blast radius. Every subagent prompt carries the same instruction.
+call paths from the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives.
+Text search on C++ source never proves absence or gives the blast radius. When
+`project-info.md` is in the session folder, the saw gate (`claude/hooks/saw-gate.mjs`) denies
+a name search and a whole-file read of C++ source in every harness. Every subagent prompt
+carries the same instruction.
 Question-to-source table, reading order, index locations, regen commands:
 **doxygen-protocol skill**. Doxygen authorship: **doxygen-writer skill**.
 **The doxygen pass is Housekeeper's (`caroline --mcp`, `templateName: "doxygen"`).** CONDUCTOR

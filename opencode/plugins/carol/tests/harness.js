@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import plugin from '../index.js'
+import { LING_MANIFEST } from '../../../../claude/hooks/saw-gate.mjs'
 
 const CAROL_ROOT = path.join(os.homedir(), '.carol')
 const STATE_DIRECTORY = path.join(CAROL_ROOT, '.tmp')
@@ -62,11 +63,12 @@ function makeAgentRegistry(configModels) {
   }
 }
 
-export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle = '', lastAssistantMessage = '', configModels = {} } = {}) {
+export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle = '', lastAssistantMessage = '', configModels = {}, lingActive = false } = {}) {
   mkdirSync(STATE_DIRECTORY, { recursive: true })
   const root = mkdtempSync(path.join(STATE_DIRECTORY, 'opencode-root-'))
   const work = mkdtempSync(path.join(STATE_DIRECTORY, 'opencode-work-'))
   directories.push(root, work)
+  if (lingActive) writeFileSync(path.join(work, LING_MANIFEST), '')
   mkdirSync(path.join(root, 'agents'))
   Object.entries(DEFINITIONS).forEach(([file, text]) => writeFileSync(path.join(root, 'agents', file), text))
   for (const source of ['cast', 'commands', 'claude/.claude-plugin', 'output-styles.md']) {

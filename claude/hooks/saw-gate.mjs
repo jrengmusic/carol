@@ -49,6 +49,24 @@ export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs
 const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-info\.md(?::\d+(?:-\d+)?)?$/
 const USER_MODULES_INFO_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md are denied. Use Housekeeper (mcp__caroline__run with query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md) instead.'
+export const LING_MANIFEST = 'project-info.md'
+const CPP_EXTENSION_PATTERN = /^(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
+const GLOB_BRACE_PATTERN = /[{},]/
+const FOLDER_PATH_PATTERN = /(?:^|[\\/])(?:\.{1,2}|[^\\/.]+)[\\/]?$/
+const SYMBOL_PATTERN = /^~?[A-Za-z_]\w*(?:::~?[A-Za-z_]\w*)*$/
+const REGEX_SYNTAX_PATTERN = /\\[bBsSwWdDAzZ<>]|\\(?=\W)|[\^$*+?]/g
+const EDGE_PUNCTUATION_PATTERN = /^(?:\.|->|::|[&*!\s])+|[\s(){};,&*]+$/g
+const OPTION_PATTERN = /^-./
+const PAGE_RANGE_PATTERN = /^(?:-r|--line-range)/
+const EXCERPT_LITERAL_SEPARATOR = ' ~ '
+const OPTIONS_END = '--'
+const FILES_FLAG = '--files'
+const REGEX_FLAGS = ['-r', '--regex']
+const WALK_ROOT = '.'
+const FIND_SKIPPED_OPTIONS = ['--exclude', '-C', '--context', '-A', '--after-context', '-B', '--before-context', '--after', '--lines', '--max-depth', '-d', '--type', '-t', '--size', '-S', '--changed-within', '--changed-before', '--sort']
+const FIND_VALUE_OPTIONS = new Map([['-e', 'patterns'], ['--pattern', 'patterns'], ['--include', 'includes'], ...FIND_SKIPPED_OPTIONS.map((option) => [option, 'values'])])
+export const LING_SEARCH_GATE = 'A name search on C++ source goes to ling, not to saw (doxygen-protocol skill). Ask the ling MCP tools: workspaceSymbol finds a name, goToDefinition gives its definition, findReferences gives its uses, impact gives the blast radius, and prepareCallHierarchy with incomingCalls or outgoingCalls gives the call paths. Then read the code at the file:line that ling gives, with saw excerpt <path>:<A>-<B>. saw find stays open for text that is not a name, such as "// TODO" or "#include". To search files that are not C++, add --include with their glob.'
+export const LING_READ_GATE = 'A whole-file read of C++ source is denied (doxygen-protocol skill). Ask ling documentSymbol for the symbols of the file and their lines. Then read only the lines you need: saw excerpt <path>:<A>-<B>, saw page -r <A>:<B> <path>, or a read with a line range (offset and limit).'
 
 function getPattern(tools) {
   return new RegExp(COMMAND_HEAD + '(' + tools.join('|') + ')' + COMMAND_END)
@@ -126,14 +144,69 @@ export function getGuardedCommand(command, isSubagent) {
   return functions.join('') + command
 }
 
-export function getReadDenial(filePath) {
-  return USER_MODULES_INFO_PATTERN.test(String(filePath ?? '')) ? USER_MODULES_INFO_GATE : undefined
+function isCppSource(target) {
+  return target.slice(target.lastIndexOf('.') + 1).split(GLOB_BRACE_PATTERN).some((extension) => CPP_EXTENSION_PATTERN.test(extension))
 }
 
-export function getRunDenial(args, isSubagent, canApply) {
+function isSymbol(pattern, isRegex) {
+  const literal = isRegex ? pattern.replace(REGEX_SYNTAX_PATTERN, '') : pattern
+  return SYMBOL_PATTERN.test(literal.replace(EDGE_PUNCTUATION_PATTERN, ''))
+}
+
+function isCppTarget(paths, includes) {
+  if (includes.length > 0) return includes.some(isCppSource)
+  return (paths.length > 0 ? paths : [WALK_ROOT]).some((target) => isCppSource(target) || FOLDER_PATH_PATTERN.test(target))
+}
+
+function getFindQuery(args) {
+  const query = { patterns: [], includes: [], values: [], positionals: [], flags: new Set() }
+  for (let index = 0; index < args.length; ++index) {
+    const arg = args[index]
+    if (query.flags.has(OPTIONS_END) || !OPTION_PATTERN.test(arg)) query.positionals.push(arg)
+    else if (FIND_VALUE_OPTIONS.has(arg)) query[FIND_VALUE_OPTIONS.get(arg)].push(args[++index] ?? '')
+    else query.flags.add(arg)
+  }
+  return query
+}
+
+function getFindDenial(args) {
+  const { patterns, includes, positionals, flags } = getFindQuery(args)
+  const isPatternOption = patterns.length > 0
+  const searched = isPatternOption ? patterns : positionals.slice(0, 1)
+  const paths = isPatternOption ? positionals : positionals.slice(1)
+  const isRegex = REGEX_FLAGS.some((flag) => flags.has(flag))
+  const isNameSearch = !flags.has(FILES_FLAG) && searched.some((pattern) => isSymbol(pattern, isRegex))
+  return isNameSearch && isCppTarget(paths, includes) ? LING_SEARCH_GATE : undefined
+}
+
+function getPageDenial(args) {
+  const isRanged = args.some((arg) => PAGE_RANGE_PATTERN.test(arg))
+  return !isRanged && args.some(isCppSource) ? LING_READ_GATE : undefined
+}
+
+function getExcerptDenial(args) {
+  const isNameSearch = args.some((arg) => {
+    const [file, literal] = arg.split(EXCERPT_LITERAL_SEPARATOR)
+    return literal !== undefined && isCppSource(file) && isSymbol(literal, false)
+  })
+  if (isNameSearch) return LING_SEARCH_GATE
+  return args.some(isCppSource) ? LING_READ_GATE : undefined
+}
+
+const LING_DENIALS = new Map([['find', getFindDenial], ['page', getPageDenial], ['excerpt', getExcerptDenial]])
+
+export function getReadDenial(filePath, isFullRead, isLingActive) {
+  const target = String(filePath ?? '')
+  if (USER_MODULES_INFO_PATTERN.test(target)) return USER_MODULES_INFO_GATE
+  return isLingActive && isFullRead && isCppSource(target) ? LING_READ_GATE : undefined
+}
+
+export function getRunDenial(args, isSubagent, canApply, isLingActive) {
   const list = Array.isArray(args) ? args.map(String) : []
   if (USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
     return USER_MODULES_INFO_GATE
   }
+  const lingDenial = isLingActive ? LING_DENIALS.get(list[0])?.(list.slice(1)) : undefined
+  if (lingDenial !== undefined) return lingDenial
   return isSubagent && !canApply && list.includes('--apply') ? APPLY_GATE : undefined
 }

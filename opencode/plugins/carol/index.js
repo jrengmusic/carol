@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { LING_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   GOPLAN_COMMAND_PATTERN,
@@ -27,6 +27,7 @@ import {
   getShellDenial,
   getStopBlock,
   isContractUnread,
+  isFullRead,
 } from './gate.js'
 import { getLastAssistantText } from './report.js'
 import { getCommandLine, getModelReference, readAgentDefinitions, readOutputStyle, readSessionStart } from './source.js'
@@ -84,14 +85,22 @@ export default {
       state.armedAtMs = Date.now()
     }
 
+    function getSessionDirectory(session) {
+      return session.location?.directory ?? ctx.location.directory
+    }
+
+    function isLingActive(session) {
+      return existsSync(path.join(getSessionDirectory(session), LING_MANIFEST))
+    }
+
     function isSprintLogNewer(session, sinceMs) {
-      const sprintLog = path.join(session.location?.directory ?? ctx.location.directory, SPRINT_LOG)
+      const sprintLog = path.join(getSessionDirectory(session), SPRINT_LOG)
       return existsSync(sprintLog) && statSync(sprintLog).mtimeMs > sinceMs
     }
 
     function readLatestSprintLogContext(session) {
       if (getRole(session) !== DEFAULT_ROLE) return undefined
-      const sprintLog = path.join(session.location?.directory ?? ctx.location.directory, SPRINT_LOG)
+      const sprintLog = path.join(getSessionDirectory(session), SPRINT_LOG)
       if (!existsSync(sprintLog)) return undefined
       const entry = extractLatestSprintEntry(readFileSync(sprintLog, 'utf8'))
       return entry === undefined ? undefined : formatSprintLogContext(entry)
@@ -143,11 +152,12 @@ export default {
 
     async function getRunDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getRunDenial(event.input?.arguments ?? [], session.parentID !== undefined, canApply(event, session))
+      return getRunDenial(event.input?.arguments ?? [], session.parentID !== undefined, canApply(event, session), isLingActive(session))
     }
 
-    function getReadDenialFor(event) {
-      return getReadDenial(event.input?.path)
+    async function getReadDenialFor(event) {
+      const session = await ctx.session.get({ sessionID: event.sessionID })
+      return getReadDenial(event.input?.path, isFullRead(event.input), isLingActive(session))
     }
 
     const denials = {
@@ -178,7 +188,7 @@ export default {
 
     async function onStop(sessionID) {
       const session = await ctx.session.get({ sessionID })
-      if (session.parentID !== undefined || (session.location?.directory ?? ctx.location.directory) !== ctx.location.directory) return
+      if (session.parentID !== undefined || getSessionDirectory(session) !== ctx.location.directory) return
       const state = getState(session.id)
       const isStopHookActive = state.isStopHookActive
       state.isStopHookActive = false

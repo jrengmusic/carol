@@ -1,5 +1,6 @@
 import { atom, read, update } from 'claude-code'
 import {
+  LING_MANIFEST,
   getGuardedCommand,
   getReadDenial,
   getRunDenial,
@@ -159,6 +160,10 @@ async function getInitialSprintLogContext($, e) {
   return entry === undefined ? undefined : formatSprintLogContext(entry)
 }
 
+async function isLingActive($) {
+  return $.fs.exists((await $.session.cwd()) + '/' + LING_MANIFEST)
+}
+
 export function register(on) {
   on('classic.UserPromptSubmit', async ($, e, next) => {
     await update($, sessionAgentType, () => e.agent_type ?? '')
@@ -220,7 +225,7 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    const denial = getReadDenial(e.file_path)
+    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isLingActive($))
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
     await addContractRead($, e, outcome)
@@ -272,7 +277,7 @@ export function register(on) {
   on('tool.call', { tool: 'Grep' }, async () => ({ deny: getToolDenial('grep', SAW_MCP_TOOL) })).catch(failClosed)
 
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
-    const denial = getRunDenial(e.arguments ?? [], e.agentId !== undefined, await canApply($, e.agentId))
+    const denial = getRunDenial(e.arguments ?? [], e.agentId !== undefined, await canApply($, e.agentId), await isLingActive($))
     if (denial !== undefined) return { deny: denial }
     return next(e)
   }).catch(failClosed)

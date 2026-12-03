@@ -62,9 +62,12 @@ export function getShellDenial({ command, isSubagent, isBackground, canApply, is
 
 export { getReadDenial, getRunDenial }
 
+export function isFullRead(input) {
+  return input?.offset === undefined && input?.limit === undefined
+}
+
 export function getContractDocument(input) {
-  const isFullRead = input?.offset === undefined && input?.limit === undefined
-  return isFullRead ? String(input?.path ?? '').match(CONTRACT_DOCUMENT_PATTERN)?.[1] : undefined
+  return isFullRead(input) ? String(input?.path ?? '').match(CONTRACT_DOCUMENT_PATTERN)?.[1] : undefined
 }
 
 export function isContractUnread(contractReads) {

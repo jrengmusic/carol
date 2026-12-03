@@ -41,6 +41,7 @@ const CALLS = {
   Agent: ({ subagentType, model }) => ['subagent', { agent: subagentType.toLowerCase(), ...(model ? { model: MODEL_REFERENCES[model] } : {}) }],
   Write: ({ filePath, subagent }, carol) => ['write', { path: filePath.replace(CASE_ROOT, carol.root), content: '' }, { isSubagent: subagent === true }],
   mcp__saw__run: ({ arguments: args, subagent }) => ['saw_run', { arguments: args, directory: CASE_ROOT }, { isSubagent: subagent === true }],
+  Read: ({ filePath, limit, subagent }) => ['read', { path: filePath, ...(limit ? { offset: 1, limit } : {}) }, { isSubagent: subagent === true }],
   mcp__scout__run: ({ subagent }) => ['scout_run', {}, { isSubagent: subagent === true }],
   mcp__whatdbg__launch: ({ subagent }) => ['whatdbg_launch', {}, { isSubagent: subagent === true }],
   mcp__whatdbg__launch: ({ subagent }) => ['whatdbg_launch', {}, { isSubagent: subagent === true }],
@@ -65,7 +66,7 @@ async function sendPrompts(carol, prompts) {
 for (const testCase of cases.filter((candidate) => !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
   test(testCase.name, async () => {
     const rootAgent = (testCase.role ?? testCase.roleFile ?? testCase.agentType ?? '').toLowerCase() || undefined
-    const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription })
+    const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription, lingActive: testCase.lingActive === true })
     const lastText = await sendPrompts(carol, testCase.prompts)
     await readFiles(carol, testCase.reads ?? [], testCase.toolOutcomes?.Read)
     await sendPrompts(carol, testCase.promptsAfterReads ?? [])

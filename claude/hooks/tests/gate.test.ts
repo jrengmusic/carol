@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import cases from './cases'
+import { LING_MANIFEST } from '../saw-gate.mjs'
 
 const ROOT = '/carol-root'
 const ALLOWED_RESULT = 'ALLOWED'
@@ -30,6 +31,9 @@ function getToolInput(testCase: any) {
   if (testCase.tool === 'mcp__saw__run') {
     return { tool: 'mcp__saw__run', arguments: testCase.arguments, directory: ROOT, ...(testCase.subagent ? { agentId: SUBAGENT_ID } : {}) }
   }
+  if (testCase.tool === 'Read') {
+    return { tool: 'Read', file_path: testCase.filePath, ...(testCase.limit ? { offset: 1, limit: testCase.limit } : {}), ...(testCase.subagent ? { agentId: SUBAGENT_ID } : {}) }
+  }
   if (testCase.tool === 'Write') {
     return { tool: 'Write', file_path: testCase.filePath, content: '', ...(testCase.subagent ? { agentId: SUBAGENT_ID } : {}) }
   }
@@ -51,8 +55,10 @@ for (const testCase of cases as any[]) {
     mock.env(on, { CAROL_ROOT: ROOT, ...(testCase.role ? { CAROL_ROLE: testCase.role } : {}) })
     const files = new Map(definitions)
     if (testCase.roleFile !== undefined) files.set(ROLE_FILE, testCase.roleFile)
+    if (testCase.lingActive) files.set(ROOT + '/' + LING_MANIFEST, '')
     on('fs.exists', ($, e) => ({ value: files.has(e.path) }))
     on('fs.read', ($, e) => ({ value: files.get(e.path) }))
+    on('session.cwd', () => ({ value: ROOT }))
     on('classic.UserPromptSubmit', () => ({}))
     on('agent.list', () => ({ value: [{ id: SUBAGENT_ID, type: testCase.subagentType ?? DEFAULT_SUBAGENT_TYPE, description: testCase.subagentDescription ?? '' }] }) as any)
     let lastContext: string[] | undefined

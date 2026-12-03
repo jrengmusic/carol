@@ -42,6 +42,7 @@ const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
 const SUMMARIES_DB = 'conversation_summaries.db'
 const DEFAULT_AGY_DIR = path.join(os.homedir(), '.gemini', 'antigravity-cli')
 const SQLITE_TIMEOUT_MS = 1000
+const READ_RANGE_FIELDS = ['StartLine', 'EndLine', 'offset', 'limit']
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -131,6 +132,15 @@ function isSprintLogNewer(cwd, armedAtMs) {
   return fs.statSync(logPath).mtimeMs > armedAtMs
 }
 
+function getWorkspaceDirectory(payload) {
+  return payload.cwd || payload.workspacePaths?.[0] || ''
+}
+
+function isLingActive(gate, payload) {
+  const cwd = getWorkspaceDirectory(payload)
+  return cwd !== '' && fs.existsSync(path.join(cwd, gate.LING_MANIFEST))
+}
+
 async function handlePreInvocation(sprintLog, payload, state) {
   const userInput = String(payload.lastUserInput || '')
   let isStateDirty = false
@@ -149,7 +159,7 @@ async function handlePreInvocation(sprintLog, payload, state) {
     isStateDirty = true
     const meta = await getConversationMeta(payload)
     if (!meta.isSubagent && getRole() === DEFAULT_ROLE) {
-      const cwd = payload.cwd || payload.workspacePaths?.[0] || ''
+      const cwd = getWorkspaceDirectory(payload)
       const logPath = cwd ? path.join(cwd, SPRINT_LOG) : ''
       if (logPath && fs.existsSync(logPath)) {
         const entry = sprintLog.extractLatestSprintEntry(fs.readFileSync(logPath, 'utf8'))
@@ -191,7 +201,8 @@ async function handlePreToolUse(gate, payload, state) {
   if (toolName === 'write_file') return { decision: 'deny', reason: gate.getToolDenial('Write', SAW_MCP_TOOL) }
   if (toolName === 'grep_search') return { decision: 'deny', reason: gate.getToolDenial('grep', SAW_MCP_TOOL) }
   if (toolName === 'read_file' || toolName === 'Read') {
-    const denial = gate.getReadDenial(args.Path ?? args.file_path)
+    const isFullRead = READ_RANGE_FIELDS.every((field) => args[field] === undefined)
+    const denial = gate.getReadDenial(args.Path ?? args.file_path, isFullRead, isLingActive(gate, payload))
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     return { decision: 'allow' }
   }
@@ -223,7 +234,7 @@ async function handlePreToolUse(gate, payload, state) {
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
-      const denial = gate.getRunDenial(runArguments, isSubagent, canApply(gate, meta))
+      const denial = gate.getRunDenial(runArguments, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
     }
     return { decision: 'allow' }
