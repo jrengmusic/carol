@@ -11,7 +11,7 @@ const CONTRACT_GATED_TOOL = 'AskUserQuestion'
 const QUESTION_TOOLS = [CONTRACT_GATED_TOOL, 'EnterPlanMode', 'ExitPlanMode']
 const USER_ORIGIN_KIND = 'composer'
 const CONTEXT_SEPARATOR = '\n\n'
-const NO_COUNTERPART_TOOLS = ['Monitor']
+const NO_COUNTERPART_TOOLS = ['Monitor', 'mcp__worker__run']
 const CASE_ROOT = '/carol-root'
 const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const RULINGS = {
@@ -37,17 +37,19 @@ async function readFiles(carol, reads, outcome) {
 
 const CALLS = {
   Bash: ({ command, background, subagent }) => ['shell', { command, ...(background ? { background: true } : {}) }, { isSubagent: subagent === true }],
+  Bash: ({ command, background, subagent }) => ['shell', { command, ...(background ? { background: true } : {}) }, { isSubagent: subagent === true }],
   Agent: ({ subagentType, model }) => ['subagent', { agent: subagentType.toLowerCase(), ...(model ? { model: MODEL_REFERENCES[model] } : {}) }],
   Write: ({ filePath, subagent }, carol) => ['write', { path: filePath.replace(CASE_ROOT, carol.root), content: '' }, { isSubagent: subagent === true }],
   mcp__saw__run: ({ arguments: args, subagent }) => ['saw_run', { arguments: args, directory: CASE_ROOT }, { isSubagent: subagent === true }],
+  mcp__scout__run: ({ subagent }) => ['scout_run', {}, { isSubagent: subagent === true }],
+  mcp__whatdbg__launch: ({ subagent }) => ['whatdbg_launch', {}, { isSubagent: subagent === true }],
+  mcp__whatdbg__launch: ({ subagent }) => ['whatdbg_launch', {}, { isSubagent: subagent === true }],
 }
 
 async function callTool(carol, testCase) {
   const getCall = CALLS[testCase.tool] ?? (() => ['question', { questions: [] }])
   return carol.callTool(...getCall(testCase, carol))
 }
-
-// The plan tools have no contract gate. OpenCode has only the question tool for them.
 async function readContractForPlanTool(carol, tool) {
   if (tool !== CONTRACT_GATED_TOOL && QUESTION_TOOLS.includes(tool)) await readFiles(carol, CONTRACT)
 }
@@ -60,8 +62,7 @@ async function sendPrompts(carol, prompts) {
   }
   return lastText
 }
-
-for (const testCase of cases.filter((candidate) => !NO_COUNTERPART_TOOLS.includes(candidate.tool))) {
+for (const testCase of cases.filter((candidate) => !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
   test(testCase.name, async () => {
     const rootAgent = (testCase.role ?? testCase.roleFile ?? testCase.agentType ?? '').toLowerCase() || undefined
     const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription })
@@ -102,18 +103,25 @@ for (const tool of ['edit', 'patch', 'grep', 'write']) {
 }
 test('subagent model with a variant other than the definition denied', async () => {
   const carol = await makeCarol()
-  expect(await carol.callTool('subagent', { agent: 'pathfinder', model: 'anthropic/claude-haiku-5-5#low' })).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'librarian', model: 'anthropic/claude-haiku-5-5#low' })).toBe('deny')
   await carol.close()
 })
 
 test('OpenCode config model overrides the frontmatter model in the gate', async () => {
-  const carol = await makeCarol({ configModels: { pathfinder: { providerID: 'openai', id: 'gpt-6.1-sol', variant: 'low' } } })
-  expect(await carol.callTool('subagent', { agent: 'pathfinder', model: 'openai/gpt-6.1-sol#low' })).toBe('allow')
-  expect(await carol.callTool('subagent', { agent: 'pathfinder', model: MODEL_REFERENCES.haiku })).toBe('deny')
-  expect(await carol.callTool('subagent', { agent: 'pathfinder' })).toBe('allow')
+  const carol = await makeCarol({ configModels: { librarian: { providerID: 'openai', id: 'gpt-6.1-sol', variant: 'low' } } })
+  expect(await carol.callTool('subagent', { agent: 'librarian', model: 'openai/gpt-6.1-sol#low' })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'librarian', model: MODEL_REFERENCES.haiku })).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'librarian' })).toBe('allow')
   await carol.close()
 })
 
+test('direct scout, whatdbg, and user-modules-info.md reads are denied', async () => {
+  const carol = await makeCarol()
+  expect(await carol.callTool('scout_run', {})).toBe('deny')
+  expect(await carol.callTool('whatdbg_launch', {})).toBe('deny')
+  expect(await carol.callTool('read', { path: '/Users/jreng/Documents/Poems/dev/jam/user-modules-info.md' })).toBe('deny')
+  await carol.close()
+})
 test('slash command body naming commit does not instruct git', async () => {
   const carol = await makeCarol()
   const { readFileSync } = await import('node:fs')

@@ -11,6 +11,7 @@ Two sources answer every symbol question. Text search answers none.
 
 | Question | Source |
 |----------|--------|
+| What exists: project or reference-project shortlist | Housekeeper Project Explorer (`mcp__caroline__run` with `directory`, `preset: "housekeeper"`, `query`) over `docs/xml/index.xml` |
 | What exists: modules, classes, members, API prose | Doxygen XML |
 | Where a symbol is defined | `ling` MCP `goToDefinition` |
 | Who uses a symbol: direct references | `ling` MCP `findReferences` |
@@ -32,11 +33,10 @@ Doxygen prose can be stale. The code is the source of truth.
 ## Order
 
 1. Read `index.xml` for each framework active in the task, and the project index.
-2. Read the compound XML for the symbol: members, bases, API prose.
+1. For project or reference-project exploration, run Housekeeper Project Explorer (`mcp__caroline__run` with `directory`, `preset: "housekeeper"`, `query` — no `indexPath`) over `docs/xml/index.xml` to shortlist candidate symbols and files.
+2. Read `index.xml` / compound XML for the shortlisted symbols and active frameworks: members, bases, API prose.
 3. Ask the `ling` MCP tools every question about a definition, a use, or a call path.
 4. Read the code at each file:line that steps 1 to 3 give.
-
-## `ling` MCP tool use
 
 - Check each tool's schema (`ling --mcp` exposes 14 read-only AST tools: `goToDefinition`, `impact`,
   `findReferences`, `hover`, `completion`, `goToImplementation`, `prepareCallHierarchy`,

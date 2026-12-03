@@ -140,7 +140,7 @@ Each role's model is pinned in its agent frontmatter `model:` line, the only sou
 seat follows documented behavior for the job: delegation-heavy, long-retention primaries
 (CONDUCTOR, ORACLE); literal executors fed exact specs (Engineer, MACHINIST); bounded
 deep-analysis invocations with coverage-not-filtering steering (Auditor);
-protocol-carrying discovery and research (Pathfinder, Librarian). The CONDUCTOR seat has
+protocol-carrying research (Librarian) plus local `caroline --mcp` workers (Housekeeper, Instrumentalist). The CONDUCTOR seat has
 a budget ladder — `carol conductor [opus55|opus5]`. Model tier is ARCHITECT's decision
 alone; no agent overrides another's seat.
 
@@ -191,7 +191,7 @@ carol machinist
 @engineer scaffold this module per spec
 @auditor verify this implementation
 @librarian research JUCE PopupMenu API
-@Pathfinder discover patterns in ~/Documents/Poems/dev/end/
+Run Housekeeper (`caroline --mcp`) for UMI discovery or inspect ~/Documents/Poems/dev/end/ via `saw`/`ling`
 ```
 
 ### Secondary → Tertiary

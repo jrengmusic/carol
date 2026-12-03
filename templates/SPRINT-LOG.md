@@ -101,7 +101,7 @@
 
 **Available Agents:**
 - **PRIMARY:** CONDUCTOR (domain specific strategic analysis)
-- **Subagents:** Pathfinder, Engineer, Auditor, Librarian
+- **Subagents:** Engineer, Auditor, Librarian (plus local `caroline --mcp`: Housekeeper, Instrumentalist)
 
 ---
 

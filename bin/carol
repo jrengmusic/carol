@@ -103,12 +103,15 @@ format_thousands() {
 CAROL_MARKETPLACE_NAME="carol-marketplace"
 CAROL_PLUGIN_ID="carol@${CAROL_MARKETPLACE_NAME}"
 
+CAROL_MARKETPLACE_ROOT="$CAROL_ROOT/claude"
+
 ensure_marketplace_added() {
-    if claude plugin marketplace list 2>/dev/null | grep -q "$CAROL_MARKETPLACE_NAME"; then
+    if claude plugin marketplace list 2>/dev/null | grep -qF "Folder ($CAROL_MARKETPLACE_ROOT)"; then
         return 0
     fi
     info "Adding $CAROL_MARKETPLACE_NAME..."
-    claude plugin marketplace add "$CAROL_ROOT/claude" 2>&1 || warning "Could not add marketplace. Retry manually: claude plugin marketplace add $CAROL_ROOT/claude"
+    claude plugin marketplace remove "$CAROL_MARKETPLACE_NAME" >/dev/null 2>&1 || true
+    claude plugin marketplace add "$CAROL_MARKETPLACE_ROOT" 2>&1 || warning "Could not add marketplace. Retry manually: claude plugin marketplace add $CAROL_MARKETPLACE_ROOT"
 }
 
 refresh_marketplace() {
@@ -173,7 +176,7 @@ symlink_carol_assets() {
     # symlink so `carol update` cleans up existing projects that were init'd under
     # older versions. MACHINIST launches only via `carol machinist` →
     # _launch_machinist; HOUSEKEEPER runs only as `caroline --mcp`.
-    rm -f ".claude/agents/machinist.md" ".claude/agents/housekeeper.md" ".claude/agents/counselor.md" ".claude/commands/counselor.md"
+    rm -f ".claude/agents/machinist.md" ".claude/agents/housekeeper.md" ".claude/agents/instrumentalist.md" ".claude/agents/pathfinder.md" ".claude/agents/counselor.md" ".claude/commands/counselor.md"
     # Stale names from pre-0.0.23 layouts: Researcher merged into Librarian,
     # JRENG-CODING-STANDARD.md renamed to CODING.md.
     rm -f ".claude/agents/researcher.md" "carol/JRENG-CODING-STANDARD.md"
@@ -503,10 +506,9 @@ cmd_help() {
     echo ""
     echo -e "${MAGENTA}Secondary Agents:${NC}"
     echo -e "  ${CYAN}Engineer${NC}      Code implementation (BLESSED-compliant, flags pre-existing violations)"
-    echo -e "  ${CYAN}Librarian${NC}     Library and domain research"
     echo -e "  ${CYAN}Auditor${NC}       QA/QC validation"
-    echo -e "  ${CYAN}Pathfinder${NC}    Pattern discovery (ALWAYS first)"
-    echo ""
+    echo -e "  ${CYAN}Housekeeper${NC}   Local UMI, Doxygen, and syntactic compliance (caroline --mcp)"
+    echo -e "  ${CYAN}Instrumentalist${NC} Local build, debug, profile, and read-only evidence (caroline --mcp)"
     echo -e "${MAGENTA}Slash Commands:${NC}"
     echo -e "  ${YELLOW}/conductor${NC}   Activate CONDUCTOR (default on init)"
     echo -e "  ${YELLOW}/pay${NC}         Drain DEBT.md ledger into next sprint plan (CONDUCTOR only)"
@@ -893,9 +895,8 @@ symlink_machinist_assets() {
     # works anywhere (no project scaffold required). Lazy-created on launch.
     # Engineer deliberately excluded — MACHINIST executes directly.
     mkdir -p "$HOME/.claude/agents"
-    local agent_file
-    rm -f "$HOME/.claude/agents/researcher.md"
-    for agent_file in machinist.md pathfinder.md oracle.md librarian.md; do
+    rm -f "$HOME/.claude/agents/researcher.md" "$HOME/.claude/agents/pathfinder.md"
+    for agent_file in machinist.md oracle.md librarian.md; do
         [ -f "$CAROL_ROOT/agents/$agent_file" ] && \
             ln -sf "$CAROL_ROOT/agents/$agent_file" "$HOME/.claude/agents/$agent_file"
     done

@@ -17,7 +17,6 @@ const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
 const ROLE_MODELS = Object.freeze({
   engineer: 'gemini-4-hydrogen-medium',
-  pathfinder: 'gemini-4-hydrogen-medium',
   librarian: 'gemini-4-hydrogen-medium',
   auditor: 'gemini-4-carbon-medium',
 })
@@ -27,7 +26,7 @@ const VALID_ROLES = Object.keys(ROLE_MODELS)
 const TOOLS = [
   {
     name: 'run',
-    description: 'Run or resume a headless agy CAROL specialist worker (engineer, pathfinder, librarian, auditor) at 1x default-agent quota with zero --agent flag.',
+    description: 'Run or resume a headless agy CAROL specialist worker (engineer, librarian, auditor) at 1x default-agent quota with zero --agent flag.',
     inputSchema: {
       type: 'object',
       properties: {

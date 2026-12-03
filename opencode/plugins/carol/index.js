@@ -1,31 +1,34 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { getGuardedCommand, isApplyAgent, isExcerptAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   GOPLAN_COMMAND_PATTERN,
   CONTRACT_GATE,
   DEFAULT_ROLE,
   DENIED_TOOLS,
-  FOREGROUND_GATE,
   GIT_INSTRUCTION_PATTERN,
   MACHINIST_ROLE,
   NO_GATE_PATTERN,
   RUNTIME_REPORT_PATTERN,
   SAW_TOOL,
   SAW_TOOLS,
+  SCOUT_GATE,
+  SCOUT_TOOL_PATTERN,
   SPRINT_LOG,
   STEP_GATE,
+  WHATDBG_GATE,
+  WHATDBG_TOOL_PATTERN,
   getContractDocument,
   getModelDenial,
+  getReadDenial,
   getRunDenial,
   getShellDenial,
   getStopBlock,
   isContractUnread,
-  isReadOnlyGitAgent,
 } from './gate.js'
-import { getLastAssistantText, makeReports } from './report.js'
+import { getLastAssistantText } from './report.js'
 import { getCommandLine, getModelReference, readAgentDefinitions, readOutputStyle, readSessionStart } from './source.js'
 import { registerLspTool } from './lsp.js'
 
@@ -61,7 +64,6 @@ export default {
   async setup(ctx) {
     const root = ctx.options.root ?? CAROL_ROOT
     const states = new Map()
-    const reports = makeReports(ctx.session)
     let definitions = readAgentDefinitions(root)
 
     function getState(sessionID) {
@@ -111,7 +113,7 @@ export default {
     }
 
     function canApply(event, session) {
-      return session.parentID === undefined || isApplyAgent(event.agent ?? '', session.title ?? '')
+      return session.parentID === undefined || isApplyAgent(event.agent ?? '')
     }
 
     async function getShellDenialFor(event) {
@@ -124,7 +126,6 @@ export default {
         isSubagent,
         isBackground: event.input?.background === true,
         canApply: canApply(event, session),
-        canReadGit: isReadOnlyGitAgent(event.agent, session.title ?? ''),
         isGitInstructed: getState(rootSession.id).isGitInstructed,
         isMachinistSession: getRole(rootSession) === MACHINIST_ROLE,
       })
@@ -134,7 +135,6 @@ export default {
 
     async function getSubagentDenial(event) {
       const agentID = String(event.input?.agent ?? '').toLowerCase()
-      if (isExcerptAgent(agentID) && event.input?.background === true) return FOREGROUND_GATE
       if (!definitions.has(agentID)) return undefined
       const model = (await ctx.agent.get({ agentID })).data?.model
       if (model === undefined) return undefined
@@ -146,8 +146,13 @@ export default {
       return getRunDenial(event.input?.arguments ?? [], session.parentID !== undefined, canApply(event, session))
     }
 
+    function getReadDenialFor(event) {
+      return getReadDenial(event.input?.path)
+    }
+
     const denials = {
       [QUESTION_TOOL]: getQuestionDenial,
+      [READ_TOOL]: getReadDenialFor,
       [SUBAGENT_TOOL]: getSubagentDenial,
       [SHELL_TOOL]: getShellDenialFor,
       [SAW_TOOL]: getRunDenialFor,
@@ -169,9 +174,6 @@ export default {
     const finishes = {
       [QUESTION_TOOL]: onQuestionFinished,
       [READ_TOOL]: onReadFinished,
-      [SUBAGENT_TOOL]: reports.checkResult,
-      [SHELL_TOOL]: reports.addReceipts,
-      [SAW_TOOL]: reports.addReceipts,
     }
 
     async function onStop(sessionID) {
@@ -248,6 +250,8 @@ export default {
     })
 
     await ctx.tool.hook('execute.before', async (event) => {
+      if (SCOUT_TOOL_PATTERN.test(event.tool ?? '')) throw new Error(SCOUT_GATE)
+      if (WHATDBG_TOOL_PATTERN.test(event.tool ?? '')) throw new Error(WHATDBG_GATE)
       const denial = await Promise.resolve(denials[event.tool]?.(event)).catch((error) => 'CAROL gate failed (' + error.message + '), so this call was not run.')
       if (denial !== undefined) throw new Error(denial)
     })

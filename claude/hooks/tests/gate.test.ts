@@ -10,7 +10,7 @@ const SUBAGENT_ID = 'sub1'
 const DEFAULT_SUBAGENT_TYPE = 'Engineer'
 
 const definitions = new Map<string, string>([
-  [ROOT + '/agents/pathfinder.md', '---\nname: Pathfinder\nmodel: haiku\n---\n'],
+  [ROOT + '/agents/librarian.md', '---\nname: Librarian\nmodel: haiku\n---\n'],
   [ROOT + '/agents/engineer.md', '---\nname: Engineer\nmodel: sonnet\n---\n'],
   [ROOT + '/agents/auditor.md', '---\nname: Auditor\nmodel: opus\n---\n'],
 ])
@@ -40,7 +40,7 @@ function getToolInput(testCase: any) {
     return { tool: 'Agent', subagent_type: testCase.subagentType, ...(testCase.model ? { model: testCase.model } : {}) }
   }
   if (testCase.tool === 'mcp__worker__run') {
-    return { tool: 'mcp__worker__run', role: testCase.workerRole ?? 'pathfinder', prompt: 'x' }
+    return { tool: 'mcp__worker__run', role: testCase.workerRole ?? 'librarian', prompt: 'x' }
   }
   return { tool: testCase.tool, questions: [] }
 }

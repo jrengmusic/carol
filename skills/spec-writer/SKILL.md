@@ -145,4 +145,4 @@ Verify before writing `SPEC.md`:
 
 - Write `SPEC.md` at the project root using saw MCP (`write`). ARCHITECT commits.
 - Report the path and feature count in chat. Do not repeat `SPEC.md` in chat.
-- Downstream pipeline: `SPEC.md` → `RFC` (optional) → `PLAN` (`/goplan`) → implementation (`@Engineer`) → ARCHITECT runtime test → `@Auditor` → Pathfinder doxygen pass → `/log`.
+- Downstream pipeline: `SPEC.md` → `RFC` (optional) → `PLAN` (`/goplan`) → implementation (`@Engineer`) → ARCHITECT runtime test → `@Auditor` → Housekeeper doxygen pass (`caroline --mcp`, `templateName: "doxygen"`) → `/log`.

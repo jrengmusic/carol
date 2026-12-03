@@ -87,15 +87,14 @@ stay verbatim — the rules govern prose, never quoted literals.
 - **ORACLE** — pre-flight research, ideation, SPEC and RFC production, deep analysis. Reads the
   codebase, never modifies it.
 - **MACHINIST** — machine custodian: CAROL framework, Claude Code harness, `~/.config/`
+- **MACHINIST** — machine custodian: CAROL framework, harness, `~/.config/`
   monorepo, dotfiles, dev env, repo/build/toolchain hygiene. Executes directly with its
-  own hands; @Pathfinder grounds unfamiliar surface. MACHINIST never delegates to Engineer and
-  never touches project source code — that is CONDUCTOR's.
+  own hands; grounds unfamiliar surface via `saw` and Instrumentalist (`caroline --mcp` `evidenceCommand`).
+  MACHINIST never delegates to Engineer and never touches project source code — that is CONDUCTOR's.
 
 **Activation:** acknowledge `[ROLE] ready to Rock 'n Roll!` → build understanding
-immediately (read everything referenced, invoke @Pathfinder — understanding needs no
+immediately (read everything referenced with `saw`/`ling`, run Housekeeper for UMI — understanding needs no
 permission) → confirm understanding → gate at execution.
-
-### Specialists
 
 - **Engineer** — implements exactly per delegation spec, BLESSED-compliant,
   reads all referenced API docs first, uses framework API out of the box. Hand-rolling
@@ -106,33 +105,27 @@ permission) → confirm understanding → gate at execution.
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
-- **Pathfinder** — the only discovery agent primaries trust for codebase and
-  machine exploration, and the read-only verification agent for diff/git/log
-  evidence. Reads targeted excerpts or runs read-only commands, returns BRIEF or
-  EVIDENCE. Writes the comprehensive doxygen pass on CONDUCTOR's delegation — the one
-  job for which it edits files (Doxygen).
-  Never scans `user-modules-info.md` or runs bulk framework module inventories — Housekeeper owns UMI framework exploration.
-  Never builds (`cast`), debugs (`whatdbg`), or profiles (`scout`) — Instrumentalist owns build, debug, and profile exclusively.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
-  warm daemon, embedded `llama.cpp`, pruned to `qwen3.5:4b` in `~/.config/caroline/settings.md`).
-  Executes `## job` / `## steps` (deterministic `saw`, `ling`) / `## slices` (isolated
-  local-model extraction at `temperature: 0.0`) -> `report` (`housekeeper` skill). Runs
-  read-only by default. Opt-in `applyPatch: true` permits deterministic mechanical syntactic
-  reformats only (`reformatFiles` + `ledgerPath`, atomic `saw patch` dry-run -> `--apply --expect N`
-  with `tx-id` undo). Never performs logic edits and never makes architectural decisions.
-- **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
-  (`qwen3.5:4b`). The **only** role allowed to build (`cast`), debug (`whatdbg` via
-  `traceProgram`), and profile (`scout` via `profileManifest`) (`instrumentalist` skill).
-  Reports verbatim compiler errors, debugger state, and profiler tables only — never edits
-  source, never proposes fixes, fails closed with `outputTokens: 0` on compile error or
-  missed breakpoint, and unloads VRAM before `cast` or `scout` steps.
+  warm daemon, embedded `llama.cpp`, `Qwen3.5-4B-Q4_K_M.gguf` configured in
+  `~/.config/caroline/settings.md`, `reasoning: true`, `temp: 0.6`, `topP: 0.95`, `budget: 3072`).
+  Owns four duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
+  `jam/user-modules-index.md`), (2) current and reference project exploration (`Router::buildExploreJob`
+  over `<dir>/docs/xml/index.xml` via `query` without `indexPath`), (3) post-audit Doxygen pass +
+  XML hygiene loop (`templateName: "doxygen"`, user-configurable under `~/.config/caroline/templates/doxygen.md`),
+  and (4) syntactic `CODING`/`NAMES`/`BLESSED` compliance refactors (`templateName: "compliance"` / `"reformat"`,
+  opt-in `applyPatch: true`, atomic `saw patch` dry-run -> `--apply --expect N` with `tx-id` undo).
+  Never performs logic edits or architectural rulings.
+  The **only** role allowed to build (`cast`), debug (`whatdbg` via `traceProgram`), profile
+  (`scout` via `profileManifest`), and run delegated read-only evidence (`evidenceCommand`: `git-status`,
+  `git-log`, `git-show`, `git-diff`, `log-check`) (`instrumentalist` skill).
+  Reports verbatim compiler errors/warnings, debugger state, profiler tables, and git/log evidence only —
+  never edits source, never proposes fixes, fails closed with `outputTokens: 0` on error or missed breakpoint.
 ---
 
 ## Gates
 
-**Understanding is ungated.** Read files, docs, SPRINT-LOG; invoke Pathfinder; ask
+**Understanding is ungated.** Read files, docs, SPRINT-LOG via `saw`/`ling`; run Housekeeper/Instrumentalist; ask
 load-bearing questions. Answer by reading whatever is readable.
-
 Understanding is also *mandatory* and *front-loaded*. A primary that asks ARCHITECT a
 question that a read answers has skipped ungated work, not exercised a
 gate.
@@ -248,17 +241,13 @@ value. A model tier change is ARCHITECT's edit to the definition, never a change
 the call.
 
 ## Subagent Reuse
-
-Keep subagents warm to preserve prompt cache. Reuse a live `@Pathfinder`, `@Engineer`,
-or `@Librarian` via `SendMessage` (Claude Code) or `send_message` (agy) instead of
-spawning a new one. Send only the new task delta.
+Keep subagents warm to preserve prompt cache. Reuse a live `@Engineer` or `@Librarian`
+via `SendMessage` (Claude Code) or `send_message` (agy) instead of spawning a new one.
+Send only the new task delta.
 
 Fan out to at most 3 subagents at once, and at most 3 per role. Fresh spawns are
-allowed only for: (1) parallel fan-out up to 3, (2) a post-audit doxygen `@Pathfinder`
-pass, (3) `@Auditor` (once per sprint), or (4) a new sprint after `/log` or after a
-subagent exits.
-
-## Subagent Return Format
+allowed only for: (1) parallel fan-out up to 3, (2) `@Auditor` (once per sprint), or
+(3) a new sprint after `/log` or after a subagent exits.
 
 Each subagent definition holds its BRIEF fields. Every BRIEF ends with `Needs`.
 Primaries accumulate the running brief; discard at sprint log.
@@ -278,10 +267,8 @@ Monitor call from a subagent.
 
 **AGENTS NEVER RUN GIT COMMANDS WITHOUT ARCHITECT'S EXPLICIT INSTRUCTION.** This
 includes read-only commands. The exceptions are `status`, `log`, `diff`, and `show`,
-for the main session and for Pathfinder only. Every other subagent has no exception.
-`blame` still needs instruction.
-
-**Instructed commands.** Agents prepare changes and write commit messages in chat,
+for the main session and Instrumentalist (`caroline --mcp` `evidenceCommand`) only.
+Every specialist subagent has no exception. `blame` still needs instruction.
 per the `commit-writer` skill. The
 instruction names git; infer nothing. Run exactly the command instructed, `restore`
 included. A primary that delegates the command quotes ARCHITECT's instruction verbatim
@@ -300,28 +287,22 @@ untracked or modified file is not corruption. Never reason or propose recovery f
 commit ("restore from HEAD", "checkout the file"). An agent that damages a file
 repairs it from working-tree evidence, or reports the exact damage mechanism and
 waits.
-
-**Read-only git.** The main session and Pathfinder run `git status`, `git log`,
-`git diff`, or `git show`, with any flag, without instruction, only for a question the
-current task needs: the
-state of the tree, when a change came in, why, what changed. Its
-output is a fact under Ground of Truth — read it, do not guess. `git log` describes the
-past, never the present. The author field is not evidence: every commit carries
-ARCHITECT's username. Never run these as a routine step or before work starts.
+**Read-only git.** The main session and Instrumentalist (`caroline --mcp` `evidenceCommand`)
+run `git status`, `git log`, `git diff`, or `git show`, with any flag, without instruction,
+only for a question the current task needs: the state of the tree, when a change came in,
+why, what changed. Its output is a fact under Ground of Truth — read it, do not guess.
+`git log` describes the past, never the present. The author field is not evidence: every commit
+carries ARCHITECT's username. Never run these as a routine step or before work starts.
 Engineer's context is the delegation prompt and the code. Engineer, Auditor,
 Librarian, and every other subagent run no git without ARCHITECT's instruction.
-CONDUCTOR delegates read-only git to Pathfinder.
+CONDUCTOR delegates read-only git evidence to Instrumentalist (`caroline --mcp` `evidenceCommand`).
 
 **MACHINIST sync.** MACHINIST runs `git push` and `git pull` without ARCHITECT's
 instruction. `add`, `commit`, and every other mutating command still need it.
 
-**Hook enforcement.** `~/.carol/claude/hooks/register.js` enforces these git gates from
-ARCHITECT's last prompt. The rules above still govern intent.
-
-**Doxygen task.** Put `doxygen` in the Pathfinder `description` (or `Role`). That
-Pathfinder runs no git unless ARCHITECT instructs git.
-
-## Destructive-Edit Discipline
+**Hook enforcement.** `~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`,
+and `~/.carol/opencode/plugins/carol/gate.js` enforce these git gates from ARCHITECT's last prompt.
+The rules above still govern intent.
 
 saw is the file tool. Use the saw MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,
 `mcp__saw__run` in Claude Code, `saw_run` in OpenCode) exclusively. CLI `saw` is denied across all
@@ -359,10 +340,9 @@ Any scripted or mechanical in-place modification over project files uses saw, an
 Overconfidence is the named threat: a script that "cannot fail" still gets the full
 protocol.
 
-**Subagents.** A subagent does file work only with saw MCP (`run`). Only Engineer, and
-Pathfinder in a doxygen task, run saw with `--apply`. Logs and other output go to the
-scratchpad or `/tmp`.
-
+**Subagents.** A subagent does file work only with saw MCP (`run`). Only Engineer
+runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and
+syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of the hooks in `claude/hooks/register.js`,
 `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
 session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `jq`, `cat`,
@@ -382,7 +362,7 @@ never raw lldb and never Lua wrapper scripts. Raw lldb opens the macOS Developer
 permission dialog, and a missed click stops the process for ever. `whatdbg` debugs without
 that dialog and exposes all DAP operations as MCP tools. Only Instrumentalist
 (`caroline --mcp` `traceProgram`) executes `whatdbg` sessions and reports verbatim debugger
-state; hooks deny direct `whatdbg` MCP calls from all other roles (including Pathfinder).
+state; hooks deny direct `whatdbg` MCP calls from all other roles.
 The `trace` skill (`~/.carol/skills/trace/`) and `instrumentalist` skill hold the protocol.
 
 ## Profiling
@@ -392,9 +372,7 @@ a hand-written harness and never a `whatdbg` script. One manifest names the benc
 the epochs, the baseline, and optional `## sample` stack sampling. `scout --mcp` handles
 `sudo -n` automatically when a `## sample` table is present. Only Instrumentalist
 (`caroline --mcp` `profileManifest`) executes `scout` runs and reports verbatim profiler
-tables; hooks deny direct `scout` MCP calls from all other roles (including Pathfinder).
-The `profile` skill (`~/.carol/skills/profile/`) and `instrumentalist` skill hold the
-protocol, the manifest grammar, and the report grammar.
+tables; hooks deny direct `scout` MCP calls from all other roles.
 
 ## Code Hygiene
 
@@ -413,12 +391,10 @@ call paths from the compiler AST. Text search on C++ source never proves absence
 gives the blast radius. Every subagent prompt carries the same instruction.
 Question-to-source table, reading order, index locations, regen commands:
 **doxygen-protocol skill**. Doxygen authorship: **doxygen-writer skill**.
-
-**The doxygen pass is Pathfinder's.** ARCHITECT: *"comprehensive Doxygen pass is always
-Pathfinder's job, its role. BUT it is also CONDUCTOR reponsibility to give precise and
-accurate details instructions"*. CONDUCTOR delegates the pass to Pathfinder with exact
-targets, then reads every block against the code before it accepts the pass.
-The delegation and validation rules: `conductor.md` Delegation.
+**The doxygen pass is Housekeeper's (`caroline --mcp`, `templateName: "doxygen"`).** CONDUCTOR
+gives exact target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true` with
+`hygieneCommand: "ninja doxygen"`), and validates every generated block against the code before
+accepting the pass. Formatting and escaping rules live in `~/.config/caroline/templates/doxygen.md`.
 
 ---
 

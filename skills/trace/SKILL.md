@@ -1,6 +1,6 @@
 ---
 name: trace
-description: Debug native binaries through Instrumentalist (caroline --mcp traceProgram) over whatdbg --mcp (breakpoints, crash triage, locals, expressions, stack inspection). Only Instrumentalist may execute whatdbg; hooks deny direct whatdbg MCP calls from all other roles including Pathfinder. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
+description: Debug native binaries through Instrumentalist (caroline --mcp traceProgram) over whatdbg --mcp (breakpoints, crash triage, locals, expressions, stack inspection). Only Instrumentalist may execute whatdbg; hooks deny direct whatdbg MCP calls from all other roles. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).
 ---
 
 # trace
@@ -12,7 +12,7 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 ## Access
 
 - Only **Instrumentalist** (`caroline --mcp` with `traceProgram`) executes `whatdbg` sessions.
-- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`) deny direct `whatdbg` MCP calls from all roles and subagents (including Pathfinder).
+- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`, `~/.carol/opencode/plugins/carol/index.js`) deny direct `whatdbg` MCP calls from all roles and subagents.
 
 ## Tools (`whatdbg` MCP server)
 

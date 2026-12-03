@@ -8,7 +8,7 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 - `/goplan` — consume RFC.md if present, otherwise use ARCHITECT's prompt
 - `/goplan no RFC` (or `no-rfc`, `skip rfc`) — explicit override: DO NOT read any RFC file, objective comes from ARCHITECT's prompt only
 
-1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, contract documents, SPEC.md, Housekeeper UMI shortlist + Pathfinder inventory).
+1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, contract documents, SPEC.md, Housekeeper UMI shortlist + CONDUCTOR `saw`/`ling` inventory).
 2. **Enter plan mode** — invoke `EnterPlanMode` before writing.
 3. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root, in the skill's format.
 4. **Present the plan** to ARCHITECT for approval — do not begin execution.
@@ -20,7 +20,7 @@ ARCHITECT's approval of the plan is the `/go`. At approval, the plan locks. Run 
 **Default (gated — no explicit `no gate`):**
 - Implementation endpoint: stop once all code steps are implemented and validated. Do NOT run @Auditor, doxygen, or `/log`.
 - End the turn with the exact line: `Implementation complete. Waiting for ARCHITECT runtime report.` The CAROL hook compacts the session automatically.
-- Run @Auditor, the Pathfinder doxygen pass, and `/log` only after ARCHITECT completes runtime testing and reports the result.
+- Run @Auditor, the Housekeeper doxygen pass (`caroline --mcp`, `templateName: "doxygen"`), and `/log` only after ARCHITECT completes runtime testing and reports the result.
 
 **Explicit `no gate`:**
-- Full endpoint: execute plan → code → @Auditor → Pathfinder doxygen pass → `/log` to completion without stopping.
+- Full endpoint: execute plan → code → @Auditor → Housekeeper doxygen pass → `/log` to completion without stopping.

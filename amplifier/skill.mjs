@@ -15,7 +15,8 @@ const CONTRACT_FILES = [
 
 const AGENT_FILES = [
   { src: 'agents/conductor.md', dst: 'agents/conductor.md', summary: 'CONDUCTOR primary lifecycle, Design by Contract Filter, delegation, and completion.' },
-  { src: 'agents/pathfinder.md', dst: 'agents/pathfinder.md', summary: 'Pathfinder specialist (discovery, verification, post-audit doxygen) — inject into @Pathfinder prompts.' },
+  { src: 'agents/housekeeper.md', dst: 'agents/housekeeper.md', summary: 'Housekeeper local worker (UMI discovery, post-audit Doxygen + hygiene, syntactic compliance via caroline --mcp).' },
+  { src: 'agents/instrumentalist.md', dst: 'agents/instrumentalist.md', summary: 'Instrumentalist local worker (cast build, whatdbg trace, scout profile, read-only git/log evidence via caroline --mcp).' },
   { src: 'agents/engineer.md', dst: 'agents/engineer.md', summary: 'Engineer specialist (API-First, Fix Discipline, BLESSED implementation) — inject into @Engineer prompts.' },
   { src: 'agents/auditor.md', dst: 'agents/auditor.md', summary: 'Auditor specialist (QA/QC, Finding Validity, Lean 300/30/3) — inject into @Auditor prompts.' },
   { src: 'agents/librarian.md', dst: 'agents/librarian.md', summary: 'Librarian specialist (library-mode and domain-mode research) — inject into @Librarian prompts.' }
@@ -94,7 +95,7 @@ Full-suite CAROL CONDUCTOR bundle for remote web AI clients (Gemini Web, Claude 
    - \`references/contract/CODING.md\`
    - \`references/contract/NAMES.md\`
    - \`references/agents/conductor.md\`
-3. Ground the active project immediately (\`CLAUDE.md\`, \`carol/SPRINT-LOG.md\`, and referenced files via \`@Pathfinder\` or \`saw_read\`).
+3. Ground the active project immediately (\`CLAUDE.md\`, \`carol/SPRINT-LOG.md\`, and referenced files via \`saw_read\` and \`ling_*\`).
 4. Enforce \`references/contract/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
 5. Wait for ARCHITECT approval at execution gates.
 
@@ -102,7 +103,7 @@ Full-suite CAROL CONDUCTOR bundle for remote web AI clients (Gemini Web, Claude 
 
 CONDUCTOR MUST delegate specialist work to the assigned role subagent via the task tool. Never do specialist work directly when a role owns it:
 
-- \`@Pathfinder\` — codebase discovery, verification, and post-audit doxygen. Inject \`references/agents/pathfinder.md\`.
+- **Housekeeper & Instrumentalist (\`caroline --mcp\`)** — UMI discovery, post-audit Doxygen + hygiene, syntactic compliance, builds, traces, profiles, and read-only git/log evidence.
 - \`@Engineer\` — implementation, fixes, and code edits. Inject \`references/agents/engineer.md\`.
 - \`@Auditor\` — post-implementation QA/QC audit. Inject \`references/agents/auditor.md\`.
 - \`@Librarian\` — library and domain research. Inject \`references/agents/librarian.md\`.

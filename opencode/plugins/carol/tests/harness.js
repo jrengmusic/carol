@@ -12,7 +12,7 @@ const directories = []
 // A failed test does not reach close.
 process.on('exit', () => directories.forEach((directory) => rmSync(directory, { recursive: true, force: true })))
 const DEFINITIONS = {
-  'pathfinder.md': '---\nname: Pathfinder\nmodel: haiku\ntools: Read, Bash\n---\n',
+  'librarian.md': '---\nname: Librarian\nmodel: haiku\ntools: Read, Bash\n---\n',
   'engineer.md': '---\nname: Engineer\nmodel: sonnet\ntools: Read, Bash\n---\n',
   'auditor.md': '---\nname: Auditor\nmodel: opus\ntools: Read, Bash\n---\n',
 }

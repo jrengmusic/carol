@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -24,16 +23,12 @@ const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(
 const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
 const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
 
-const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and in Pathfinder, never in another subagent and never in a Pathfinder whose task description names doxygen, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the read_file tool, or report what you need."
+const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Instrumentalist (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the read_file tool, or report what you need."
 const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
 const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
 const SAW_MCP_TOOL = 'carol_saw'
-const EXCERPT_TARGET_PATTERN = /^(.+:\d+-\d+) of \d+ sha256:/
-const DOXYGEN_TASK_PATTERN = /doxygen/i
-const DOXYGEN_DESCRIPTION = 'doxygen'
-const PATHFINDER_AGENT = 'pathfinder'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke caroline --mcp with traceProgram.'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
@@ -80,8 +75,6 @@ function loadState(conversationId) {
     isGitInstructed: false,
     lastUserInput: '',
     contractReads: [],
-    isDoxygenDelegated: false,
-    isReportReturned: false,
     isSprintLogInjected: false
   }
 }
@@ -123,26 +116,7 @@ async function getConversationMeta(payload) {
 }
 
 function canApply(gate, meta) {
-  const description = meta.isSubagent && meta.parentId && loadState(meta.parentId).isDoxygenDelegated ? DOXYGEN_DESCRIPTION : ''
-  return !meta.isSubagent || gate.isApplyAgent(meta.agentName, description)
-}
-
-function getSourceLines(gate, payload, header) {
-  const target = header.match(EXCERPT_TARGET_PATTERN)?.[1] ?? ''
-  const cwd = payload.workspacePaths?.[0] ?? process.cwd()
-  const { stdout } = spawnSync('saw', ['excerpt', target], { cwd, encoding: 'utf8' })
-  return gate.getExcerptBlocks(stdout ?? '')[header]
-}
-
-function getReportDenial(gate, payload, state, meta, message) {
-  const isChecked = meta.isSubagent && gate.isExcerptAgent(meta.agentName) && !state.isReportReturned
-  if (!isChecked) return undefined
-  const denial = gate.getReportDenial(message, (header) => getSourceLines(gate, payload, header))
-  if (denial !== undefined) {
-    state.isReportReturned = true
-    saveState(payload.conversationId, state)
-  }
-  return denial
+  return !meta.isSubagent || gate.isApplyAgent(meta.agentName)
 }
 
 function getCommandOutput(gate, command, meta) {
@@ -167,7 +141,6 @@ async function handlePreInvocation(sprintLog, payload, state) {
       state.armedAtMs = Date.now()
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
-    state.isReportReturned = false
     isStateDirty = true
   }
   let output = {}
@@ -202,7 +175,7 @@ async function handlePreToolUse(gate, payload, state) {
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     const invocations = countMatches(GIT_COMMAND_PATTERN, command)
     if (invocations > 0 && !state.isGitInstructed) {
-      const isReadOnlyPermitted = !meta.isSubagent || meta.agentName.toLowerCase() === PATHFINDER_AGENT
+      const isReadOnlyPermitted = !meta.isSubagent
       const isSyncPermitted = !meta.isSubagent && role === MACHINIST_ROLE
       const readOnly = isReadOnlyPermitted ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
       const sync = isSyncPermitted ? countMatches(GIT_SYNC_PATTERN, command) : 0
@@ -223,11 +196,6 @@ async function handlePreToolUse(gate, payload, state) {
     return { decision: 'allow' }
   }
 
-  if (toolName === 'send_message') {
-    const denial = getReportDenial(gate, payload, state, meta, String(args.Message || ''))
-    return denial === undefined ? { decision: 'allow' } : { decision: 'deny', reason: denial }
-  }
-
   if (toolName === 'ask_question') {
     if (state.isNoGateArmed && role === DEFAULT_ROLE) {
       return { decision: 'deny', reason: STEP_GATE }
@@ -238,18 +206,9 @@ async function handlePreToolUse(gate, payload, state) {
     return { decision: 'allow' }
   }
 
-  if (toolName === 'invoke_subagent') {
-    const typeName = String(args.TypeName || '')
-    if (typeName.toLowerCase() === PATHFINDER_AGENT) {
-      state.isDoxygenDelegated = DOXYGEN_TASK_PATTERN.test(String(args.Role || ''))
-      saveState(payload.conversationId, state)
-    }
-    return { decision: 'allow' }
-  }
-
   if (toolName === 'call_mcp_tool') {
     const serverName = String(args.ServerName || '')
-    const { agentName, isSubagent } = meta
+    const { isSubagent } = meta
     if (SCOUT_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: SCOUT_GATE }
     }

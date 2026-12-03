@@ -1,6 +1,6 @@
 ---
 name: profile
-description: Measure code and collect stack samples with the scout MCP server (scout --mcp) through Instrumentalist (caroline --mcp profileManifest). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Only Instrumentalist may execute scout; hooks deny direct scout MCP calls from all other roles including Pathfinder.
+description: Measure code and collect stack samples with the scout MCP server (scout --mcp) through Instrumentalist (caroline --mcp profileManifest). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Only Instrumentalist may execute scout; hooks deny direct scout MCP calls from all other roles.
 ---
 
 # profile
@@ -43,7 +43,7 @@ Rules:
 4. On toolchain or validation failure, Instrumentalist fails closed (`outputTokens: 0`) and returns verbatim `scout`/compiler output.
 5. CONDUCTOR reads the evidence and decides the next step.
 
-Instrumentalist does not edit the manifest or source files. Only Instrumentalist (`caroline --mcp`) may execute `scout`; hooks deny direct `scout` MCP calls from all other roles (including Pathfinder).
+Instrumentalist does not edit the manifest or source files. Only Instrumentalist (`caroline --mcp`) may execute `scout`; hooks deny direct `scout` MCP calls from all other roles.
 
 Build permission. ARCHITECT: *"profiling with scout is granted with build permission"*.
 This is the standing request for every profile build: scout, the profiled target's

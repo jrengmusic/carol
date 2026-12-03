@@ -23,4 +23,4 @@ agents:
   engineer: "Not Assigned"
   librarian: "Not Assigned"
   auditor: "Not Assigned"
-  pathfinder: "Not Assigned"
+  housekeeper: "caroline --mcp (qwen3.5:4b)"

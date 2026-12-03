@@ -23,7 +23,7 @@ Recover an interrupted session on the current repository across any CLI harness.
 - Never run `cat`, `head`, `tail`, `jq`, `grep`, or `rg` (`saw-gate.mjs` denies them).
 - Query SQLite databases with `sqlite3 -readonly`.
 - Run `git status --short` and `git diff --stat` (permitted read-only git per `CAROL.md` Git).
-- CONDUCTOR may delegate transcript discovery to `@Pathfinder` or read directly. MACHINIST and ORACLE execute directly.
+- CONDUCTOR, MACHINIST, and ORACLE read transcripts directly via `saw`.
 
 ## Harness Session Stores
 

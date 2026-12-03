@@ -1,83 +1,34 @@
 ---
 name: housekeeper
-description: Deterministic local-model context builds via caroline --mcp (job -> steps -> slices -> report) for cc and agy.
+description: Deterministic local-model worker via caroline --mcp (Qwen3.5-4B, reasoning=true) for UMI framework discovery, current/reference project exploration over Doxygen XML, post-audit Doxygen + hygiene loop, and syntactic CODING/NAMES/BLESSED compliance refactors.
 ---
 
 # Housekeeper Protocol (`caroline --mcp`)
 
-Housekeeper owns `jam/user-modules-info.md` and bulk read-only repository inventories (multi-module API maps, pre-audit scans). CONDUCTOR never sends `user-modules-info.md` to Pathfinder and never reads it raw.
+Housekeeper runs on `caroline --mcp` (`Qwen3.5-4B-Q4_K_M.gguf`, 2.54 GiB VRAM) using user-configurable presets in `~/.config/caroline/settings.md` and templates in `~/.config/caroline/templates/`.
 
-## Default Model & Native UMI Routing
+## Duties & Presets
 
-- **Default model:** `qwen3.5:4b` (pruned `qwen3.5:4b`-only setup in `~/.config/caroline/settings.md`; 2.6 GiB, 10/10 exact on 3-layer impact + GBNF UMI routing).
-- **Native UMI mode (`IndexRouter`):** Pass `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`) to `mcp__caroline__run`. Lane 1 pre-filters `## taxonomy` deterministically; Lane 2 runs `qwen3.5:4b` under a closed-enum GBNF JSON Schema.
-- **3-layer `ling` steps:** Housekeeper steps can invoke `ling` `impact` (`{"file":"<rel>","line":N,"column":M}`, 1-based) alongside `saw` `run` fallback steps.
-
-## Mechanical Syntactic Reformat Mode (Opt-In)
-
-Housekeeper runs read-only by default. Opt-in `applyPatch: true` executes deterministic mechanical syntactic reformats only, with zero logic edits.
-
-- **`mcp__caroline__run` parameters:**
-  - `directory`: Absolute repository path.
-  - `model`: `"qwen3.5:4b"`.
-  - `reformatFiles`: Target file path array (`[...]`).
-  - `ledgerPath`: Per-file handoff ledger path (for example, `"/tmp/reformat-ledger.md"`).
-  - `applyPatch`: `false` runs a dry-run preview; `true` runs atomic `saw patch --apply --expect N` and writes the per-file ledger handoff.
-- **Supported deterministic mechanical rules:**
-  - `JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR` banner: Inserts `//===...` with the exact line indent of the macro.
-  - `namespace` enclosure separators: Inserts `/*` + 76 `_` + `*/` on open and `/**` + 29 `_` + `END OF NAMESPACE` + 30 `_` + `*/\n}// namespace <name>` on close.
-- **Execution and rollback guarantees:**
-  - Lane 1 pre-filter skips non-candidate files in `<5 ms`.
-  - Retain-none per-file slices keep VRAM flat at `2.54 GiB`.
-  - Every applied file records its `saw` `tx-id` in `ledgerPath` for single-step `saw undo <tx-id>`.
-
-## Wiring (`cc` and `agy`)
-
-- Claude Code (`~/.claude.json`) and Antigravity (`~/.carol/agy/mcp_config.json`) both register:
-  `{"command": "caroline", "args": ["--mcp"]}`
-- Local model aliases are user-configured in `~/.config/caroline/settings.md` (`## models`: `name | path`). Zero models are hardcoded in `caroline`.
-
-## Tools
-
-| Tool | Purpose |
+1. **UMI Framework Module Discovery (`IndexRouter`, `preset: "housekeeper"`):**
+   - Pass `directory`, `preset: "housekeeper"` (`reasoning: true`, `reasoningBudget: 3072`, `temp: 0.6`, `topP: 0.95`), `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`).
+   - Closed-enum GBNF (`minItems: 1`) guarantees non-empty, zero-hallucination module selection. Hooks deny raw reads of `user-modules-info.md` by any primary or specialist.
+2. **Project & Reference Project Exploration (`Router::buildExploreJob`, `preset: "housekeeper"`):**
+   - Pass `directory` (current working project or a sibling reference project), `preset: "housekeeper"` (`reasoning: true`, `reasoningBudget: 3072`; or opt-in `housekeeper-fast` with `reasoning: false` for quick single-focus lookups), and `query` — omit `indexPath`.
+   - Parses `<directory>/docs/xml/index.xml` natively in C++ and constrains `symbol` and `file` via closed-enum GBNF (`minItems: 1`) with exact `L<line>` member pointers.
+3. **Post-Audit Doxygen Pass + Hygiene Loop (`TemplateRouter`, `templateName: "doxygen"`):**
+   - Pass `directory`, `templateName: "doxygen"`, `targetFiles: ["Source/Foo.h", ...]`, `ledgerPath: "/tmp/doxygen-ledger.md"`, `applyPatch: true`, and optional `hygieneCommand: "ninja doxygen"`.
+   - Reads formatting layout, escape table, system prompt, instruction, and JSON schema from `~/.config/caroline/templates/doxygen.md` (preset `doxygen`: `reasoning: true`, `temp: 0.6`, `topP: 0.95`, `reasoningBudget: 1536`).
+   - Applies verified `saw patch --apply --expect N` edits with `tx-id` rollback ledger, then runs `hygieneCommand` and fails closed on any warning/error.
+4. **Syntactic Compliance & Mechanical Reformat (`TemplateRouter`, `templateName: "compliance"` or `"reformat"`):**
+   - Pass `directory`, `templateName: "compliance"` (or `"reformat"`), `targetFiles: [...]`, `ledgerPath`, and `applyPatch: false` (dry-run) or `true` (atomic apply).
+   - Behavior-preserving syntactic edits only (`CODING.md`, `NAMES.md`, `BLESSED`), verified line-for-line against live file contents before `saw patch`.
 | :--- | :--- |
-| `mcp__caroline__run` | Execute a Markdown job manifest (`manifest`) or inline `slices` payload and write `reportPath`. |
+| `mcp__caroline__run` | Execute a preset-configured route (`query`+`indexPath`, `templateName`+`targetFiles`, manifest, or inline `slices`). |
 | `mcp__caroline__status` | Inspect daemon PID, loaded model, VRAM bytes, upstream server readiness, and active job. |
-| `mcp__caroline__cancel` | Abort active token generation and cancel in-flight upstream MCP tool calls. |
-| `mcp__caroline__unload` | Unload GGUF weights and KV cache immediately to free unified memory. |
+| `mcp__caroline__cancel` | Abort active token generation and cancel in-flight upstream MCP calls. |
+| `mcp__caroline__unload` | Unload GGUF weights and KV cache immediately to free unified memory (`vramBytes: 0`). |
 
-## Canonical Manifest Format
+## Wiring
 
-```markdown
-# Job: <name>
-
-## job
-
-| key | value |
-| :--- | :--- |
-| directory | /absolute/path/to/repo |
-| activeModel | qwen3.5:4b |
-| reportPath | /tmp/caroline-<name>.md |
-| unloadBeforeBuild | true |
-
-## steps
-
-| slice | tool | operation | arguments |
-| :--- | :--- | :--- | :--- |
-| <slice_name> | saw | run | {"directory":"/absolute/path/to/repo","arguments":["page","path/to/file.h"]} |
-| <slice_name> | saw | run | {"directory":"/absolute/path/to/repo","arguments":["find","--regex","^(class\|struct) [A-Z]","subdir"]} |
-
-## slices
-
-| slice | instruction |
-| :--- | :--- |
-| <slice_name> | Concise factual extraction instruction. Cite exact symbols and paths; do not invent facts. |
-```
-
-## Authoring Rules
-
-1. **Escape pipes in table cells:** Always write `\|` for regex alternation inside Markdown pipe-table cells (`^(class\|struct)`).
-2. **`saw` arguments require `directory` and array `arguments`:** Every `saw` `run` step must pass `{"directory": "<abs_path>", "arguments": ["<verb>", ...]}` (never a single string).
-3. **Chunk large files into <=14 KB slices:** `caroline` truncates each step at `maxOutputBytes` (`16384` bytes default). For large files like `jam/user-modules-info.md` (942 KB), first find section bounds (`saw find --regex "^## " user-modules-info.md`), then split the target table (e.g. `## module` lines `39:337`) into <=14 KB line-range slices (`39:188`, `189:337`) so zero rows spill over.
-4. **Release VRAM after bulk runs:** Always call `mcp__caroline__unload` when the context build finishes before starting builds or switching models.
-5. **Conductor consumes only the report:** Read `reportPath` (or `structuredContent.summary`) and verify any flagged drift directly with targeted `saw` reads before editing.
+- Claude Code (`~/.claude.json`), Antigravity (`~/.carol/agy/mcp_config.json`), and OpenCode (`~/.carol/opencode/opencode.jsonc`) all register `caroline --mcp` (MCP `2026-07-28`).
+- Always call `mcp__caroline__unload` when finished with bulk Housekeeper runs.

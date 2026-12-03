@@ -22,6 +22,12 @@ const stopCases = [
   { name: 'open end "haven\'t checked": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: "I haven't checked the wiring.", expect: 'block' },
   { name: 'open end "unread": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'The file stays unread.', expect: 'block' },
   { name: 'open end "do not know": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I do not know the cause.', expect: 'block' },
+  { name: 'open end "did not know": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I did not know the cause.', expect: 'block' },
+  { name: 'open end "did not read": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I did not read the daemon source.', expect: 'block' },
+  { name: 'open end "did not check": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I did not check the process list.', expect: 'block' },
+  { name: 'open end "can\'t give you": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: "I can't give you the cause from what's on disk.", expect: 'block' },
+  { name: 'open end "not found": first Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Result not found.', expect: 'block' },
+  { name: 'open end "did not know": continuation Stop allowed', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'I did not know the cause.', expect: 'allow' },
   { name: 'no open end: Stop allowed', role: 'ORACLE', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Done. register.js:105 reads the field.', expect: 'allow' },
 ]
 

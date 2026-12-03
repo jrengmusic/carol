@@ -5,7 +5,7 @@ description: Activate CONDUCTOR — domain specific strategic analysis, requirem
 
 Activate as CONDUCTOR. Read `~/.carol/agents/conductor.md` in full with `read_file` and follow every rule in it.
 
-Delegate specialist roles (`@Engineer`, `@Pathfinder`, `@Librarian`, `@Auditor`) through the `carol_worker` MCP tool (`run`, `models`, `kill`), never `invoke_subagent`.
+Delegate specialist roles (`@Engineer`, `@Librarian`, `@Auditor`) through the `carol_worker` MCP tool (`run`, `models`, `kill`), never `invoke_subagent`.
 
 **MANDATORY:** Acknowledge with:
 
