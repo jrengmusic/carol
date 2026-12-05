@@ -21,6 +21,6 @@ Audit scope — all of the following, no omissions:
 
 Auditor reports findings to the active primary (CONDUCTOR), who processes and resolves them. Auditor never runs `/log` — that command belongs to CONDUCTOR only.
 
-Once every finding is resolved, CONDUCTOR invokes Housekeeper (`mcp__caroline__run`, `templateName: "doxygen"`, `applyPatch: true`, `hygieneCommand: "ninja doxygen"`) over the audited headers — never Auditor. CONDUCTOR reads every generated block against the code before accepting the pass (`doxygen-writer` skill).
+Once every finding is resolved, CONDUCTOR invokes Housekeeper (`mcp__caroline__run`, `templateName: "doxygen"`, `applyPatch: true`, `hygieneCommand: "ninja doxygen"`) over the audited headers, one header per call in a patient loop — never Auditor or Engineer. CONDUCTOR reads every generated block against the code, fixes any 1–2 line prose inaccuracies directly via `saw`, and unloads Housekeeper before accepting the pass (`doxygen-writer` skill).
 
 Only after the doxygen pass is clean does the primary run `/log` to close the sprint.

@@ -57,7 +57,7 @@ export function getBuildDenial({ input, manifestText, events, isBuildGranted, is
   const isDebugBuild = input.traceBuildFlag !== undefined
   const isVerification = isVerificationBuild(input, manifestText)
   if (isDebugBuild || (isVerification && !isConductorSession)) return isBuildGranted ? undefined : BUILD_GRANT_GATE
-  if (isVerification) return isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
+  if (isVerification) return isBuildGranted || isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
   return undefined
 }
 

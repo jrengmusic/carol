@@ -12,8 +12,9 @@ This skill governs the post-audit Doxygen pass.
 
 ## Contract
 
-- **Writer:** Housekeeper (`caroline --mcp`, `templateName: "doxygen"`, `preset: "doxygen"`), invoked by CONDUCTOR with exact `targetFiles` and `hygieneCommand: "ninja doxygen"`. Formatting layout and escape rules live in `~/.config/caroline/templates/doxygen.md` (zero hardcode).
-- **Validator:** CONDUCTOR validates every generated block against the header and `.cpp` code before accepting the pass.
+- **Writer:** Housekeeper (`caroline --mcp`, `templateName: "doxygen"`, `preset: "doxygen"`), invoked by CONDUCTOR with one header per call (`targetFiles: ["Source/Foo.h"]`) and `hygieneCommand: "ninja doxygen"`. Formatting layout and escape rules live in `~/.config/caroline/templates/doxygen.md` (zero hardcode).
+- **Small-Slice Loop & Patience:** Run one header per call in a loop, wait for each run to finish, and validate before moving to the next header. Never batch many headers into one call. Never bypass Housekeeper to `@Engineer` or `@Auditor` because a run takes time or needs a second pass.
+- **Validator & 1–2 Line Fix Authority:** CONDUCTOR reads every generated block against the header and `.cpp` implementation before accepting the pass. When a generated block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw` (dry-run → `--apply --expect N`). For missing blocks or major omissions, narrow the slice and re-run Housekeeper; if the pipeline itself breaks, fix `caroline` or `~/.config/caroline/templates/doxygen.md`.
 - **Timing:** CAROL.md Code Hygiene (post-audit pass only).
 - **Content:** CODING.md COMMENTS. The code is the source of truth. A block never excuses a contract violation — fix the code, not the prose.
 
@@ -30,6 +31,7 @@ This skill governs the post-audit Doxygen pass.
 
 ## Delivery
 
-1. Invoke `mcp__caroline__run` with `templateName: "doxygen"`, `targetFiles`, `ledgerPath`, `applyPatch: true`, `hygieneCommand: "ninja doxygen"`.
-2. Confirm zero warnings and inspect the diff (`saw` or `git diff`).
-3. Report the changed headers in chat; do not repeat the blocks in chat.
+1. For each audited header, invoke `mcp__caroline__run` with `templateName: "doxygen"`, `targetFiles: ["<header>"]`, `ledgerPath`, `applyPatch: true`, and `hygieneCommand: "ninja doxygen"`.
+2. Read every generated block against the header and `.cpp`, fix any 1–2 line prose inaccuracies directly via `saw`, and confirm zero Doxygen warnings.
+3. Call `mcp__caroline__unload` when the pass completes.
+4. Report the changed headers in chat; do not repeat the blocks in chat.
