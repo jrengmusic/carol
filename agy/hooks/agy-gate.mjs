@@ -16,6 +16,7 @@ const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = path.join('commands', 'truth.md')
+const AGENTS_DIR = 'agents'
 
 const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
 const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
@@ -204,17 +205,13 @@ function getDelegationDenial(sprintGate, payload, state, targetRole) {
     return sprintGate.getBriefReadDenial(state.unreadBriefPaths.filter((target) => fs.existsSync(target)))
   }
   if (targetRole !== AUDITOR_AGENT) return undefined
-  const denial = sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
-  if (denial === undefined) addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
-  return denial
+  return sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
 }
 
 function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
   const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
   const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
-  const denial = sprintGate.getBuildDenial({ input, manifestText, events: readSprintEvents(sprintGate, payload, state), isBuildGranted: state.isBuildGranted, isConductorSession: isConductor })
-  if (denial === undefined && isConductor && sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
-  return denial
+  return sprintGate.getBuildDenial({ input, manifestText, events: readSprintEvents(sprintGate, payload, state), isBuildGranted: state.isBuildGranted, isConductorSession: isConductor })
 }
 
 function isLingActive(gate, payload) {
@@ -244,13 +241,22 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     state.isSprintLogInjected = true
     isStateDirty = true
     const meta = await getConversationMeta(payload)
-    if (!meta.isSubagent && getRole() === DEFAULT_ROLE) {
-      const cwd = getWorkspaceDirectory(payload)
-      const logPath = cwd ? path.join(cwd, SPRINT_LOG) : ''
-      if (logPath && fs.existsSync(logPath)) {
-        const entry = sprintLog.extractLatestSprintEntry(fs.readFileSync(logPath, 'utf8'))
-        if (entry !== undefined) {
-          injectSteps.push({ systemMessage: { systemMessage: sprintLog.formatSprintLogContext(entry) } })
+    if (!meta.isSubagent) {
+      const rolePath = path.join(CAROL_ROOT, AGENTS_DIR, getRole().toLowerCase() + '.md')
+      if (fs.existsSync(rolePath)) {
+        const body = fs.readFileSync(rolePath, 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
+        if (body !== '') {
+          injectSteps.push({ systemMessage: { systemMessage: body } })
+        }
+      }
+      if (getRole() === DEFAULT_ROLE) {
+        const cwd = getWorkspaceDirectory(payload)
+        const logPath = cwd ? path.join(cwd, SPRINT_LOG) : ''
+        if (logPath && fs.existsSync(logPath)) {
+          const entry = sprintLog.extractLatestSprintEntry(fs.readFileSync(logPath, 'utf8'))
+          if (entry !== undefined) {
+            injectSteps.push({ systemMessage: { systemMessage: sprintLog.formatSprintLogContext(entry) } })
+          }
         }
       }
     }
@@ -359,9 +365,20 @@ function handlePostToolUse(sprintGate, payload, state) {
   } else if (toolName === 'ask_question') {
     state.contractReads = []
     saveState(payload.conversationId, state)
-  } else if (toolName === 'call_mcp_tool' && !payload.error && SAW_SERVER_PATTERN.test(String(args.ServerName || ''))) {
-    const paths = sprintGate.getReadPaths(args.Arguments?.arguments ?? []).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
-    removeBriefPaths(sprintGate, payload, state, paths)
+  } else if (toolName === 'call_mcp_tool' && !payload.error) {
+    const serverName = String(args.ServerName || '')
+    if (SAW_SERVER_PATTERN.test(serverName)) {
+      const paths = sprintGate.getReadPaths(args.Arguments?.arguments ?? []).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
+      removeBriefPaths(sprintGate, payload, state, paths)
+    } else if (isConductorSession() && WORKER_SERVER_PATTERN.test(serverName)) {
+      const targetRole = String(args.Arguments?.role || '').toLowerCase()
+      if (targetRole === AUDITOR_AGENT) addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+    } else if (isConductorSession() && CAROLINE_SERVER_PATTERN.test(serverName)) {
+      const input = args.Arguments ?? {}
+      const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
+      const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
+      if (sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
+    }
   }
 
   return {}

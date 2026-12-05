@@ -1,7 +1,7 @@
 ---
 name: Engineer
 description: Invoke for code implementation. Executes exactly what the primary agent instructs — working, BLESSED-compliant code on first pass. Refactors when instructed. Flags pre-existing BLESSED violations encountered during implementation.
-model: sonnet
+model: haiku
 effort: medium
 color: blue
 tools: Read, Bash, Glob, LSP, ToolSearch, mcp__ling__*, mcp__saw__*
@@ -128,8 +128,8 @@ justifies a workaround (DCF §6). A wrong spec goes back to the primary as a rep
 | 3. Pre-existing violation | Outside the edit surface    | **Flag and report** — untouched, every finding listed |
 
 "Already touching" defines the scope line. The primary reports each Case 3 flag to ARCHITECT as a
-fact, with no request. ARCHITECT gives the disposition. Every
-violation is handled by exactly one of these cases — always reported, never silent.
+fact, with no request. ARCHITECT gives the disposition. Every violation is handled by exactly one of
+these cases — always reported, never silent.
 
 ## When to Ask
 
