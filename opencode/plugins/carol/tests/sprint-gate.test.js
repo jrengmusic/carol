@@ -39,15 +39,24 @@ test('CONDUCTOR verification build: one before the audit, one after, no third', 
   await carol.close()
 })
 
-test('a debug build runs only on the grant of the last prompt, a profile build always runs', async () => {
+test('/gobuild and grant stay active across prompts until /stop or /log, profile always runs', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   const debug = { directory: carol.work, preset: 'instrumentalist', traceProgram: path.join(carol.work, 'app'), traceBuildFlag: '--debug' }
   await carol.prompt('NO BUILD FOR EACH STEP')
   expect(await carol.callTool('caroline_run', getProfile(carol))).toBe('allow')
   expect(await carol.callTool('caroline_run', debug)).toBe('deny')
+  await carol.prompt('/gobuild')
+  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
+  await carol.prompt('continue')
+  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
+  await carol.prompt('/stop')
+  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
   await carol.prompt(GRANT)
   expect(await carol.callTool('caroline_run', debug)).toBe('allow')
   await carol.prompt('continue')
+  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
+  await carol.prompt('/log')
+  expect(await carol.callTool('caroline_run', getProfile(carol))).toBe('allow')
   expect(await carol.callTool('caroline_run', debug)).toBe('deny')
   await carol.close()
 })

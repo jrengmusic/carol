@@ -278,8 +278,8 @@ Monitor call from a subagent.
 - Final verification has exactly two builds in a sprint: one before the Auditor runs and one
   after it. No other point has a verification build.
 - A scout profile build has ARCHITECT's standing grant (profile skill, Protocol). A debug build
-  and each build outside a CONDUCTOR sprint run only when ARCHITECT's last prompt says
-  "build permission granted".
+  and each build outside a CONDUCTOR sprint run after `/gobuild` or "build permission granted".
+  The grant stays active until ARCHITECT runs `/stop` or `/log`.
 - `~/.carol/claude/hooks/sprint-gate.mjs` holds these gates. The hooks in
   `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, and `opencode/plugins/carol/` enforce them.
 - ARCHITECT tests and provides feedback

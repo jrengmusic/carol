@@ -7,7 +7,7 @@ import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
   BUILD_EVENT,
-  BUILD_GRANT_PATTERN,
+  getNextBuildGrant,
   EMPTY_SPRINT,
   ENDPOINT_EVENT,
   REPORT_EVENT,
@@ -269,7 +269,7 @@ export default {
       state.contractReads.clear()
       const answer = getAnswerText(event)
       if (NO_GATE_PATTERN.test(answer)) armNoGate(state)
-      if (BUILD_GRANT_PATTERN.test(answer)) state.isBuildGranted = true
+      state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, answer)
     }
 
     async function onReadFinished(event) {
@@ -391,7 +391,7 @@ export default {
       if (GOPLAN_COMMAND_PATTERN.test(text)) state.isCompactArmed = true
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
       if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
-      state.isBuildGranted = BUILD_GRANT_PATTERN.test(text)
+      state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, text)
       state.isAuditInstructed = AUDIT_COMMAND_PATTERN.test(text)
       if (isRuntimeReportPending(readSprintEvents(session))) addSprintEvent(session, REPORT_EVENT)
       state.isStopHookActive = false

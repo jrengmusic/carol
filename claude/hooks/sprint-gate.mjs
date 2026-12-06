@@ -23,10 +23,12 @@ export const EMPTY_SPRINT = { logMs: 0, events: [] }
 export const BUILD_GRANT_PATTERN = /build permission granted/i
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /^\s*\/audit(?:\s|$)/i
+export const GOBUILD_COMMAND_PATTERN = /^\s*\/gobuild(?:\s|$)/i
+export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
 export const ANSWER_SHAPE_PATTERN = /\b(?:worth noting|caveats?|to be fair|in fairness|keep in mind|bear in mind|it should be noted|out(?:side)? (?:of )?(?:this |the )?(?:pass|scope|sprint(?:'s|’s)? scope)|separate issue|(?:because|since) you (?:asked|told|said|stopped|granted|approved|instructed|directed)|and you stopped|you directed it|permission was granted)\b/i
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
-export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant, and ARCHITECT's last prompt does not hold the words \"build permission granted\" (CAROL.md Build). A debug build and a build outside a CONDUCTOR sprint run only on that grant. Do not retry. Continue the work that needs no build."
+export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
 export const AUDIT_ONCE_GATE = 'The Auditor runs once for each sprint, and this sprint already had its audit (CAROL.md Roles). Each step is validated by your own read against CONTRACT and the PLAN. Resolve the findings you hold. Do not retry.'
 export const AUDIT_RUNTIME_GATE = "The audit comes after ARCHITECT's runtime verification (CAROL.md Step Gate). Finish every code step, validate each one by your own read, and end the turn with the line: Implementation complete. Waiting for ARCHITECT runtime report. The Auditor runs after ARCHITECT's report. Only explicit `no gate` runs the audit with no runtime verification."
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
@@ -77,6 +79,12 @@ export function getBuildDenial({ input, manifestText, events, isBuildGranted, is
   if (isDebugBuild || (isVerification && !isConductorSession)) return isBuildGranted ? undefined : BUILD_GRANT_GATE
   if (isVerification) return isBuildGranted || isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
   return undefined
+}
+
+export function getNextBuildGrant(isCurrentlyGranted, text) {
+  if (STOP_COMMAND_PATTERN.test(text) || LOG_COMMAND_PATTERN.test(text)) return false
+  if (GOBUILD_COMMAND_PATTERN.test(text) || BUILD_GRANT_PATTERN.test(text)) return true
+  return isCurrentlyGranted
 }
 
 export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed }) {

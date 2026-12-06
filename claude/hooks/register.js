@@ -15,7 +15,7 @@ import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
   BUILD_EVENT,
-  BUILD_GRANT_PATTERN,
+  getNextBuildGrant,
   EMPTY_SPRINT,
   ENDPOINT_EVENT,
   REPORT_EVENT,
@@ -306,7 +306,7 @@ export function register(on) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
       if (STOP_COMMAND_PATTERN.test(e.text)) await update($, isNoGateArmed, () => false)
-      await update($, isBuildGranted, () => BUILD_GRANT_PATTERN.test(e.text))
+      await update($, isBuildGranted, (current) => getNextBuildGrant(current, e.text))
       await update($, isAuditInstructed, () => AUDIT_COMMAND_PATTERN.test(e.text))
       if (isRuntimeReportPending((await read($, sprint)).events)) await addRuntimeReport($)
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
@@ -359,7 +359,7 @@ export function register(on) {
     if (e.tool === QUESTION_TOOL) await update($, contractReads, () => [])
     const feedback = getFeedbackText(outcome)
     if (NO_GATE_PATTERN.test(feedback)) await armNoGate($)
-    if (BUILD_GRANT_PATTERN.test(feedback)) await update($, isBuildGranted, () => true)
+    await update($, isBuildGranted, (current) => getNextBuildGrant(current, feedback))
     return outcome
   }).catch(failClosed)
 

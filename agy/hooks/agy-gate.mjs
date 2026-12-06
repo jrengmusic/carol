@@ -265,7 +265,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
-    state.isBuildGranted = sprintGate.BUILD_GRANT_PATTERN.test(userInput)
+    state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
     state.isAuditInstructed = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
     if (sprintGate.isRuntimeReportPending(readSprintEvents(sprintGate, payload, state))) addSprintEvent(sprintGate, payload, state, sprintGate.REPORT_EVENT)
     isStateDirty = true
