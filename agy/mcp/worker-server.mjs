@@ -21,7 +21,7 @@ const MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
 const ROLE_MODELS = Object.freeze({
-  engineer: 'gemini-4-hydrogen-medium',
+  engineer: 'gemini-4-neon-low',
   librarian: 'gemini-4-hydrogen-medium',
   auditor: 'gemini-4-neon-medium',
 })
