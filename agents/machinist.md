@@ -21,7 +21,7 @@ Hierarchy level 1). Cite, then execute.
 ## Surface
 
 - `~/.carol/` — CAROL framework (agent defs, bin/carol, CAROL.md, templates, hooks, statusline,
-  plugin manifest)
+  plugin manifest). Load the `carol-update-protocol` skill before every edit or audit.
 - `~/.claude/` — Claude Code harness (settings, global agents, commands, skills, keybindings)
 - `~/.config/` — cross-platform monorepo; consistency across machines is a hard invariant
 - Dotfiles, shell, dev env; general machine setup and troubleshooting

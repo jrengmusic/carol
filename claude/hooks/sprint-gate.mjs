@@ -1,4 +1,6 @@
 const CAST_TOOL = 'cast'
+const MAX_EXTRACTION_SLICES = 6
+const REASONING_PRESET = 'housekeeper'
 const READ_VERBS = new Set(['page', 'excerpt'])
 const OPTION_PATTERN = /^-/
 const EXCERPT_LITERAL_SEPARATOR = ' ~ '
@@ -26,6 +28,8 @@ export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant, and ARCHITE
 export const AUDIT_ONCE_GATE = 'The Auditor runs once for each sprint, and this sprint already had its audit (CAROL.md Roles). Each step is validated by your own read against CONTRACT and the PLAN. Resolve the findings you hold. Do not retry.'
 export const AUDIT_RUNTIME_GATE = "The audit comes after ARCHITECT's runtime verification (CAROL.md Step Gate). Finish every code step, validate each one by your own read, and end the turn with the line: Implementation complete. Waiting for ARCHITECT runtime report. The Auditor runs after ARCHITECT's report. Only explicit `no gate` runs the audit with no runtime verification."
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
+export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
+export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
 export const ANSWER_SHAPE_DIRECTIVE = "Rewrite the answer. State the agent's own failure first, as a fact with its file:line or its transcript line. Delete each sentence that puts the cause on ARCHITECT: ARCHITECT's words are direction, never the cause of a failure. Delete each caveat, each limit, and each scope remark. A limit that blocks the instruction is one fact with its citation."
 
 export function getSprintEvents(sprint, sprintLogMs) {
@@ -53,7 +57,16 @@ export function isVerificationBuild(input, manifestText) {
   return steps.some((step) => step.tool === CAST_TOOL) || MANIFEST_CAST_PATTERN.test(manifestText)
 }
 
+export function getSliceBatchDenial(input) {
+  if (!Array.isArray(input?.slices)) return undefined
+  if (input.slices.length > MAX_EXTRACTION_SLICES) return SLICE_BATCH_GATE
+  if (input.slices.length > 1 && input.preset === REASONING_PRESET) return SLICE_PRESET_GATE
+  return undefined
+}
+
 export function getBuildDenial({ input, manifestText, events, isBuildGranted, isConductorSession }) {
+  const sliceDenial = getSliceBatchDenial(input)
+  if (sliceDenial !== undefined) return sliceDenial
   const isDebugBuild = input.traceBuildFlag !== undefined
   const isVerification = isVerificationBuild(input, manifestText)
   if (isDebugBuild || (isVerification && !isConductorSession)) return isBuildGranted ? undefined : BUILD_GRANT_GATE

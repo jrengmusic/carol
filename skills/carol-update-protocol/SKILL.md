@@ -1,0 +1,60 @@
+---
+name: carol-update-protocol
+description: Mandatory coherence, zero-redundancy, cross-harness parity, and ASD-STE100 audit protocol for MACHINIST whenever updating or auditing the CAROL framework (~/.carol/).
+---
+
+# CAROL Update Protocol
+
+Load this skill before every edit or audit inside `~/.carol/`.
+
+Every CAROL change must stay clear, concise, comprehensive, coherent, and compliant with ASD-STE100.
+
+## 1. SSOT Placement (Zero Redundancy)
+
+Put each rule in one canonical layer. Cite the owner instead of repeating text.
+
+| Layer | File | Owns |
+| :--- | :--- | :--- |
+| Doctrine | `CAROL.md` | Roles, gates, scope, build, git, and writing standard. |
+| Role contract | `agents/*.md` | Role-specific behavior and boundaries. |
+| Procedure | `skills/*/SKILL.md` | Ordered workflows, tool schemas, and templates. |
+| Enforcement | `claude/hooks/saw-gate.mjs`, `claude/hooks/sprint-gate.mjs` | Shared deterministic gate logic for all harnesses. |
+| Harness glue | `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/` | Thin harness adapters only. |
+
+Never hardcode mutable model filenames or paths in `CAROL.md` or skills. Cite `~/.config/caroline/models.md` and `presets.md` as SSOT.
+
+## 2. Contradiction and Deadlock Check
+
+Before you write any edit, audit all touched clauses and hooks against existing rules:
+
+1. Search `~/.carol/` for every reference to the changed concept, preset, tool, or gate.
+2. Remove stale or conflicting text in the same edit.
+3. Check every new hook gate against active gates: `CONTRACT_GATE`, `STEP_GATE`, `LING_READ_GATE`, `USER_MODULES_INFO_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, and `AUDIT_ONCE_GATE`.
+4. Confirm no gate blocks another gate's required action (for example, full reads of `MANIFESTO.md`, `CODING.md`, and `NAMES.md`).
+
+## 3. Cross-Harness Parity
+
+1. Put shared gate logic in `claude/hooks/saw-gate.mjs` or `claude/hooks/sprint-gate.mjs`.
+2. Verify all three harnesses (`claude`, `agy`, `opencode`) invoke the shared function identically.
+3. Run `bash ~/.carol/agy/install.sh` after any edit to `CAROL.md`, `agents/*.md`, `skills/`, or `agy/`.
+
+## 4. ASD-STE100 Writing Standard
+
+Check every edited doc, skill, and gate denial string against ASD-STE100 (`output-styles.md`):
+
+- One fact or one instruction per sentence.
+- Active voice and present tense.
+- 20 words or fewer per sentence.
+- Plain, consistent vocabulary with no synonyms for the same concept.
+- Ordered steps for procedures.
+
+## 5. Mandatory Verification
+
+Run all three checks before you report done:
+
+1. Syntax check all hook files:
+   `node --check ~/.carol/claude/hooks/sprint-gate.mjs ~/.carol/claude/hooks/saw-gate.mjs ~/.carol/claude/hooks/register.js ~/.carol/agy/hooks/agy-gate.mjs ~/.carol/opencode/plugins/carol/gate.js ~/.carol/opencode/plugins/carol/index.js`
+2. Run the hook test suite and add tests for every new gate:
+   `bun test ~/.carol/opencode/plugins/carol/tests/`
+3. Sync and validate the Antigravity plugin:
+   `bash ~/.carol/agy/install.sh`

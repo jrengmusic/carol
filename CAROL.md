@@ -109,30 +109,30 @@ permission) → confirm understanding → gate at execution.
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
-- **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (one
-  warm daemon, embedded `llama.cpp`, `Qwen3.5-4B-Q4_K_M.gguf` configured in
-  `~/.config/caroline/settings.md`, `reasoning: true`, `temp: 0.6`, `topP: 0.95`, `budget: 3072`).
-  Owns four duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
-  `jam/user-modules-index.md`), (2) current and reference project exploration (`Router::buildExploreJob`
-  over `<dir>/docs/xml/index.xml` via `query` without `indexPath`), (3) post-audit Doxygen pass +
-  XML hygiene loop (`templateName: "doxygen"`, user-configurable under `~/.config/caroline/templates/doxygen.md`),
-  and (4) syntactic `CODING`/`NAMES`/`BLESSED` compliance refactors (`templateName: "compliance"` / `"reformat"`,
-  opt-in `applyPatch: true`, atomic `saw patch` dry-run -> `--apply --expect N` with `tx-id` undo).
-  Never performs logic edits or architectural rulings.
+- **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (configured in
+  `~/.config/caroline/models.md` and `~/.config/caroline/presets.md`).
+  Owns five duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
+  `jam/user-modules-index.md`), (2) current and reference project exploration (`query` without
+  `indexPath`), (3) batched broad-scope verbatim extraction (`preset: "housekeeper-fast"`,
+  4–5 slices per batch, at sprint init or mid-sprint pivots), (4) post-audit Doxygen pass +
+  XML hygiene loop (`templateName: "doxygen"`), and (5) syntactic compliance refactors
+  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`).
+  Never performs logic edits, code auditing, or architectural rulings.
 - **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
-  (`preset: "instrumentalist"`, `Qwen3.5-4B`, `reasoning: false`, `temp: 0.0`).
+  (`preset: "instrumentalist"`, `reasoning: false`, `temp: 0.0`, configured in
+  `~/.config/caroline/presets.md`).
   The **only** role allowed to build (`cast`), debug (`whatdbg` via `traceProgram`), profile
   (`scout` via `profileManifest`), and run delegated read-only evidence (`evidenceCommand`: `git-status`,
   `git-log`, `git-show`, `git-diff`, `log-check`) (`instrumentalist` skill).
-  Reports verbatim compiler errors/warnings, debugger state, profiler tables, and git/log evidence only —
-  never edits source, never proposes fixes, fails closed with `outputTokens: 0` on error or missed breakpoint.
+  Reports verbatim compiler diagnostics, debugger state, profiler tables, and git/log evidence only.
+  Never edits source or proposes fixes. Fails closed with `outputTokens: 0` on error or missed breakpoint.
 
 ---
 
 ## Gates
 
-**Understanding is ungated.** Read files, docs, SPRINT-LOG via `ling`/`saw`; run Housekeeper/Instrumentalist; ask
-load-bearing questions. Answer by reading whatever is readable.
+**Understanding is ungated.** Read targeted lines via `ling` and `saw`. Run Housekeeper for broad
+scope (3 or more files) and Instrumentalist for read-only evidence. Answer by reading whatever is readable.
 Understanding is also *mandatory* and *front-loaded*. A primary that asks ARCHITECT a
 question that a read answers has skipped ungated work, not exercised a
 gate.

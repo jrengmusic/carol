@@ -1,60 +1,57 @@
 ---
 name: housekeeper
-description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/presets.md) for UMI framework discovery, current/reference project exploration over Doxygen XML, post-audit Doxygen + hygiene loop, and syntactic CODING/NAMES/BLESSED compliance refactors.
+description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, and syntactic compliance refactors.
 ---
 
 # Housekeeper Protocol (`caroline --mcp`)
 
-Housekeeper runs on `caroline --mcp` using the active model and presets in `~/.config/caroline/presets.md` and `~/.config/caroline/models.md`, and templates in `~/.config/caroline/templates/`.
+Housekeeper runs on `caroline --mcp` using `~/.config/caroline/models.md`, `~/.config/caroline/presets.md`, and `~/.config/caroline/templates/`.
 
-## Core Discipline — Small-Slice Loop
+## Core Discipline — Thorough Scope, Small Slices
 
-This discipline holds regardless of the configured model. The codebase is large, sophisticated, and SSOT-coupled.
+Read the full scope through Housekeeper. Never narrow scope by assumption or inference.
 
-1. **Slice small, loop, and validate:** Split broad scope into laser-focused slices — one concern per discovery query, one header per Doxygen or compliance call. Run one slice, validate the output against the code, then run the next.
-2. **Never one-shot broad scope:** One-shotting a multi-subsystem query or a large file batch degrades accuracy, drops symbols, and invites bypass.
-3. **No synthesis from thin slicing:** Broad objectives can span many modules, the current project, and 2–3 reference projects. Never stop after one thin slice and fill gaps by inference. Keep running focused Housekeeper slices until every touched concern cites an actual working pattern or isomorphic abstraction.
-4. **Never bypass the protocol:** Do not skip Housekeeper to browse raw headers or delegate Doxygen to `@Engineer`. Bypassing floods CONDUCTOR's context with unrelated code, causes wrong reasoning, and compromises the rest of the session (CAROL.md PP-2).
-5. **Be patient and repair at the right layer:** Wait for each slice to finish. If a slice misses a target, narrow the slice and re-run Housekeeper. If a generated Doxygen block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw`. If the pipeline itself fails, fix `caroline` or its template.
+1. **Read thoroughly:** Broad objectives and mid-sprint pivots touch many SSOT files. Extract every affected file before you design or delegate.
+2. **Slice small:** Give each slice one concern or one file (`<= 2,500` prompt tokens). Run sequential batches until you cover the full scope.
+3. **Never one-shot broad scope:** Stuffing multiple files into one reasoning slice causes 180s MCP timeouts and drops symbols.
+4. **Never bypass Housekeeper:** Direct whole-file reads flood CONDUCTOR's context and trigger early compaction.
+5. **Respect the reliability boundary:** Use Housekeeper for closed-enum routing, verbatim extraction, and mechanical Doxygen. Never use Housekeeper for code auditing or violation hunting.
+6. **Repair at the right layer:** Wait for each batch to finish. Fix 1–2 line Doxygen prose slips directly via `saw`. Fix pipeline failures in `caroline` or its template.
 
-## MANIFESTO Contract Alignment
+## Duties and Presets
 
-Housekeeper discipline enforces Design by Contract across every sprint:
-
-- Use the framework API to its fullest extent.
-- Follow verbatim established patterns.
-- Never blame the framework or request contract violations from a lazy read with wrong context.
-- Extend the framework only when a genuine shared SSOT abstraction does not yet exist.
-
-## Duties & Presets
-
-1. **UMI Framework Module Discovery (`IndexRouter`, `preset: "housekeeper"`):**
+1. **UMI Framework Discovery (`preset: "housekeeper"`):**
    - Pass `directory`, `preset: "housekeeper"`, `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`).
-   - Closed-enum GBNF (`minItems: 1`) guarantees non-empty, zero-hallucination module selection. Hooks deny raw reads of `user-modules-info.md` by any primary or specialist.
-   - Run one focused query per subsystem or capability when the objective spans multiple concerns.
-2. **Project & Reference Project Exploration (`Router::buildExploreJob`, `preset: "housekeeper"`):**
-   - Pass `directory` (current working project or each sibling reference project), `preset: "housekeeper"` (or `housekeeper-fast` for a single-focus lookup), and `query` — omit `indexPath`.
-   - Parses `<directory>/docs/xml/index.xml` natively in C++ and constrains `symbol` and `file` via closed-enum GBNF (`minItems: 1`) with exact `L<line>` member pointers.
-   - Run focused loop slices across the current project and any 2–3 reference projects until every needed pattern or abstraction is cited.
-3. **Post-Audit Doxygen Pass + Hygiene Loop (`TemplateRouter`, `templateName: "doxygen"`):**
+   - Run one focused query per capability. Hooks deny direct reads of `user-modules-info.md`.
+
+2. **Project and Reference Exploration (`preset: "housekeeper"`):**
+   - Pass `directory` (current or reference project), `preset: "housekeeper"`, and `query`. Omit `indexPath`.
+   - `caroline` queries `ling` when `project-info.md` exists, and falls back to `docs/xml/index.xml`.
+
+3. **Batched Broad-Scope Extraction (`preset: "housekeeper-fast"`):**
+   - Trigger at sprint init and whenever a mid-sprint blocker or discussion widens scope to 3 or more files.
+   - Pass `directory`, `preset: "housekeeper-fast"` (`reasoning: false`, `temp: 0.0`), and `slices`.
+   - Put one file and one narrow verbatim JSON `schema` in each slice (classes, base classes, overrides, types, flags, or signatures).
+   - Batch **4–5 slices per `run` call** (~80–110s each). Hooks deny `slices.length > 6` and deny `preset: "housekeeper"` on multi-slice calls.
+   - Run batches back-to-back until every file in scope is extracted. Read exact `file:line` targets via `saw excerpt` only when designing or validating edits.
+
+4. **Post-Audit Doxygen Pass (`templateName: "doxygen"`):**
    - Pass `directory`, `templateName: "doxygen"`, `targetFiles: ["Source/Foo.h"]` (one header per call), `ledgerPath: "/tmp/doxygen-ledger.md"`, `applyPatch: true`, and optional `hygieneCommand: "ninja doxygen"`.
-   - Reads formatting layout, escape table, system prompt, instruction, and JSON schema from `~/.config/caroline/templates/doxygen.md` (`preset: "doxygen"`).
-   - Applies verified `saw patch --apply --expect N` edits with `tx-id` rollback ledger, then runs `hygieneCommand` and fails closed on any warning/error.
-   - CONDUCTOR validates every generated block against `.h` and `.cpp` and fixes 1–2 line prose inaccuracies directly via `saw`.
-4. **Syntactic Compliance & Mechanical Reformat (`TemplateRouter`, `templateName: "compliance"` or `"reformat"`):**
-   - Pass `directory`, `templateName: "compliance"` (or `"reformat"`), `targetFiles: ["Source/Foo.h"]` (small focused slices), `ledgerPath`, and `applyPatch: false` (dry-run) or `true` (atomic apply).
-   - Behavior-preserving syntactic edits only (`CODING.md`, `NAMES.md`, `BLESSED`), verified line-for-line against live file contents before `saw patch`.
+   - Validate every generated block against the header and implementation.
+
+5. **Syntactic Compliance (`templateName: "compliance"` or `"reformat"`):**
+   - Pass `directory`, `templateName`, `targetFiles` (one file per call), `ledgerPath`, and `applyPatch: false` (dry-run) or `true`.
+   - Use for mechanical syntax formatting only, never for semantic or audit checks.
+
+## Memory Cleanup
+
+`caroline` unloads GGUF weights automatically before `cast`/`scout` (`unloadBeforeBuild: true`) and after 30 s idle (`idleUnloadMs = 30000`). Do not call `unload` between sequential batches.
 
 ## Tools
 
 | Tool | Purpose |
 | :--- | :--- |
-| `mcp__caroline__run` | Execute a preset-configured route (`query`+`indexPath`, `templateName`+`targetFiles`, manifest, or inline `slices`). |
-| `mcp__caroline__status` | Inspect daemon PID, loaded model, VRAM bytes, upstream server readiness, and active job. |
-| `mcp__caroline__cancel` | Abort active token generation and cancel in-flight upstream MCP calls. |
-| `mcp__caroline__unload` | Unload GGUF weights and KV cache immediately to free unified memory (`vramBytes: 0`). |
-
-## Wiring
-
-- Claude Code (`~/.claude.json`), Antigravity (`~/.carol/agy/mcp_config.json`), and OpenCode (`~/.carol/opencode/opencode.jsonc`) all register `caroline --mcp` (MCP `2026-07-28`).
-- Always call `mcp__caroline__unload` when finished with Housekeeper runs.
+| `mcp__caroline__run` | Execute a route (`query`+`indexPath`, `query`, `slices`, `templateName`, or `manifest`). |
+| `mcp__caroline__status` | Inspect daemon PID, active model, VRAM bytes, upstream readiness, and active job. |
+| `mcp__caroline__cancel` | Abort active generation and cancel in-flight upstream MCP calls. |
+| `mcp__caroline__unload` | Unload GGUF weights immediately if RAM is needed before the 30 s idle timer. |

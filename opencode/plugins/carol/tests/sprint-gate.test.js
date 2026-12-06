@@ -164,3 +164,29 @@ test('answer shape "worth noting": Stop blocked', async () => {
   expect(carol.synthetics.length).toBe(1)
   await carol.close()
 })
+
+test('caroline slices: batch over 6 denied, 5 slices with housekeeper-fast allowed', async () => {
+  const carol = await makeCarol()
+  const makeSlices = (count) => Array.from({ length: count }, (_, i) => ({ slice: 's' + i, instruction: 'x', steps: [] }))
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper-fast', slices: makeSlices(7) })).toBe('deny')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper-fast', slices: makeSlices(5) })).toBe('allow')
+  await carol.close()
+})
+
+test('caroline slices: multi-slice with reasoning preset housekeeper denied, single slice allowed', async () => {
+  const carol = await makeCarol()
+  const makeSlices = (count) => Array.from({ length: count }, (_, i) => ({ slice: 's' + i, instruction: 'x', steps: [] }))
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', slices: makeSlices(2) })).toBe('deny')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', slices: makeSlices(1) })).toBe('allow')
+  await carol.close()
+})
+
+test('SPRINT-LOG.md whole-file read denied, ranged read allowed', async () => {
+  const carol = await makeCarol()
+  const logPath = carol.work + '/carol/SPRINT-LOG.md'
+  expect(await carol.callTool('read', { path: logPath })).toBe('deny')
+  expect(await carol.callTool('read', { path: logPath, offset: 1, limit: 50 })).toBe('allow')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', 'carol/SPRINT-LOG.md'] })).toBe('deny')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', '-r', '1:50', 'carol/SPRINT-LOG.md'] })).toBe('allow')
+  await carol.close()
+})

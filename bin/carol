@@ -223,12 +223,6 @@ customize_templates() {
         fill_template "[YYYY-MM-DD]" "$date" carol/SPRINT-LOG.md
         fill_template "[repo-url or local path]" "$project_path" carol/SPRINT-LOG.md
     fi
-
-    if [ -f "carol/config.yml" ]; then
-        fill_template "[PROJECT_NAME]" "$project_name" carol/config.yml
-        fill_template "[PROJECT_PATH]" "$project_path" carol/config.yml
-        fill_template "[DATE]" "$date" carol/config.yml
-    fi
 }
 
 synth_claude_md() {
@@ -326,11 +320,6 @@ cmd_init() {
         notice "SPRINT-LOG.md restored from backup"
     elif [ -f "$CAROL_ROOT/templates/SPRINT-LOG.md" ]; then
         cp "$CAROL_ROOT/templates/SPRINT-LOG.md" carol/SPRINT-LOG.md
-    fi
-
-    # Copy config.yml template
-    if [ -f "$CAROL_ROOT/templates/config.yml" ]; then
-        cp "$CAROL_ROOT/templates/config.yml" carol/config.yml
     fi
 
     symlink_carol_assets
