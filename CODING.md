@@ -864,7 +864,7 @@ A translation unit (`.cpp`) should include only what its declarations require.
 ## TEMPLATE, CONSTEXPR, AND TRANSLATION UNIT PLACEMENT (MANDATORY)
 
 Applies to modular C++17 libraries of any size (JUCE-scale, JAM/KANJUT/CIUM). This
-section is the single source for file placement. LANGUAGE.md refers to it.
+section is the single source for file placement.
 
 ARCHITECT's ruling, verbatim:
 

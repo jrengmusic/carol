@@ -1,16 +1,7 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { getGuardedCommand, getShellDenial } from '../claude/hooks/saw-gate.mjs';
 
-const LLAMA_HOST = '127.0.0.1';
-const LLAMA_PORT = 9931;
-const LLAMA_URL = `http://${LLAMA_HOST}:${LLAMA_PORT}`;
-const LLAMA_MODELS_MAX = '1';
-const LLAMA_READY_ATTEMPTS = 50;
-const LLAMA_READY_INTERVAL_MS = 200;
-const HEALTH_TIMEOUT_MS = 2000;
 const DEFAULT_JOB_TIMEOUT_MS = 300000;
 const MAX_OUTPUT_BYTES = 262144;
 const DEFAULT_TAIL_CHARS = 16000;
@@ -25,41 +16,7 @@ function appendCapped(current, chunk) {
   return combined.slice(combined.length - MAX_OUTPUT_BYTES);
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = HEALTH_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, { signal: controller.signal });
-    const text = await res.text();
-    let json = null;
-    try {
-      json = JSON.parse(text);
-    } catch {}
-    return { ok: res.ok, status: res.status, json, text };
-  } catch {
-    return { ok: false, status: 0, json: null, text: '' };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 export const LOCAL_RUNNER_TOOLS = [
-  {
-    name: 'llama_status',
-    description: 'Check local llama.cpp server health and loaded models on 127.0.0.1:9931.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true }
-  },
-  {
-    name: 'llama_start',
-    description: 'Start the single warm llama.cpp server using ~/.carol/local/models-preset.ini if not already running.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
-  },
-  {
-    name: 'llama_stop',
-    description: 'Stop the llama.cpp server if started by amplifier.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false }
-  },
   {
     name: 'housekeeper_start',
     description: 'Start one async housekeeper run in any directory (defaults to active project). Returns jobId immediately.',
@@ -119,8 +76,6 @@ export class LocalRunner {
   constructor(carolDir, resolveRwDir) {
     this.carolDir = carolDir;
     this.resolveRwDir = resolveRwDir;
-    this.llamaProc = null;
-    this.llamaStderr = '';
     this.jobs = new Map();
     this.activeJobId = null;
     this.latestJobId = null;
@@ -128,12 +83,6 @@ export class LocalRunner {
 
   async callTool(name, args = {}) {
     switch (name) {
-      case 'llama_status':
-        return this.wrapJson(await this.llamaStatus());
-      case 'llama_start':
-        return this.wrapJson(await this.llamaStart());
-      case 'llama_stop':
-        return this.wrapJson(this.llamaStop());
       case 'housekeeper_start':
         return this.wrapJson(this.housekeeperStart(args));
       case 'housekeeper_status':
@@ -153,80 +102,6 @@ export class LocalRunner {
       structuredContent: payload,
       isError: false
     };
-  }
-
-  async llamaStatus() {
-    const health = await fetchJsonWithTimeout(`${LLAMA_URL}/health`);
-    const models = health.ok ? await fetchJsonWithTimeout(`${LLAMA_URL}/v1/models`) : null;
-    return {
-      running: health.ok,
-      url: LLAMA_URL,
-      ownedByAmplifier: Boolean(this.llamaProc && !this.llamaProc.killed),
-      pid: this.llamaProc?.pid || null,
-      health: health.json || health.text || null,
-      models: models?.json?.data?.map((m) => m.id) || []
-    };
-  }
-
-  async llamaStart() {
-    const current = await this.llamaStatus();
-    if (current.running) {
-      return { status: 'already_running', url: LLAMA_URL, models: current.models };
-    }
-
-    const modelsDir = path.join(this.carolDir, 'local', 'models');
-    const presetFile = path.join(this.carolDir, 'local', 'models-preset.ini');
-    if (!fs.existsSync(modelsDir) || !fs.existsSync(presetFile)) {
-      throw new Error(`Missing llama config: expected ${modelsDir} and ${presetFile}`);
-    }
-
-    this.llamaStderr = '';
-    const proc = spawn(
-      'llama',
-      [
-        'serve',
-        '--models-dir', modelsDir,
-        '--models-preset', presetFile,
-        '--models-max', LLAMA_MODELS_MAX,
-        '--host', LLAMA_HOST,
-        '--port', String(LLAMA_PORT)
-      ],
-      { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true }
-    );
-    this.llamaProc = proc;
-    proc.stderr.on('data', (d) => {
-      this.llamaStderr = appendCapped(this.llamaStderr, d.toString('utf8'));
-    });
-    proc.on('exit', () => {
-      if (this.llamaProc === proc) {
-        this.llamaProc = null;
-      }
-    });
-
-    for (let i = 0; i < LLAMA_READY_ATTEMPTS; i++) {
-      const check = await fetchJsonWithTimeout(`${LLAMA_URL}/health`, 1000);
-      if (check.ok) {
-        return { status: 'started', url: LLAMA_URL, pid: proc.pid };
-      }
-      if (!this.llamaProc) {
-        throw new Error(`llama serve exited early: ${this.llamaStderr.trim()}`);
-      }
-      await new Promise((r) => setTimeout(r, LLAMA_READY_INTERVAL_MS));
-    }
-
-    throw new Error(`llama serve did not become healthy on ${LLAMA_URL}`);
-  }
-
-  llamaStop() {
-    if (!this.llamaProc) {
-      return { stopped: false, reason: 'No llama server owned by amplifier' };
-    }
-    const pid = this.llamaProc.pid;
-    try {
-      this.llamaProc.kill('SIGTERM');
-    } catch {}
-    this.llamaProc = null;
-    return { stopped: true, pid };
   }
 
   housekeeperStart(args) {
@@ -422,6 +297,5 @@ export class LocalRunner {
       }
     }
     this.activeJobId = null;
-    this.llamaStop();
   }
 }

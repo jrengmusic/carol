@@ -12,7 +12,7 @@ Deterministic local-model worker served by `caroline --mcp`. Runs identically ac
 
 ## Scope and Ownership
 
-1. **UMI framework discovery (`preset: "housekeeper"`):** Owns `jam/user-modules-info.md` via `query`, `indexPath`, and `playbookPath`.
+1. **UMI framework discovery (`preset: "housekeeper"`):** Owns `jam/user-modules-index.md` via `query`, `indexPath`, and `playbookPath`.
 2. **Project and reference exploration (`preset: "housekeeper"`):** Explores the current project or reference projects via `directory` and `query` (omitting `indexPath`).
 3. **Batched broad-scope extraction (`preset: "housekeeper-fast"`):** Extracts verbatim classes, bases, overrides, types, flags, and signatures across 3 or more files in 4–5 slice batches.
 4. **Post-audit Doxygen pass (`templateName: "doxygen"`):** Writes header Doxygen blocks via atomic `saw patch` and runs the configured hygiene command.

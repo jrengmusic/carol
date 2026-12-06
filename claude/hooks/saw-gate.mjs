@@ -1,4 +1,4 @@
-const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'jq', 'cat', 'bat', 'head', 'tail', 'cut', 'wc', 'sort', 'diff', 'saw']
+const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'find', 'fd', 'jq', 'cat', 'bat', 'head', 'tail', 'cut', 'wc', 'sort', 'diff', 'saw']
 const SCRIPT_TOOLS = ['python', 'python3', 'lua', 'luajit']
 const SUBAGENT_TOOLS = [...SESSION_TOOLS, ...SCRIPT_TOOLS, 'perl', 'ruby', 'node']
 
@@ -33,6 +33,7 @@ const SAW_ROWS = [
   [['sed', 'gsed', 'Edit'], '["replace", "<find>", "<with>", "<path>"], then "--apply", "--expect", "<N>" (also ["lines", ...] and ["patch"])'],
   [['awk', 'gawk', 'mawk', 'nawk', 'cut'], '["fields", "<spec>", "<path>"]'],
   [['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack'], '["find", "<pattern>", "<path>"] ("-r" for regex)'],
+  [['find', 'fd'], '["find", "--files", "<path>"] ("--max-depth", "--type", "--include", "--exclude")'],
   [['jq'], '["json", "<filter>", "<file>"]'],
   [['cat', 'bat'], '["page", "<path>"]'],
   [['head'], '["page", "-r", ":<N>", "<path>"]'],

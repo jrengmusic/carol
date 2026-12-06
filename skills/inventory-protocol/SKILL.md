@@ -49,7 +49,7 @@ Discovery follows Housekeeper's **Small-Slice Loop** and **Batched Scope Extract
 
 1. Read the CONTRACT: `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, `~/.carol/NAMES.md`.
 2. **Framework modules (Housekeeper UMI loop):** For JAM objectives, call `mcp__caroline__run` (`housekeeper` skill, `preset: "housekeeper"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) in focused per-concern slices before reading `jam_core` or any JAM module headers.
-   - Hooks deny direct reads of `user-modules-info.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-info.md` exclusively.
+   - Hooks deny direct reads of `user-modules-index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-index.md` exclusively.
    - Read the core module header (`jam_core.h` / `kuassa_core.h`), core Identifier vocabulary (`cast/core.md`), and only the shortlisted module headers, Doxygen XML, and `ling` AST (`findReferences` / `impact`) for Layers 2-5.
 3. **Other touched framework modules & JUCE:** Read each shortlisted module and JUCE (the building block below the framework, CODING.md "Use the framework API fully").
 4. **Current working project (Housekeeper Project Explorer loop):** Call `mcp__caroline__run` (`housekeeper` skill, `directory: <current project>`, `preset: "housekeeper"`, `query` — omit `indexPath`) in focused per-concern slices to shortlist relevant symbols, files, and member lines from `{project_root}/docs/xml/index.xml` under closed-enum GBNF (`minItems: 1`) before reading project headers or running `ling`.
@@ -137,4 +137,4 @@ A need with no API.
 - **CONDUCTOR** runs Housekeeper (`mcp__caroline__run`) per the `housekeeper` skill across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR consumes the returned JSON/report and validates shortlisted citations at exact `file:line`.
 - **CONDUCTOR** quotes the rows of each step in its Engineer delegation. Step validation checks the code against those rows.
 - **Auditor** builds its own inventory with this protocol, before it reads the PLAN inventory or the code. Then it compares the two (auditor.md, Framework Inventory).
-- **Hook enforcement** denies direct reads of `user-modules-info.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-info.md` exclusively.
+- **Hook enforcement** denies direct reads of `user-modules-index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-index.md` exclusively.

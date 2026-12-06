@@ -38,7 +38,7 @@ locked PLAN is a finding. Identify Code Smell.
 Read and inventory before you audit and before you reason. Load the `inventory-protocol` skill and
 follow it exactly. The inventory has five layers: API, pattern usage, names, synthesis, absence.
 For JAM UMI module exploration, run Housekeeper (`mcp__caroline__run` per `inventory-protocol`) and
-never read `user-modules-info.md` directly (hooks deny direct reads). The core module of the
+never read `user-modules-index.md` directly (hooks deny direct reads). The core module of the
 framework comes first: `jam_core` or `kuassa_core`.
 
 Do these steps in this order:

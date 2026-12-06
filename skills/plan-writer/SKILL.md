@@ -24,7 +24,7 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 ## Steps
 
 1. **Read the RFC** at the project root (`RFC.md` or `RFC-[objective].md`). It is optional. Skip it when ARCHITECT says "no RFC". If it is present and ARCHITECT did not say "no RFC", consume it. If it is absent, take the objective from ARCHITECT's prompt. Never invent an RFC. Never block on a missing one.
-2. **Read the CONTRACT documents** that the objective touches: `~/.carol/MANIFESTO.md` (BLESSED), `~/.carol/NAMES.md` (lexicon, identifiers), `~/.carol/CODING.md` (coding standards), `~/.carol/LANGUAGE.md` (language and framework adaptations).
+2. **Read the CONTRACT documents** that the objective touches: `~/.carol/MANIFESTO.md` (BLESSED), `~/.carol/NAMES.md` (lexicon, identifiers), `~/.carol/CODING.md` (coding standards).
 3. **Read SPEC.md** if it exists. The plan must align with it.
 4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, run Housekeeper (`mcp__caroline__run` with `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its five layers: API, pattern usage, names, synthesis, absence. The plan commits to use the inventoried API and the established patterns to their fullest extent.
 5. **Write `PLAN-[objective].md`** at the project root, in the format below.
@@ -37,13 +37,9 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 **RFC:** [RFC filename, or "none — objective from ARCHITECT prompt"]
 **Date:** YYYY-MM-DD
 **BLESSED Compliance:** verified
-**Language Constraints:** [language/framework from LANGUAGE.md, e.g. "Go / Bubbletea"]
 
 ## Overview
 [1-3 sentences — what this plan achieves]
-
-## Language / Framework Constraints
-[Relevant LANGUAGE.md adaptations that affect this plan — BLESSED overrides, framework limitations, accepted violations]
 
 ## Framework Inventory
 [The five tables of the inventory-protocol skill, in its order: API, Pattern usage, Names, Synthesis, Absence. Each row cites file:line or compound XML, and names the step that uses it.]
@@ -67,7 +63,6 @@ runtime report (or after the final code step and one verification build, under e
 
 ## BLESSED Alignment
 - [How each BLESSED principle is satisfied]
-- [Where LANGUAGE.md overrides apply and why]
 
 ## Risks / Open Questions
 - [Anything that needs ARCHITECT decision. Closed before approval: a locked plan has none.]

@@ -336,6 +336,7 @@ sorts, diffs, parses JSON, writes, and edits text files. Its name is not a typo 
 | Need | Verb (pass as `arguments` to `run`) |
 |---|---|
 | Search text | `find <literal> <path>` (`-r` for regex) |
+| List files | `find --files <path>` (`--max-depth`, `--type`, `--include`) |
 | Exact lines | `excerpt <path>:<A>-<B>`, or `excerpt "<path> ~ <literal>"` |
 | Read a file | `page <path>` (`-r` for a range) |
 | JSON | `json <filter> <file>` |
@@ -370,7 +371,7 @@ syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/
 
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of the hooks in `claude/hooks/register.js`,
 `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
-session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `jq`, `cat`,
+session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`,
 `bat`, `head`, `tail`, `cut`, `wc`, `sort`, `diff`, `perl -i`, `perl -n`, `python -c`, `node -e`,
 and a `>` or `tee` into a project file, also in a Monitor command. `tail -f` stays: saw has no
 follow mode. A subagent also loses `python`, `perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main

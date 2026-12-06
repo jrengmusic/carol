@@ -38,6 +38,8 @@ export default [
   { name: 'rg glob header denied', prompts: ['hello'], tool: 'Bash', command: "rg getBounds -g '*.h'", expect: 'deny' },
   { name: 'grep on header path denied', prompts: ['hello'], tool: 'Bash', command: 'grep -n getBounds Source/Main.h', expect: 'deny' },
   { name: 'find xargs grep mm denied', prompts: ['hello'], tool: 'Bash', command: "find . -name '*.mm' | xargs grep -n getBounds", expect: 'deny' },
+  { name: 'find files denied', prompts: ['hello'], tool: 'Bash', command: 'find . -maxdepth 3 -type f', expect: 'deny' },
+  { name: 'fd files denied', prompts: ['hello'], tool: 'Bash', command: 'fd -e md .', expect: 'deny' },
   { name: 'subagent grep on cpp denied', prompts: ['hello'], subagent: true, subagentType: 'Librarian', tool: 'Bash', command: 'grep -n x a.cpp', expect: 'deny' },
   { name: 'grep string literal in cpp denied', prompts: ['hello'], tool: 'Bash', command: "grep -n '\"Error: x' Source/Main.cpp", expect: 'deny' },
   { name: 'grep directive in cpp denied', prompts: ['hello'], tool: 'Bash', command: "grep -n '#include' Source/Main.cpp", expect: 'deny' },

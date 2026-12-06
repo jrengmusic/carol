@@ -9,7 +9,6 @@ const CONTRACT_FILES = [
   { src: 'MANIFESTO.md', dst: 'contract/MANIFESTO.md', summary: 'BLESSED engineering principles.' },
   { src: 'CODING.md', dst: 'contract/CODING.md', summary: 'Code contract and C++17/JUCE rules.' },
   { src: 'NAMES.md', dst: 'contract/NAMES.md', summary: 'Naming contract and Rule -1 checks.' },
-  { src: 'LANGUAGE.md', dst: 'contract/LANGUAGE.md', summary: 'Language and framework adaptations.' },
   { src: 'ODE.md', dst: 'contract/ODE.md', summary: 'ODE to Joy problem-reframing protocol.' }
 ];
 

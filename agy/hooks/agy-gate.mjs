@@ -33,7 +33,6 @@ const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT'
 const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
-const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
 const CAROLINE_SERVER_PATTERN = /^(?:carol_)?caroline$/
 const SAW_MCP_TOOL = 'carol_saw'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
@@ -390,14 +389,6 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     if (WHATDBG_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
-    if (WORKER_SERVER_PATTERN.test(serverName)) {
-      const targetRole = String(args.Arguments?.role || '').toLowerCase()
-      if (!isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
-        return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
-      }
-      const denial = !isSubagent && role === DEFAULT_ROLE ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
-      if (denial !== undefined) return { decision: 'deny', reason: denial }
-    }
     if (CAROLINE_SERVER_PATTERN.test(serverName)) {
       const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, !isSubagent && role === DEFAULT_ROLE)
       if (denial !== undefined) return { decision: 'deny', reason: denial }
@@ -444,9 +435,6 @@ function handlePostToolUse(sprintGate, payload, state) {
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const paths = sprintGate.getReadPaths(args.Arguments?.arguments ?? []).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
       removeBriefPaths(sprintGate, payload, state, paths)
-    } else if (isConductorSession() && WORKER_SERVER_PATTERN.test(serverName)) {
-      const targetRole = String(args.Arguments?.role || '').toLowerCase()
-      if (targetRole === AUDITOR_AGENT) addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
     } else if (isConductorSession() && CAROLINE_SERVER_PATTERN.test(serverName)) {
       const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
