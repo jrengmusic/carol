@@ -167,14 +167,6 @@ test('/stop disarms no gate', async () => {
   await carol.close()
 })
 
-test('answer shape "worth noting": Stop blocked', async () => {
-  const carol = await makeCarol({ rootAgent: 'machinist', lastAssistantMessage: 'Fixed. Worth noting: the cache is cold.' })
-  await carol.prompt('hello')
-  await carol.stop()
-  expect(carol.synthetics.length).toBe(1)
-  await carol.close()
-})
-
 test('caroline slices: batch over 6 denied, 5 slices with housekeeper-fast allowed', async () => {
   const carol = await makeCarol()
   const makeSlices = (count) => Array.from({ length: count }, (_, i) => ({ slice: 's' + i, instruction: 'x', steps: [] }))

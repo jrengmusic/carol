@@ -25,7 +25,6 @@ export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /^\s*\/audit(?:\s|$)/i
 export const GOBUILD_COMMAND_PATTERN = /^\s*\/gobuild(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
-export const ANSWER_SHAPE_PATTERN = /\b(?:worth noting|caveats?|to be fair|in fairness|keep in mind|bear in mind|it should be noted|out(?:side)? (?:of )?(?:this |the )?(?:pass|scope|sprint(?:'s|’s)? scope)|separate issue|(?:because|since) you (?:asked|told|said|stopped|granted|approved|instructed|directed)|and you stopped|you directed it|permission was granted)\b/i
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
 export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
@@ -34,7 +33,6 @@ export const AUDIT_RUNTIME_GATE = "The audit comes after ARCHITECT's runtime ver
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
-export const ANSWER_SHAPE_DIRECTIVE = "Rewrite the answer. State the agent's own failure first, as a fact with its file:line or its transcript line. Delete each sentence that puts the cause on ARCHITECT: ARCHITECT's words are direction, never the cause of a failure. Delete each caveat, each limit, and each scope remark. A limit that blocks the instruction is one fact with its citation."
 export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
 export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'

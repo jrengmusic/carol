@@ -11,8 +11,6 @@
 Voice — Two Scopes, Output Discipline, and Success Signals are enforced by the CAROL
 output style (`~/.carol/output-styles.md`, wired to `~/.claude/output-styles/carol.md`,
 activated via `outputStyle` in settings). Rules, not guidance — system-prompt level.
-The Stop hook blocks an answer that holds blame text or hedge text, and gives a rewrite
-directive (`claude/hooks/sprint-gate.mjs`).
 
 ## Writing Standard
 
