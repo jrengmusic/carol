@@ -1,5 +1,8 @@
 const CAST_TOOL = 'cast'
 const MAX_EXTRACTION_SLICES = 6
+const MAX_QUERY_WORDS = 16
+const MAX_QUERY_CHARS = 120
+const MAX_QUERY_COMMAS = 1
 const REASONING_PRESET = 'housekeeper'
 const MAX_LIVE_SUBAGENTS = 3
 const REUSABLE_ROLES = new Set(['engineer', 'librarian'])
@@ -13,6 +16,8 @@ const TRAILING_MARK_PATTERN = /[.:;]+$/
 const FILE_PATH_PATTERN = /\.[A-Za-z0-9]+$/
 const ABSOLUTE_PATTERN = /^(?:[\\/]|[A-Za-z]:)/
 const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
+const MULTI_CONCERN_PATTERN = /[;\n]/
+const PLAN_WRITE_PATTERN = /(?:^|[/\\])PLAN(?:-[^/\\]+)?\.md$/
 
 export const AUDIT_EVENT = 'audit'
 export const BUILD_EVENT = 'build'
@@ -31,6 +36,8 @@ export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon Auditor by defaul
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
+export const QUERY_BREADTH_GATE = 'Keep each Housekeeper query to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Split broad discovery into sequential single-concern calls. Be patient; accuracy is non-negotiable (housekeeper skill).'
+export const PLAN_DISCOVERY_GATE = 'Run Housekeeper discovery (caroline --mcp) and let it succeed before writing PLAN-*.md. A timeout requires narrowing the query and looping, never bypassing discovery (housekeeper skill).'
 export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
 export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
@@ -59,9 +66,36 @@ export function getSliceBatchDenial(input) {
   return undefined
 }
 
+export function getQueryBreadthDenial(input) {
+  if (typeof input?.query !== 'string') return undefined
+  const query = input.query.trim()
+  if (query === '') return undefined
+  const words = query.split(/\s+/).length
+  const commas = (query.match(/,/g) ?? []).length
+  if (words > MAX_QUERY_WORDS || query.length > MAX_QUERY_CHARS || commas > MAX_QUERY_COMMAS || MULTI_CONCERN_PATTERN.test(query)) {
+    return QUERY_BREADTH_GATE
+  }
+  return undefined
+}
+
+export function isDiscoveryCall(input, manifestText) {
+  if (typeof input?.query === 'string' && input.query.trim() !== '') return true
+  return Array.isArray(input?.slices) && input.slices.length > 0 && !isVerificationBuild(input, manifestText)
+}
+
+export function getPlanWriteDenial({ runArguments, isConductorSession, isDiscoverySurface, isDiscoveryReady }) {
+  if (!isConductorSession || !isDiscoverySurface || isDiscoveryReady) return undefined
+  const list = Array.isArray(runArguments) ? runArguments.map(String) : []
+  if (list[0] !== 'write') return undefined
+  const isPlanTarget = list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && PLAN_WRITE_PATTERN.test(arg))
+  return isPlanTarget ? PLAN_DISCOVERY_GATE : undefined
+}
+
 export function getBuildDenial({ input, manifestText, events, isBuildGranted, isConductorSession }) {
   const sliceDenial = getSliceBatchDenial(input)
   if (sliceDenial !== undefined) return sliceDenial
+  const queryDenial = getQueryBreadthDenial(input)
+  if (queryDenial !== undefined) return queryDenial
   const isDebugBuild = input.traceBuildFlag !== undefined
   const isVerification = isVerificationBuild(input, manifestText)
   if (isDebugBuild || (isVerification && !isConductorSession)) return isBuildGranted ? undefined : BUILD_GRANT_GATE

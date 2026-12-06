@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import {
   LING_MANIFEST,
+  USER_MODULES_INDEX_MANIFEST,
   getGuardedCommand,
   getReadDenial,
   getRunDenial,
@@ -21,10 +22,12 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getPlanWriteDenial,
   getReadPaths,
   getSprintEvents,
   getSprintWith,
   getSubagentReuseDenial,
+  isDiscoveryCall,
   isVerificationBuild,
 } from './sprint-gate.mjs'
 
@@ -95,7 +98,7 @@ const isAuditInstructed = atom({ plugin: 'carol', key: 'isAuditInstructed' }, fa
 const sprint = atom({ plugin: 'carol', key: 'sprint' }, EMPTY_SPRINT)
 const unreadBriefPaths = atom({ plugin: 'carol', key: 'unreadBriefPaths' }, [])
 const liveSubagents = atom({ plugin: 'carol', key: 'liveSubagents' }, { logMs: 0, agents: [] })
-
+const isDiscoveryReady = atom({ plugin: 'carol', key: 'isDiscoveryReady' }, false)
 
 async function readLiveSubagents($) {
   const logMs = await getSprintLogMs($)
@@ -216,6 +219,11 @@ async function isLingActive($) {
   return $.fs.exists((await $.session.cwd()) + '/' + LING_MANIFEST)
 }
 
+async function isDiscoverySurface($) {
+  const directory = await $.session.cwd()
+  return (await $.fs.exists(directory + '/' + LING_MANIFEST)) || (await $.fs.exists(directory + '/' + USER_MODULES_INDEX_MANIFEST))
+}
+
 async function getSprintLogMs($, directory) {
   const sprintLog = directory + '/' + SPRINT_LOG
   return (await $.fs.exists(sprintLog)) ? (await $.fs.stat(sprintLog)).mtimeMs : 0
@@ -298,7 +306,10 @@ export function register(on) {
       await update($, isAuditInstructed, () => AUDIT_COMMAND_PATTERN.test(e.text))
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
-      if (GOPLAN_COMMAND_PATTERN.test(e.text)) await update($, isCompactArmed, () => true)
+      if (GOPLAN_COMMAND_PATTERN.test(e.text)) {
+        await update($, isCompactArmed, () => true)
+        await update($, isDiscoveryReady, () => false)
+      }
       await update($, isCompactPending, () => false)
     }
     return next(e)
@@ -393,7 +404,15 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: CAROLINE_RUN_TOOL }, async ($, e, next) => {
-    return (await getBuildVerdict($, e)) ?? next(e)
+    const verdict = await getBuildVerdict($, e)
+    if (verdict !== undefined) return verdict
+    const outcome = await next(e)
+    if (outcome.isError !== true && (await isConductorSession($, e.agentId))) {
+      const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
+      const manifestText = manifest !== '' && (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
+      if (isDiscoveryCall(e, manifestText)) await update($, isDiscoveryReady, () => true)
+    }
+    return outcome
   }).catch(failClosed)
 
   on('agent.report', async ($, e, next) => {
@@ -432,6 +451,13 @@ export function register(on) {
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
     const denial = getRunDenial(e.arguments ?? [], e.agentId !== undefined, await canApply($, e.agentId), await isLingActive($))
     if (denial !== undefined) return { deny: denial }
+    const planDenial = getPlanWriteDenial({
+      runArguments: e.arguments ?? [],
+      isConductorSession: await isConductorSession($, e.agentId),
+      isDiscoverySurface: await isDiscoverySurface($),
+      isDiscoveryReady: await read($, isDiscoveryReady),
+    })
+    if (planDenial !== undefined) return { deny: planDenial }
     const outcome = await next(e)
     if (e.agentId === undefined && outcome.isError !== true) await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
     return outcome

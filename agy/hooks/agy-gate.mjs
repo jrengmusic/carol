@@ -13,6 +13,7 @@ const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
+const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = path.join('commands', 'truth.md')
@@ -83,7 +84,8 @@ function makeState(sprintGate) {
     isSprintLogInjected: false,
     sprint: sprintGate.EMPTY_SPRINT,
     unreadBriefPaths: [],
-    briefStepIndex: -1
+    briefStepIndex: -1,
+    isDiscoveryReady: false
   }
 }
 
@@ -258,6 +260,11 @@ function isLingActive(gate, payload) {
   return cwd !== '' && fs.existsSync(path.join(cwd, gate.LING_MANIFEST))
 }
 
+function isDiscoverySurface(gate, payload) {
+  const cwd = getWorkspaceDirectory(payload)
+  return cwd !== '' && (fs.existsSync(path.join(cwd, gate.LING_MANIFEST)) || fs.existsSync(path.join(cwd, gate.USER_MODULES_INDEX_MANIFEST)))
+}
+
 async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
   const userInput = String(payload.lastUserInput || '')
   const isNewUserInput = Boolean(userInput && userInput !== state.lastUserInput)
@@ -270,6 +277,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
+    if (GOPLAN_COMMAND_PATTERN.test(userInput)) state.isDiscoveryReady = false
     state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
     state.isAuditInstructed = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
     isStateDirty = true
@@ -398,6 +406,13 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       const runArguments = args.Arguments?.arguments ?? []
       const denial = gate.getRunDenial(runArguments, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
+      const planDenial = sprintGate.getPlanWriteDenial({
+        runArguments,
+        isConductorSession: !isSubagent && role === DEFAULT_ROLE,
+        isDiscoverySurface: isDiscoverySurface(gate, payload),
+        isDiscoveryReady: state.isDiscoveryReady
+      })
+      if (planDenial !== undefined) return { decision: 'deny', reason: planDenial }
     }
     return { decision: 'allow' }
   }
@@ -437,6 +452,10 @@ function handlePostToolUse(sprintGate, payload, state) {
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
       if (sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
+      if (sprintGate.isDiscoveryCall(input, manifestText)) {
+        state.isDiscoveryReady = true
+        saveState(payload.conversationId, state)
+      }
     }
   }
 

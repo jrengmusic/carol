@@ -220,3 +220,40 @@ test('subagent model gate: omitted or matching tier allowed, mismatch denied', (
   expect(getSubagentModelDenial('inherit', 'inherit')).toBeUndefined()
   expect(getSubagentModelDenial('inherit', 'flash')).toBe(SUBAGENT_MODEL_GATE + ' inherit')
 })
+
+test('caroline query breadth: one-shot multi-concern query denied, narrow single-concern query allowed', async () => {
+  const carol = await makeCarol()
+  const broadList = 'Consolidate UTF-8, UTF-16, ASCII, Base64, Hex, Percent, Unicode, and Binary codecs under jam::Codec'
+  const semicolon = 'Find UTF-8 helpers; also inspect UnicodeProperty case folding'
+  const narrow = 'UTF-8 byte to codepoint encoding and validation'
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', query: broadList })).toBe('deny')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', query: semicolon })).toBe('deny')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper', query: narrow })).toBe('allow')
+  await carol.close()
+})
+
+test('user-modules-index.md direct read denied via read and saw_run', async () => {
+  const carol = await makeCarol()
+  const indexPath = carol.work + '/user-modules-index.md'
+  expect(await carol.callTool('read', { path: indexPath })).toBe('deny')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', 'user-modules-index.md'] })).toBe('deny')
+  await carol.close()
+})
+
+test('PLAN-*.md write requires succeeded Housekeeper discovery on discovery surface and resets on /goplan', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  writeFileSync(path.join(carol.work, 'user-modules-index.md'), '# index\n')
+  const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
+  const writeOther = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'README.md'] }
+  const discovery = { directory: carol.work, preset: 'housekeeper', query: 'UTF-8 codec API' }
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  expect(await carol.callTool('saw_run', writeOther)).toBe('allow')
+  expect(await carol.callTool('caroline_run', discovery)).toBe('allow')
+  await carol.finishTool('caroline_run', { input: discovery, status: 'error' })
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await carol.finishTool('caroline_run', { input: discovery, status: COMPLETED })
+  expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
+  await carol.prompt('/goplan')
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await carol.close()
+})

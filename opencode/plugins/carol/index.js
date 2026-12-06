@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { LING_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { LING_MANIFEST, USER_MODULES_INDEX_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   AUDIT_COMMAND_PATTERN,
@@ -15,10 +15,12 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getPlanWriteDenial,
   getReadPaths,
   getSprintEvents,
   getSprintWith,
   getSubagentReuseDenial,
+  isDiscoveryCall,
   isVerificationBuild,
 } from '../../../claude/hooks/sprint-gate.mjs'
 import {
@@ -70,7 +72,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStarted: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -113,6 +115,11 @@ export default {
 
     function isLingActive(session) {
       return existsSync(path.join(getSessionDirectory(session), LING_MANIFEST))
+    }
+
+    function isDiscoverySurface(session) {
+      const directory = getSessionDirectory(session)
+      return existsSync(path.join(directory, LING_MANIFEST)) || existsSync(path.join(directory, USER_MODULES_INDEX_MANIFEST))
     }
 
     function getSprintLogMs(session) {
@@ -241,7 +248,15 @@ export default {
 
     async function getRunDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getRunDenial(event.input?.arguments ?? [], session.parentID !== undefined, canApply(event, session), isLingActive(session))
+      const runArguments = event.input?.arguments ?? []
+      const denial = getRunDenial(runArguments, session.parentID !== undefined, canApply(event, session), isLingActive(session))
+      if (denial !== undefined) return denial
+      return getPlanWriteDenial({
+        runArguments,
+        isConductorSession: session.parentID === undefined && getRole(session) === DEFAULT_ROLE,
+        isDiscoverySurface: isDiscoverySurface(session),
+        isDiscoveryReady: getState(session.id).isDiscoveryReady,
+      })
     }
 
     async function getReadDenialFor(event) {
@@ -290,11 +305,22 @@ export default {
       if (childID && role) upsertLiveSubagent(session, childID, role, false)
     }
 
+    async function onCarolineFinished(event) {
+      if (event.status !== COMPLETED_STATUS) return
+      const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
+      if (getRole(rootSession) !== DEFAULT_ROLE) return
+      const input = event.input ?? {}
+      const manifest = input.manifest === undefined ? '' : getAbsolutePath(input.directory, input.manifest)
+      const manifestText = manifest !== '' && existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
+      if (isDiscoveryCall(input, manifestText)) getState(rootSession.id).isDiscoveryReady = true
+    }
+
     const finishes = {
       [QUESTION_TOOL]: onQuestionFinished,
       [READ_TOOL]: onReadFinished,
       [SAW_TOOL]: onRunFinished,
       [SUBAGENT_TOOL]: onSubagentFinished,
+      [CAROLINE_TOOL]: onCarolineFinished,
     }
 
     async function onStop(sessionID) {
@@ -369,7 +395,10 @@ export default {
       }
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
-      if (GOPLAN_COMMAND_PATTERN.test(text)) state.isCompactArmed = true
+      if (GOPLAN_COMMAND_PATTERN.test(text)) {
+        state.isCompactArmed = true
+        state.isDiscoveryReady = false
+      }
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
       if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
       state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, text)

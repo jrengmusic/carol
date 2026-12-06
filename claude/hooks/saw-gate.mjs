@@ -46,13 +46,14 @@ const SAW_ROWS = [
 ]
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
-const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-info\.md(?::\d+(?:-\d+)?)?$/
+const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-(?:info|index)\.md(?::\d+(?:-\d+)?)?$/
 const USER_MODULES_INFO_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
-export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md are denied. Use Housekeeper (mcp__caroline__run with query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md) instead.'
+export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md and user-modules-index.md are denied. Run Housekeeper (caroline --mcp with one focused query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md).'
 const SPRINT_LOG_PATTERN = /(?:^|[/\\])carol[/\\]SPRINT-LOG\.md$/
 export const SPRINT_LOG_READ_GATE = 'Direct whole-file reads of carol/SPRINT-LOG.md are denied (housekeeper skill). Read a line range with saw excerpt or run a housekeeper-fast slice.'
 export const LING_MANIFEST = 'project-info.md'
+export const USER_MODULES_INDEX_MANIFEST = 'user-modules-index.md'
 const CPP_EXTENSION_PATTERN = /^(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
 const GLOB_BRACE_PATTERN = /[{},]/
 const FOLDER_PATH_PATTERN = /(?:^|[\\/])(?:\.{1,2}|[^\\/.]+)[\\/]?$/

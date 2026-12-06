@@ -7,14 +7,14 @@ description: Deterministic local-model worker via caroline --mcp (configured in 
 
 Housekeeper runs on `caroline --mcp` using `~/.config/caroline/models.md`, `~/.config/caroline/presets.md`, and `~/.config/caroline/templates/`.
 
-## Core Discipline — Thorough Scope, Small Slices
+## Core Discipline — Patient, Thorough, Small Slices
 
-Read the full scope through Housekeeper. Never narrow scope by assumption or inference.
+Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper. Never narrow scope by assumption or inference.
 
 1. **Read thoroughly:** Broad objectives and mid-sprint pivots touch many SSOT files. Extract every affected file before you design or delegate.
 2. **Slice small:** Give each slice one concern or one file (`<= 2,500` prompt tokens). Run sequential batches until you cover the full scope.
-3. **Never one-shot broad scope:** Stuffing multiple files into one reasoning slice causes 180s MCP timeouts and drops symbols.
-4. **Never bypass Housekeeper:** Direct whole-file reads flood CONDUCTOR's context and trigger early compaction.
+3. **Never one-shot broad scope:** Keep each `query` to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Hooks deny broad queries.
+4. **Never bypass after a timeout:** If a call times out, check `caroline` `status`, narrow the query or slice, and loop. Never fall back to direct reads of `user-modules-info.md`, `user-modules-index.md`, or raw headers. Hooks deny direct UMI reads and block `PLAN-*.md` writes until Housekeeper discovery succeeds.
 5. **Respect the reliability boundary:** Use Housekeeper for closed-enum routing, verbatim extraction, and mechanical Doxygen. Never use Housekeeper for code auditing or violation hunting.
 6. **Repair at the right layer:** Wait for each batch to finish. Fix 1–2 line Doxygen prose slips directly via `saw`. Fix pipeline failures in `caroline` or its template.
 
@@ -22,7 +22,7 @@ Read the full scope through Housekeeper. Never narrow scope by assumption or inf
 
 1. **UMI Framework Discovery (`preset: "housekeeper"`):**
    - Pass `directory`, `preset: "housekeeper"`, `query`, `indexPath` (`/Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`), and `playbookPath` (`/Users/jreng/.carol/playbook/jam.md`).
-   - Run one focused query per capability. Hooks deny direct reads of `user-modules-info.md`.
+   - Run one focused query per capability. Hooks deny broad queries and direct reads of `user-modules-info.md` and `user-modules-index.md`.
 
 2. **Project and Reference Exploration (`preset: "housekeeper"`):**
    - Pass `directory` (current or reference project), `preset: "housekeeper"`, and `query`. Omit `indexPath`.
