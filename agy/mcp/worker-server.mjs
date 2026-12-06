@@ -22,7 +22,7 @@ const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
 const ROLE_MODELS = Object.freeze({
   engineer: 'gemini-4-neon-low',
-  librarian: 'gemini-4-hydrogen-medium',
+  librarian: 'gemini-4-neon-low',
   auditor: 'gemini-4-neon-medium',
 })
 

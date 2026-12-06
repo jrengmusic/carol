@@ -16,6 +16,10 @@ fi
 SEGMENTS=10
 DEFAULT_FILL_PERCENT=80
 DEFAULT_TERMINAL_WIDTH=120
+CACHE_CLIFF_SECONDS=600
+CACHE_COLD_SECONDS=1800
+CACHE_HIT_GOOD=75
+CACHE_HIT_WARN=40
 
 RESET=$'\033[0m'
 BOLD=$'\033[1m'
@@ -136,6 +140,10 @@ parsed=$(saw json -r --argjson divisor "$divisor" --argjson fill_percent "$fill_
     ($model | ascii_downcase) as $ml |
     (.context_window.used_percentage // 0 | tonumber) as $raw_pct |
     (.context_window.total_input_tokens // 0 | tonumber | floor) as $total_tokens |
+    (.context_window.total_output_tokens // 0 | tonumber | floor) as $total_out |
+    (.context_window.current_usage.input_tokens // 0 | tonumber | floor) as $cur_in |
+    (.context_window.current_usage.cache_read_input_tokens // 0 | tonumber | floor) as $cur_cr |
+    (if ($cur_in + $cur_cr) > 0 then ($cur_cr * 100 / ($cur_in + $cur_cr) | round) else "" end) as $cache_hit |
     (if $divisor > 0 and $total_tokens > 0 then [($total_tokens * 100 / $divisor), 100] | min
      else [0, ([$raw_pct, 100] | min)] | max end) as $pct_f |
     ($pct_f | round) as $pct |
@@ -151,7 +159,7 @@ parsed=$(saw json -r --argjson divisor "$divisor" --argjson fill_percent "$fill_
     (if .vcs.dirty then "*" else "" end) as $dirty |
     (.agent_state // "" | clean) as $state |
     (.terminal_width // 0 | tonumber | floor) as $cols |
-    [$sid, $model, $pct, $scaled, $agent, $rl[0], $rl[1], $rl[2], $wk[0], $wk[1], $wk[2], $branch, $dirty, $state, $cols][]
+    [$sid, $model, $pct, $scaled, $agent, $rl[0], $rl[1], $rl[2], $wk[0], $wk[1], $wk[2], $branch, $dirty, $state, $cols, ($total_tokens + $total_out), $cache_hit][]
 ' <<< "$data" 2>/dev/null)
 parsed="${parsed//$'\r'/}"
 
@@ -159,6 +167,7 @@ session_id="" model="" pct="" scaled="" agent=""
 rl_used="" rl_left="" rl_sec=""
 wk_used="" wk_left="" wk_sec=""
 branch="" dirty="" state="" cols=""
+total_activity="" cache_hit=""
 
 {
     IFS= read -r session_id
@@ -176,6 +185,8 @@ branch="" dirty="" state="" cols=""
     IFS= read -r dirty
     IFS= read -r state
     IFS= read -r cols
+    IFS= read -r total_activity
+    IFS= read -r cache_hit
 } <<< "$parsed"
 
 session_id=${session_id:-default}
@@ -218,6 +229,41 @@ rl_full=$q_full rl_full_w=$q_full_w rl_short=$q_short rl_short_w=$q_short_w
 render_quota "📅" "$wk_used" "$wk_left" "$wk_sec"
 wk_full=$q_full wk_full_w=$q_full_w wk_short=$q_short wk_short_w=$q_short_w
 
+cache_full="" cache_full_w=0 cache_short="" cache_short_w=0
+if [ -n "$cache_hit" ]; then
+    now_sec=$(date +%s)
+    cache_state_file="$CAROL_ROOT/.tmp/cache_agy_${session_id}.state"
+    prev_activity="" prev_epoch=""
+    if [ -f "$cache_state_file" ]; then
+        read -r prev_activity prev_epoch < "$cache_state_file" || true
+    fi
+    if [ "$total_activity" != "$prev_activity" ] || [ -z "$prev_epoch" ]; then
+        printf '%s %s\n' "$total_activity" "$now_sec" > "$cache_state_file"
+        idle_sec=0
+    else
+        idle_sec=$((now_sec - prev_epoch))
+        [ "$idle_sec" -lt 0 ] && idle_sec=0
+    fi
+    if [ "$cache_hit" -ge "$CACHE_HIT_GOOD" ]; then cache_clr="$COLOR_LOW"
+    elif [ "$cache_hit" -ge "$CACHE_HIT_WARN" ]; then cache_clr="$COLOR_HIGH"
+    else cache_clr="$COLOR_CRIT"
+    fi
+    cache_short="  ${DIM}⚡${RESET}${cache_clr}${cache_hit}%${RESET}"
+    cache_short_w=$((2 + 2 + ${#cache_hit} + 1))
+    idle_part="" idle_w=0
+    if [ "$idle_sec" -ge 60 ]; then
+        fmt_eta "$idle_sec"
+        if [ "$idle_sec" -ge "$CACHE_COLD_SECONDS" ]; then idle_clr="$COLOR_CRIT"
+        elif [ "$idle_sec" -ge "$CACHE_CLIFF_SECONDS" ]; then idle_clr="$COLOR_HIGH"
+        else idle_clr="$DIM"
+        fi
+        idle_part=" ${idle_clr}${_eta}${RESET}"
+        idle_w=$((1 + ${#_eta}))
+    fi
+    cache_full="${cache_short}${idle_part}"
+    cache_full_w=$((cache_short_w + idle_w))
+fi
+
 git_str="" git_w=0
 if [ -n "$branch" ]; then
     git_str="  ${GIT} ${branch}${dirty}${RESET}"
@@ -240,16 +286,16 @@ if [ -n "$model" ]; then
 fi
 
 t1_w=$((role_w + 2 + ctx_w))
-t2_w=$((t1_w + rl_short_w + wk_short_w))
-t3_w=$((t1_w + rl_full_w + wk_full_w))
-t4_w=$((ver_w + 2 + role_w + model_w + git_w + state_w + 2 + ctx_w + rl_full_w + wk_full_w))
+t2_w=$((t1_w + rl_short_w + wk_short_w + cache_short_w))
+t3_w=$((t1_w + rl_full_w + wk_full_w + cache_full_w))
+t4_w=$((ver_w + 2 + role_w + model_w + git_w + state_w + 2 + ctx_w + rl_full_w + wk_full_w + cache_full_w))
 
 if [ "$cols" -ge "$t4_w" ]; then
-    out="${ver_str}  ${role_str}${model_str}${git_str}${state_str}  ${ctx_str}${rl_full}${wk_full}"
+    out="${ver_str}  ${role_str}${model_str}${git_str}${state_str}  ${ctx_str}${rl_full}${wk_full}${cache_full}"
 elif [ "$cols" -ge "$t3_w" ]; then
-    out="${role_str}  ${ctx_str}${rl_full}${wk_full}"
+    out="${role_str}  ${ctx_str}${rl_full}${wk_full}${cache_full}"
 elif [ "$cols" -ge "$t2_w" ]; then
-    out="${role_str}  ${ctx_str}${rl_short}${wk_short}"
+    out="${role_str}  ${ctx_str}${rl_short}${wk_short}${cache_short}"
 else
     out="${role_str}  ${ctx_str}"
 fi

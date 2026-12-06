@@ -54,6 +54,8 @@ const SUMMARIES_DB = 'conversation_summaries.db'
 const DEFAULT_AGY_DIR = path.join(os.homedir(), '.gemini', 'antigravity-cli')
 const SQLITE_TIMEOUT_MS = 1000
 const READ_RANGE_FIELDS = ['StartLine', 'EndLine', 'offset', 'limit']
+const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol', 'agents')
+const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
 
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
@@ -131,6 +133,38 @@ async function getConversationMeta(payload) {
       isSubagent: Number(row.nesting_depth) > 0 || Boolean(row.parent_conversation_id),
       parentId: String(row.parent_conversation_id || '')
     }
+  } finally {
+    db.close()
+  }
+}
+
+function getExpectedAgyModel(targetRole) {
+  const filePath = path.join(AGY_PLUGIN_AGENTS_DIR, targetRole + '.md')
+  if (!fs.existsSync(filePath)) return undefined
+  const match = fs.readFileSync(filePath, 'utf8').match(FRONTMATTER_PATTERN)
+  return match ? match[0].match(MODEL_LINE_PATTERN)?.[1] : undefined
+}
+
+async function getLiveSubagents(payload) {
+  const conversationId = String(payload.conversationId || '')
+  const dbPath = payload.artifactDirectoryPath
+    ? path.resolve(payload.artifactDirectoryPath, '..', '..', SUMMARIES_DB)
+    : path.join(DEFAULT_AGY_DIR, SUMMARIES_DB)
+  if (!conversationId || !fs.existsSync(dbPath)) return []
+  const sprintLogMs = getSprintLogMs(getWorkspaceDirectory(payload))
+  const { DatabaseSync } = await import('node:sqlite')
+  const db = new DatabaseSync(dbPath, { readOnly: true, timeout: SQLITE_TIMEOUT_MS })
+  try {
+    const rows = db
+      .prepare('SELECT conversation_id, agent_name, not_fully_idle, last_modified_time FROM conversation_summaries WHERE parent_conversation_id = ? AND killed = 0')
+      .all(conversationId)
+    return rows
+      .filter((row) => sprintLogMs === 0 || Date.parse(String(row.last_modified_time || '')) >= sprintLogMs)
+      .map((row) => ({
+        id: String(row.conversation_id || ''),
+        role: String(row.agent_name || '').toLowerCase(),
+        busy: Number(row.not_fully_idle) > 0
+      }))
   } finally {
     db.close()
   }
@@ -324,6 +358,12 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     const targetRole = String(args.TypeName || '').toLowerCase()
     if (!meta.isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
       return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
+    }
+    const modelDenial = sprintGate.getSubagentModelDenial(getExpectedAgyModel(targetRole), String(args.Model || ''))
+    if (modelDenial !== undefined) return { decision: 'deny', reason: modelDenial }
+    if (!meta.isSubagent) {
+      const reuseDenial = sprintGate.getSubagentReuseDenial({ role: targetRole, liveSubagents: await getLiveSubagents(payload), isResume: false })
+      if (reuseDenial !== undefined) return { decision: 'deny', reason: reuseDenial }
     }
     const denial = !meta.isSubagent && role === DEFAULT_ROLE ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
     if (denial !== undefined) return { decision: 'deny', reason: denial }

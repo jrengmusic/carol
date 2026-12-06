@@ -20,6 +20,7 @@ import {
   getReadPaths,
   getSprintEvents,
   getSprintWith,
+  getSubagentReuseDenial,
   isRuntimeReportPending,
   isVerificationBuild,
 } from '../../../claude/hooks/sprint-gate.mjs'
@@ -73,7 +74,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -127,6 +128,21 @@ export default {
       return getSprintLogMs(session) > sinceMs
     }
 
+
+    function readLiveSubagents(session) {
+      const logMs = getSprintLogMs(session)
+      const current = getState(session.id).liveSubagents
+      return current.logMs === logMs ? current.agents : []
+    }
+
+    function upsertLiveSubagent(session, id, role, busy) {
+      if (!id) return
+      const logMs = getSprintLogMs(session)
+      const state = getState(session.id)
+      const base = state.liveSubagents.logMs === logMs ? state.liveSubagents.agents : []
+      const rest = base.filter((entry) => entry.id !== id)
+      state.liveSubagents = { logMs, agents: [...rest, { id, role, busy }] }
+    }
     function readSprintEvents(session) {
       return getSprintEvents(getState(session.id).sprint, getSprintLogMs(session))
     }
@@ -197,7 +213,14 @@ export default {
       const session = await ctx.session.get({ sessionID: event.sessionID })
       if (session.parentID !== undefined || getRole(session) !== DEFAULT_ROLE) return undefined
       const state = getState(session.id)
-      if (agentID === ENGINEER_AGENT) return getBriefReadDenial([...state.unreadBriefPaths].filter((target) => existsSync(target)))
+      const isResume = event.input?.sessionID !== undefined
+      const reuseDenial = getSubagentReuseDenial({ role: agentID, liveSubagents: readLiveSubagents(session), isResume })
+      if (reuseDenial !== undefined) return reuseDenial
+      if (agentID === ENGINEER_AGENT) {
+        const briefDenial = getBriefReadDenial([...state.unreadBriefPaths].filter((target) => existsSync(target)))
+        if (briefDenial !== undefined) return briefDenial
+      }
+      if (isResume) upsertLiveSubagent(session, event.input.sessionID, agentID, true)
       if (agentID !== AUDITOR_AGENT) return undefined
       const denial = getAuditDenial({ events: readSprintEvents(session), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
       if (denial === undefined) addSprintEvent(session, AUDIT_EVENT)
@@ -262,16 +285,29 @@ export default {
       }
     }
 
+    async function onSubagentFinished(event) {
+      if (event.status !== COMPLETED_STATUS) return
+      const session = await ctx.session.get({ sessionID: event.sessionID })
+      if (session.parentID !== undefined) return
+      const childID = event.result?.output?.sessionID ?? event.input?.sessionID
+      const role = String(event.input?.agent ?? event.result?.output?.agent ?? '').toLowerCase()
+      if (childID && role) upsertLiveSubagent(session, childID, role, false)
+    }
+
     const finishes = {
       [QUESTION_TOOL]: onQuestionFinished,
       [READ_TOOL]: onReadFinished,
       [SAW_TOOL]: onRunFinished,
+      [SUBAGENT_TOOL]: onSubagentFinished,
     }
 
     async function onStop(sessionID) {
       const session = await ctx.session.get({ sessionID })
       if (session.parentID !== undefined) {
         await addEngineerBrief(session)
+        const parent = await ctx.session.get({ sessionID: session.parentID })
+        const existing = readLiveSubagents(parent).find((entry) => entry.id === session.id)
+        if (existing !== undefined) upsertLiveSubagent(parent, session.id, existing.role, false)
         return
       }
       if (getSessionDirectory(session) !== ctx.location.directory) return

@@ -28,6 +28,7 @@ import {
   getReadPaths,
   getSprintEvents,
   getSprintWith,
+  getSubagentReuseDenial,
   isRuntimeReportPending,
   isVerificationBuild,
 } from './sprint-gate.mjs'
@@ -100,7 +101,24 @@ const isBuildGranted = atom({ plugin: 'carol', key: 'isBuildGranted' }, false)
 const isAuditInstructed = atom({ plugin: 'carol', key: 'isAuditInstructed' }, false)
 const sprint = atom({ plugin: 'carol', key: 'sprint' }, EMPTY_SPRINT)
 const unreadBriefPaths = atom({ plugin: 'carol', key: 'unreadBriefPaths' }, [])
+const liveSubagents = atom({ plugin: 'carol', key: 'liveSubagents' }, { logMs: 0, agents: [] })
 
+
+async function readLiveSubagents($) {
+  const logMs = await getSprintLogMs($)
+  const state = await read($, liveSubagents)
+  return state.logMs === logMs ? state.agents : []
+}
+
+async function upsertLiveSubagent($, id, role, busy) {
+  if (!id) return
+  const logMs = await getSprintLogMs($)
+  await update($, liveSubagents, (current) => {
+    const base = current.logMs === logMs ? current.agents : []
+    const rest = base.filter((entry) => entry.id !== id)
+    return { logMs, agents: [...rest, { id, role, busy }] }
+  })
+}
 function countMatches(pattern, text) {
   return (text.match(pattern) ?? []).length
 }
@@ -364,6 +382,10 @@ export function register(on) {
     if (expected !== undefined && passed !== expected) {
       return { deny: 'Agent call needs model "' + expected + '", the model: value in ' + agentType + ".md. Pass model \"" + expected + "\" on every Agent call. Per CAROL.md Subagent Model, a tier change is ARCHITECT's edit to the definition." }
     }
+    if (e.agentId === undefined) {
+      const reuseDenial = getSubagentReuseDenial({ role: agentType, liveSubagents: await readLiveSubagents($), isResume: false })
+      if (reuseDenial !== undefined) return { deny: reuseDenial }
+    }
     const denial = await getDelegationDenial($, agentType, e.agentId)
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
@@ -389,8 +411,11 @@ export function register(on) {
 
   on('tool.call', { tool: SEND_MESSAGE_TOOL }, async ($, e, next) => {
     const { type } = await getAgent($, e.to)
-    const denial = type.toLowerCase() === ENGINEER_AGENT ? await getDelegationDenial($, ENGINEER_AGENT, e.agentId) : undefined
-    return denial === undefined ? next(e) : { deny: denial }
+    const targetRole = type.toLowerCase()
+    const denial = targetRole === ENGINEER_AGENT ? await getDelegationDenial($, ENGINEER_AGENT, e.agentId) : undefined
+    if (denial !== undefined) return { deny: denial }
+    if (e.agentId === undefined) await upsertLiveSubagent($, e.to, targetRole, true)
+    return next(e)
   }).catch(failClosed)
 
   on('tool.call', { tool: CAROLINE_RUN_TOOL }, async ($, e, next) => {
@@ -399,6 +424,9 @@ export function register(on) {
 
   on('agent.report', async ($, e, next) => {
     await addEngineerBrief($, e.subagentType.toLowerCase(), e.parentAgentId, e.text)
+    if (e.parentAgentId === undefined && e.agentId !== undefined) {
+      await upsertLiveSubagent($, e.agentId, e.subagentType.toLowerCase(), false)
+    }
     return next(e)
   })
 

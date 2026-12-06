@@ -1,6 +1,8 @@
 const CAST_TOOL = 'cast'
 const MAX_EXTRACTION_SLICES = 6
 const REASONING_PRESET = 'housekeeper'
+const MAX_LIVE_SUBAGENTS = 3
+const REUSABLE_ROLES = new Set(['engineer', 'librarian'])
 const READ_VERBS = new Set(['page', 'excerpt'])
 const OPTION_PATTERN = /^-/
 const EXCERPT_LITERAL_SEPARATOR = ' ~ '
@@ -31,6 +33,9 @@ export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
 export const ANSWER_SHAPE_DIRECTIVE = "Rewrite the answer. State the agent's own failure first, as a fact with its file:line or its transcript line. Delete each sentence that puts the cause on ARCHITECT: ARCHITECT's words are direction, never the cause of a failure. Delete each caveat, each limit, and each scope remark. A limit that blocks the instruction is one fact with its citation."
+export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
+export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
+export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
 
 export function getSprintEvents(sprint, sprintLogMs) {
   return sprint.logMs === sprintLogMs ? sprint.events : []
@@ -98,4 +103,21 @@ export function getReadPaths(runArguments) {
 
 export function getBriefReadDenial(unreadPaths) {
   return unreadPaths.length === 0 ? undefined : BRIEF_READ_GATE + ' ' + unreadPaths.join(', ')
+}
+
+export function getSubagentReuseDenial({ role, liveSubagents, isResume }) {
+  if (isResume) return undefined
+  const normalized = String(role ?? '').toLowerCase()
+  if (!REUSABLE_ROLES.has(normalized)) return undefined
+  const active = Array.isArray(liveSubagents) ? liveSubagents : []
+  if (active.length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
+  const sameRole = active.filter((entry) => entry.role === normalized)
+  if (sameRole.length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
+  const idle = sameRole.find((entry) => !entry.busy)
+  return idle === undefined ? undefined : SUBAGENT_REUSE_GATE + ' ' + idle.id
+}
+
+export function getSubagentModelDenial(expectedModel, passedModel) {
+  if (expectedModel === undefined || passedModel === '' || passedModel === expectedModel) return undefined
+  return SUBAGENT_MODEL_GATE + ' ' + expectedModel
 }

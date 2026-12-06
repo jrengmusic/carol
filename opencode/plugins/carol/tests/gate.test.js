@@ -121,6 +121,9 @@ test('direct scout, whatdbg, and user-modules-info.md reads are denied', async (
   expect(await carol.callTool('scout_run', {})).toBe('deny')
   expect(await carol.callTool('whatdbg_launch', {})).toBe('deny')
   expect(await carol.callTool('read', { path: '/Users/jreng/Documents/Poems/dev/jam/user-modules-info.md' })).toBe('deny')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1:10', 'user-modules-info.md'] })).toBe('deny')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1:10', '--replace', 'x', 'user-modules-info.md'] })).toBe('allow')
+  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1', '--insert-after', 'x', 'user-modules-info.md'] })).toBe('allow')
   await carol.close()
 })
 test('slash command body naming commit does not instruct git', async () => {

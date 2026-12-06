@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { CHILD_SESSION, makeCarol } from './harness.js'
+import { SUBAGENT_CAP_GATE, SUBAGENT_MODEL_GATE, SUBAGENT_REUSE_GATE, getSubagentModelDenial, getSubagentReuseDenial } from '../../../../claude/hooks/sprint-gate.mjs'
 
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const GRANT = 'build permission granted'
@@ -189,4 +190,35 @@ test('SPRINT-LOG.md whole-file read denied, ranged read allowed', async () => {
   expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', 'carol/SPRINT-LOG.md'] })).toBe('deny')
   expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', '-r', '1:50', 'carol/SPRINT-LOG.md'] })).toBe('allow')
   await carol.close()
+})
+
+test('subagent reuse gate: idle Engineer blocks fresh spawn and allows resume', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('/go')
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.finishTool('subagent', { input: ENGINEER, result: { output: { sessionID: CHILD_SESSION } }, status: COMPLETED })
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('deny')
+  expect(await carol.callTool('subagent', { sessionID: CHILD_SESSION })).toBe('allow')
+  await carol.close()
+})
+
+test('subagent reuse gate: parallel fan-out allowed while busy, capped at 3', () => {
+  const busyOne = [{ id: 'e1', role: 'engineer', busy: true }]
+  const busyThree = [
+    { id: 'e1', role: 'engineer', busy: true },
+    { id: 'e2', role: 'engineer', busy: true },
+    { id: 'l1', role: 'librarian', busy: true },
+  ]
+  const idleOne = [{ id: 'e1', role: 'engineer', busy: false }]
+  expect(getSubagentReuseDenial({ role: 'engineer', liveSubagents: busyOne, isResume: false })).toBeUndefined()
+  expect(getSubagentReuseDenial({ role: 'engineer', liveSubagents: busyThree, isResume: false })).toBe(SUBAGENT_CAP_GATE)
+  expect(getSubagentReuseDenial({ role: 'engineer', liveSubagents: idleOne, isResume: false })).toBe(SUBAGENT_REUSE_GATE + ' e1')
+  expect(getSubagentReuseDenial({ role: 'engineer', liveSubagents: idleOne, isResume: true })).toBeUndefined()
+  expect(getSubagentReuseDenial({ role: 'auditor', liveSubagents: idleOne, isResume: false })).toBeUndefined()
+})
+
+test('subagent model gate: omitted or matching tier allowed, mismatch denied', () => {
+  expect(getSubagentModelDenial('inherit', '')).toBeUndefined()
+  expect(getSubagentModelDenial('inherit', 'inherit')).toBeUndefined()
+  expect(getSubagentModelDenial('inherit', 'flash')).toBe(SUBAGENT_MODEL_GATE + ' inherit')
 })

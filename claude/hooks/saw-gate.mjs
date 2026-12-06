@@ -48,6 +48,7 @@ const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) =>
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
 const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-info\.md(?::\d+(?:-\d+)?)?$/
 const USER_MODULES_INFO_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
+const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
 export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md are denied. Use Housekeeper (mcp__caroline__run with query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md) instead.'
 const SPRINT_LOG_PATTERN = /(?:^|[/\\])carol[/\\]SPRINT-LOG\.md$/
 export const SPRINT_LOG_READ_GATE = 'Direct whole-file reads of carol/SPRINT-LOG.md are denied (housekeeper skill). Read a line range with saw excerpt or run a housekeeper-fast slice.'
@@ -206,7 +207,8 @@ export function getReadDenial(filePath, isFullRead, isLingActive) {
 
 export function getRunDenial(args, isSubagent, canApply, isLingActive) {
   const list = Array.isArray(args) ? args.map(String) : []
-  if (USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
+  const isLinesMutate = list[0] === 'lines' && list.slice(1).some((arg) => LINES_MUTATE_FLAGS.has(arg))
+  if (!isLinesMutate && USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
     return USER_MODULES_INFO_GATE
   }
   if (list[0] === 'page' && !list.slice(1).some((arg) => PAGE_RANGE_PATTERN.test(arg)) && list.slice(1).some((arg) => SPRINT_LOG_PATTERN.test(arg))) {
