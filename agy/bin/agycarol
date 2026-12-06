@@ -54,7 +54,7 @@ case "$role" in
         ;;
     oracle)
         AGENT="ORACLE"
-        MODEL="gemini-4-argon-high"
+        MODEL="gemini-4-carbon-medium"
         ;;
     machinist)
         AGENT="MACHINIST"
@@ -69,4 +69,4 @@ esac
 export CAROL_ROLE="$AGENT"
 printf '%s' "$CAROL_ROLE" > "$CAROL_ROOT/.carol-role"
 
-exec agy --dangerously-skip-permissions --model "$MODEL" "$@"
+exec agy --dangerously-skip-permissions --agent "$AGENT" --model "$MODEL" "$@"

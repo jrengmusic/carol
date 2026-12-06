@@ -250,7 +250,7 @@ the call.
 
 ## Subagent Reuse
 Keep subagents warm to preserve prompt cache. Reuse a live `@Engineer` or `@Librarian` instead of
-spawning a new one: `SendMessage` (Claude Code), `carol_worker` `run` with the `conversationId`
+spawning a new one: `SendMessage` (Claude Code), `send_message` with the `conversationId`
 (agy), or `subagent` with the `sessionID` (OpenCode). Send only the new task delta.
 
 Fan out to at most 3 subagents at once, and at most 3 per role. Fresh spawns are

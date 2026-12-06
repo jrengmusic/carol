@@ -15,7 +15,7 @@ LOCAL_BIN="$HOME/.local/bin"
 
 rm -rf "$PLUGIN_DIR/plugin.json" "$PLUGIN_DIR/hooks.json" "$PLUGIN_DIR/mcp_config.json" \
        "$PLUGIN_DIR/agents" "$PLUGIN_DIR/hooks" "$PLUGIN_DIR/mcp" "$PLUGIN_DIR/rules" "$PLUGIN_DIR/skills"
-mkdir -p "$PLUGIN_DIR/rules" "$GLOBAL_SKILLS_DIR" "$LOCAL_BIN"
+mkdir -p "$PLUGIN_DIR/agents" "$PLUGIN_DIR/rules" "$GLOBAL_SKILLS_DIR" "$LOCAL_BIN"
 
 ln -sfn "$AGY_ROOT/plugin.json" "$PLUGIN_DIR/plugin.json"
 ln -sfn "$AGY_ROOT/hooks.json" "$PLUGIN_DIR/hooks.json"
@@ -27,6 +27,100 @@ ln -sfn "$CAROL_ROOT/skills" "$PLUGIN_DIR/skills"
 ln -sfn "$CAROL_ROOT/CAROL.md" "$PLUGIN_DIR/rules/AGENTS.md"
 ln -sfn "$CAROL_ROOT/output-styles.md" "$PLUGIN_DIR/rules/output-styles.md"
 ln -sfn "$CAROL_ROOT/ARCHITECT.md" "$PLUGIN_DIR/rules/architect.md"
+
+# Build custom agent definitions from ~/.carol/agents/*.md SSOT
+CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" node -e '
+const fs = require("node:fs");
+const path = require("node:path");
+
+const carolRoot = process.env.CAROL_ROOT;
+const pluginDir = process.env.PLUGIN_DIR;
+const frontmatterRe = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+
+const AGENTS = [
+  {
+    file: "conductor.md",
+    name: "CONDUCTOR",
+    mainAgent: true,
+    subagent: false,
+    inheritMcp: true,
+    agents: ["engineer.md", "librarian.md", "auditor.md"],
+    tools: ["read_file", "invoke_subagent", "manage_subagents", "send_message", "ask_question"],
+  },
+  {
+    file: "oracle.md",
+    name: "ORACLE",
+    mainAgent: true,
+    subagent: false,
+    inheritMcp: true,
+    agents: ["librarian.md"],
+    tools: ["read_file", "run_command", "manage_task", "invoke_subagent", "manage_subagents", "send_message", "ask_question"],
+  },
+  {
+    file: "machinist.md",
+    name: "MACHINIST",
+    mainAgent: true,
+    subagent: false,
+    inheritMcp: true,
+    agents: ["librarian.md", "auditor.md"],
+    tools: ["read_file", "run_command", "manage_task", "invoke_subagent", "manage_subagents", "send_message", "ask_question"],
+  },
+  {
+    file: "engineer.md",
+    name: "Engineer",
+    subagent: true,
+    mainAgent: false,
+    inheritMcp: true,
+    model: "flash",
+    tools: ["read_file", "run_command", "manage_task"],
+  },
+  {
+    file: "auditor.md",
+    name: "Auditor",
+    subagent: true,
+    mainAgent: false,
+    inheritMcp: true,
+    model: "inherit",
+    tools: ["read_file", "run_command", "manage_task"],
+  },
+  {
+    file: "librarian.md",
+    name: "Librarian",
+    subagent: true,
+    mainAgent: false,
+    inheritMcp: true,
+    model: "flash_lite",
+    tools: ["read_file", "run_command", "manage_task", "search_web"],
+  },
+];
+
+for (const spec of AGENTS) {
+  const raw = fs.readFileSync(path.join(carolRoot, "agents", spec.file), "utf8");
+  const match = raw.match(frontmatterRe);
+  const descMatch = match ? match[1].match(/^description:\s*(.+)$/m) : null;
+  const description = descMatch ? descMatch[1].trim() : spec.name;
+  const body = raw.replace(frontmatterRe, "").trimStart();
+
+  const lines = [
+    "---",
+    `name: ${spec.name}`,
+    `description: ${description}`,
+    `mainAgent: ${spec.mainAgent}`,
+    `subagent: ${spec.subagent}`,
+    `inheritMcp: ${spec.inheritMcp}`,
+  ];
+  if (spec.model) lines.push(`model: ${spec.model}`);
+  if (spec.agents) {
+    lines.push("agents:");
+    for (const a of spec.agents) lines.push(`  - ${a}`);
+  }
+  lines.push("tools:");
+  for (const t of spec.tools) lines.push(`  - ${t}`);
+  lines.push("---", "");
+
+  fs.writeFileSync(path.join(pluginDir, "agents", spec.file), lines.join("\n") + body, "utf8");
+}
+'
 
 # Command skills link into global skills for bare /<cmd> names
 rm -rf "$GLOBAL_SKILLS_DIR/counselor"

@@ -24,12 +24,6 @@
         "--mcp"
       ]
     },
-    "worker": {
-      "command": "node",
-      "args": [
-        "/Users/jreng/.carol/agy/mcp/worker-server.mjs"
-      ]
-    },
     "caroline": {
       "command": "caroline",
       "args": [

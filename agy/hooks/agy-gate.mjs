@@ -242,11 +242,13 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     isStateDirty = true
     const meta = await getConversationMeta(payload)
     if (!meta.isSubagent) {
-      const rolePath = path.join(CAROL_ROOT, AGENTS_DIR, getRole().toLowerCase() + '.md')
-      if (fs.existsSync(rolePath)) {
-        const body = fs.readFileSync(rolePath, 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
-        if (body !== '') {
-          injectSteps.push({ systemMessage: { systemMessage: body } })
+      if (!meta.agentName) {
+        const rolePath = path.join(CAROL_ROOT, AGENTS_DIR, getRole().toLowerCase() + '.md')
+        if (fs.existsSync(rolePath)) {
+          const body = fs.readFileSync(rolePath, 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
+          if (body !== '') {
+            injectSteps.push({ systemMessage: { systemMessage: body } })
+          }
         }
       }
       if (getRole() === DEFAULT_ROLE) {
@@ -318,6 +320,15 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     return { decision: 'allow' }
   }
 
+  if (toolName === 'invoke_subagent') {
+    const targetRole = String(args.TypeName || '').toLowerCase()
+    if (!meta.isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
+      return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
+    }
+    const denial = !meta.isSubagent && role === DEFAULT_ROLE ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
+    if (denial !== undefined) return { decision: 'deny', reason: denial }
+    return { decision: 'allow' }
+  }
   if (toolName === 'call_mcp_tool') {
     const serverName = String(args.ServerName || '')
     const { isSubagent } = meta
@@ -365,6 +376,10 @@ function handlePostToolUse(sprintGate, payload, state) {
   } else if (toolName === 'ask_question') {
     state.contractReads = []
     saveState(payload.conversationId, state)
+  } else if (toolName === 'invoke_subagent' && !payload.error) {
+    if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
+      addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+    }
   } else if (toolName === 'call_mcp_tool' && !payload.error) {
     const serverName = String(args.ServerName || '')
     if (SAW_SERVER_PATTERN.test(serverName)) {
