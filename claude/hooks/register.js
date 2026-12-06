@@ -15,8 +15,6 @@ import {
   BUILD_EVENT,
   getNextBuildGrant,
   EMPTY_SPRINT,
-  ENDPOINT_EVENT,
-  REPORT_EVENT,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
@@ -27,7 +25,6 @@ import {
   getSprintEvents,
   getSprintWith,
   getSubagentReuseDenial,
-  isRuntimeReportPending,
   isVerificationBuild,
 } from './sprint-gate.mjs'
 
@@ -233,11 +230,6 @@ async function addSprintEvent($, directory, event) {
   await update($, sprint, (current) => getSprintWith(current, sprintLogMs, event))
 }
 
-async function addRuntimeReport($) {
-  const directory = await $.session.cwd()
-  if (isRuntimeReportPending(await readSprintEvents($, directory))) await addSprintEvent($, directory, REPORT_EVENT)
-}
-
 async function addBriefPaths($, text) {
   const directory = await $.session.cwd()
   const paths = getBriefPaths(text).map((target) => getAbsolutePath(directory, target))
@@ -304,7 +296,6 @@ export function register(on) {
       if (STOP_COMMAND_PATTERN.test(e.text)) await update($, isNoGateArmed, () => false)
       await update($, isBuildGranted, (current) => getNextBuildGrant(current, e.text))
       await update($, isAuditInstructed, () => AUDIT_COMMAND_PATTERN.test(e.text))
-      if (isRuntimeReportPending((await read($, sprint)).events)) await addRuntimeReport($)
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
       if (GOPLAN_COMMAND_PATTERN.test(e.text)) await update($, isCompactArmed, () => true)
@@ -316,19 +307,12 @@ export function register(on) {
   on('classic.Stop', async ($, e, next) => {
     const sprintLog = e.cwd + '/' + SPRINT_LOG
     const wasNoGate = await isNoGateRun($)
-    if (wasNoGate) {
-      if (await isSprintLogNewer($, sprintLog, await read($, armedAtMs))) {
-        await update($, isNoGateArmed, () => false)
-      } else if (e.stop_hook_active !== true) {
-        return { block: STEP_GATE }
-      }
+    if (wasNoGate && (await isSprintLogNewer($, sprintLog, await read($, armedAtMs)))) {
+      await update($, isNoGateArmed, () => false)
     }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
       await update($, isCompactArmed, () => false)
       await update($, isCompactPending, () => true)
-    }
-    if ((await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
-      await addSprintEvent($, e.cwd, ENDPOINT_EVENT)
     }
     return next(e)
   })

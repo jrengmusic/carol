@@ -6,11 +6,11 @@ const NEWER_MS = 2000
 const OLDER_MS = 500
 
 const stopCases = [
-  { name: 'armed, no sprint log: first Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', hasLog: false, logMs: 0, active: false, expect: 'block' },
+  { name: 'armed, no sprint log: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed, no sprint log: continuation Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', hasLog: false, logMs: 0, active: true, expect: 'allow' },
   { name: 'armed, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', hasLog: true, logMs: NEWER_MS, active: false, expect: 'allow' },
-  { name: 'armed, sprint log older: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', hasLog: true, logMs: OLDER_MS, active: false, expect: 'block' },
-  { name: 'armed, plain prompt follows, no sprint log: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', hasLog: false, logMs: 0, active: false, expect: 'block' },
+  { name: 'armed, sprint log older: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', hasLog: true, logMs: OLDER_MS, active: false, expect: 'allow' },
+  { name: 'armed, plain prompt follows, no sprint log: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed, plain prompt follows, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', hasLog: true, logMs: NEWER_MS, active: false, expect: 'allow' },
   { name: 'not armed: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', hasLog: false, logMs: 0, active: false, expect: 'allow' },
@@ -18,7 +18,7 @@ const stopCases = [
   { name: 'plain result: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Fixed. Operators.h:99 reads the expanded text.', expect: 'allow' },
   { name: 'armed, /stop follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: '/stop', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed, user interrupt follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'user', hasLog: false, logMs: 0, active: false, expect: 'allow' },
-  { name: 'armed, system interrupt follows: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'system', hasLog: false, logMs: 0, active: false, expect: 'block' },
+  { name: 'armed, system interrupt follows: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'system', hasLog: false, logMs: 0, active: false, expect: 'allow' },
 ]
 
 for (const stopCase of stopCases) {

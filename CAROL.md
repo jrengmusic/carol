@@ -100,10 +100,10 @@ permission) → confirm understanding → gate at execution.
 - **Engineer** — implements exactly per delegation spec, BLESSED-compliant,
   reads all referenced API docs first, uses framework API out of the box. Hand-rolling
   available framework API is a blocking violation. Flags pre-existing violations.
-- **Auditor** — QA/QC against CONTRACT + locked PLAN. Runs once per sprint,
-  after ARCHITECT's runtime report (or after all code steps under explicit `no gate`).
-  Reports every finding — coverage over filtering; CONDUCTOR resolves all findings before sprint log.
-  The hooks deny an Auditor call before the runtime report, and a second call in one sprint.
+- **Auditor** — QA/QC against CONTRACT + locked PLAN. Runs only on ARCHITECT's `/audit`
+  command or under explicit `no gate` (once per sprint under `no gate`). Reports every
+  finding — coverage over filtering; CONDUCTOR resolves all findings before sprint log.
+  The hooks deny an Auditor call by default, and deny a second call in one sprint.
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.

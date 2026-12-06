@@ -9,8 +9,6 @@ import {
   BUILD_EVENT,
   getNextBuildGrant,
   EMPTY_SPRINT,
-  ENDPOINT_EVENT,
-  REPORT_EVENT,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
@@ -21,7 +19,6 @@ import {
   getSprintEvents,
   getSprintWith,
   getSubagentReuseDenial,
-  isRuntimeReportPending,
   isVerificationBuild,
 } from '../../../claude/hooks/sprint-gate.mjs'
 import {
@@ -46,7 +43,6 @@ import {
   getReadDenial,
   getRunDenial,
   getShellDenial,
-  getStopBlock,
   isContractUnread,
   isFullRead,
 } from './gate.js'
@@ -74,7 +70,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStopHookActive: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStarted: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -312,24 +308,9 @@ export default {
       }
       if (getSessionDirectory(session) !== ctx.location.directory) return
       const state = getState(session.id)
-      const isStopHookActive = state.isStopHookActive
-      state.isStopHookActive = false
       const wasNoGate = isNoGateRun(session)
-      const isLogged = wasNoGate && isSprintLogNewer(session, state.armedAtMs)
-      if (isLogged) state.isNoGateArmed = false
+      if (wasNoGate && isSprintLogNewer(session, state.armedAtMs)) state.isNoGateArmed = false
       const lastAssistantMessage = getLastAssistantText(await ctx.session.context({ sessionID }))
-      const block = getStopBlock({
-        isNoGateRun: isNoGateRun(session),
-        isSprintLogNewer: isLogged,
-        isStopHookActive,
-        lastAssistantMessage,
-      })
-      if (block !== undefined) {
-        state.isStopHookActive = true
-        await ctx.session.synthetic({ sessionID, text: block })
-        return
-      }
-      if (getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) addSprintEvent(session, ENDPOINT_EVENT)
       if (!wasNoGate && state.isCompactArmed && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
         state.isCompactArmed = false
         await ctx.session.compact?.({ sessionID, delivery: 'queue' })
@@ -393,8 +374,6 @@ export default {
       if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
       state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, text)
       state.isAuditInstructed = AUDIT_COMMAND_PATTERN.test(text)
-      if (isRuntimeReportPending(readSprintEvents(session))) addSprintEvent(session, REPORT_EVENT)
-      state.isStopHookActive = false
     })
 
     await ctx.session.hook('context', async (event) => {

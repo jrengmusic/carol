@@ -6,16 +6,14 @@ import { makeCarol } from './harness.js'
 const LOG_OFFSET_S = 10
 
 const stopCases = [
-  { name: 'armed, no sprint log: first Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', log: 'none', active: false, expect: 'block' },
-  { name: 'armed, no sprint log: continuation Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', log: 'none', active: true, expect: 'allow' },
-  { name: 'armed, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', log: 'newer', active: false, expect: 'allow' },
-  { name: 'armed, sprint log older: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', log: 'older', active: false, expect: 'block' },
-  { name: 'armed, plain prompt follows, no sprint log: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', log: 'none', active: false, expect: 'block' },
-  { name: 'armed, plain prompt follows, sprint log newer: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', log: 'newer', active: false, expect: 'allow' },
-  { name: 'not armed: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', log: 'none', active: false, expect: 'allow' },
-  { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', log: 'none', active: false, expect: 'allow' },
-  { name: 'normal prose with common phrases: Stop allowed', role: 'MACHINIST', prompt: 'hello', log: 'none', active: false, message: 'Result not found. Worth noting: the cache is cold.', expect: 'allow' },
-  { name: 'plain result: Stop allowed', role: 'ORACLE', prompt: 'hello', log: 'none', active: false, message: 'Done. register.js:105 reads the field.', expect: 'allow' },
+  { name: 'armed, no sprint log: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', log: 'none', expect: 'allow' },
+  { name: 'armed, sprint log newer: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', log: 'newer', expect: 'allow' },
+  { name: 'armed, sprint log older: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', log: 'older', expect: 'allow' },
+  { name: 'armed, plain prompt follows: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: 'why', log: 'none', expect: 'allow' },
+  { name: 'not armed: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', log: 'none', expect: 'allow' },
+  { name: 'armed but MACHINIST: Stop allowed', role: 'MACHINIST', prompt: 'no gate', log: 'none', expect: 'allow' },
+  { name: 'normal prose with common phrases: Stop allowed', role: 'MACHINIST', prompt: 'hello', log: 'none', message: 'Result not found. Worth noting: the cache is cold.', expect: 'allow' },
+  { name: 'plain result: Stop allowed', role: 'ORACLE', prompt: 'hello', log: 'none', message: 'Done. register.js:105 reads the field.', expect: 'allow' },
 ]
 
 function writeSprintLog(work, offsetS) {
@@ -33,24 +31,19 @@ for (const stopCase of stopCases) {
     if (stopCase.laterPrompt !== undefined) await carol.prompt(stopCase.laterPrompt)
     if (stopCase.log === 'newer') writeSprintLog(carol.work, LOG_OFFSET_S)
     if (stopCase.log === 'older') writeSprintLog(carol.work, -LOG_OFFSET_S)
-    if (stopCase.active) {
-      await carol.stop()
-      expect(carol.synthetics.length).toBe(1)
-    }
-    const before = carol.synthetics.length
     await carol.stop()
-    expect(carol.synthetics.length > before ? 'block' : 'allow').toBe(stopCase.expect)
+    expect(carol.synthetics.length).toBe(0)
     await carol.close()
   })
 }
 
-test('a user prompt resets the continuation', async () => {
+test('newer sprint log disarms no gate on Stop without synthetic reply', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('no gate')
+  writeSprintLog(carol.work, LOG_OFFSET_S)
   await carol.stop()
-  await carol.prompt('keep going')
-  await carol.stop()
-  expect(carol.synthetics.length).toBe(2)
+  expect(carol.synthetics.length).toBe(0)
+  expect(await carol.callTool('subagent', { agent: 'auditor' })).toBe('deny')
   await carol.close()
 })
 

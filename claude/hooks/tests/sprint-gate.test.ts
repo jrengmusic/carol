@@ -140,32 +140,17 @@ test('MACHINIST verification build runs only on the grant', async ($, on) => {
   expect(await getVerdict($, BUILD)).toBe('allow')
 })
 
-test('default path: the Auditor waits for the runtime report, then runs once', async ($, on) => {
+test('default path: CONDUCTOR cannot summon Auditor without /audit or no gate', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/go')
   expect(await getVerdict($, AUDITOR)).toBe('deny')
   await stopWith($, ENDPOINT_LINE)
-  expect(await getVerdict($, AUDITOR)).toBe('deny')
   await submitPrompt($, 'runtime is good')
-  expect(await getVerdict($, AUDITOR)).toBe('allow')
   expect(await getVerdict($, AUDITOR)).toBe('deny')
-})
-
-test('a new endpoint line makes the Auditor wait for a new report', async ($, on) => {
-  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
-  await submitPrompt($, '/go')
-  await stopWith($, ENDPOINT_LINE)
-  await submitPrompt($, 'compiler error in Foo.cpp')
-  await stopWith($, ENDPOINT_LINE)
-  expect(await getVerdict($, AUDITOR)).toBe('deny')
-  await submitPrompt($, 'runtime is good')
-  expect(await getVerdict($, AUDITOR)).toBe('allow')
-})
-
-test('/audit allows the Auditor with no runtime report', async ($, on) => {
-  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/audit 2')
   expect(await getVerdict($, AUDITOR)).toBe('allow')
+  await submitPrompt($, 'continue')
+  expect(await getVerdict($, AUDITOR)).toBe('deny')
 })
 
 test('MACHINIST Auditor is not gated', async ($, on) => {

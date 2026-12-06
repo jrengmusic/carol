@@ -40,11 +40,8 @@ const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --m
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
-const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
 const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
-const ASSISTANT_TYPE = 'PLANNER_RESPONSE'
 const TOOL_RESULT_TYPE = 'GENERIC'
-const USER_CANCELED_REASON = 'USER_CANCELED'
 
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
@@ -231,13 +228,23 @@ function removeBriefPaths(sprintGate, payload, state, paths) {
   }
 }
 
+function isNoGateActive(payload, state) {
+  if (!state.isNoGateArmed) return false
+  if (isSprintLogNewer(getWorkspaceDirectory(payload) || process.cwd(), state.armedAtMs)) {
+    state.isNoGateArmed = false
+    saveState(payload.conversationId, state)
+    return false
+  }
+  return true
+}
+
 function getDelegationDenial(sprintGate, payload, state, targetRole) {
   if (targetRole === ENGINEER_AGENT) {
     addBriefPaths(sprintGate, payload, state)
     return sprintGate.getBriefReadDenial(state.unreadBriefPaths.filter((target) => fs.existsSync(target)))
   }
   if (targetRole !== AUDITOR_AGENT) return undefined
-  return sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
+  return sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: isNoGateActive(payload, state), isAuditInstructed: state.isAuditInstructed })
 }
 
 function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
@@ -265,7 +272,6 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
     state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
     state.isAuditInstructed = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
-    if (sprintGate.isRuntimeReportPending(readSprintEvents(sprintGate, payload, state))) addSprintEvent(sprintGate, payload, state, sprintGate.REPORT_EVENT)
     isStateDirty = true
   }
   const injectSteps = []
@@ -343,7 +349,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
   }
 
   if (toolName === 'ask_question') {
-    if (state.isNoGateArmed && role === DEFAULT_ROLE) {
+    if (isNoGateActive(payload, state) && role === DEFAULT_ROLE) {
       return { decision: 'deny', reason: STEP_GATE }
     }
     if (role === DEFAULT_ROLE && state.contractReads.length < CONTRACT_DOCUMENTS.length) {
@@ -447,32 +453,6 @@ function getTranscriptEntries(transcriptPath) {
   })
 }
 
-function getLastAssistantMessage(transcriptPath) {
-  const entry = getTranscriptEntries(transcriptPath).findLast((candidate) => candidate.type === ASSISTANT_TYPE && typeof candidate.content === 'string')
-  return entry?.content ?? ''
-}
-
-async function handleStop(sprintGate, payload, state) {
-  const meta = await getConversationMeta(payload)
-  if (meta.isSubagent) return {}
-  const isContinuation = payload.continuationActive === true || Number(payload.executionNum) > 0
-  if (payload.terminationReason === USER_CANCELED_REASON && state.isNoGateArmed) {
-    state.isNoGateArmed = false
-    saveState(payload.conversationId, state)
-  }
-  if (state.isNoGateArmed && isConductorSession()) {
-    if (isSprintLogNewer(getWorkspaceDirectory(payload) || process.cwd(), state.armedAtMs)) {
-      state.isNoGateArmed = false
-      saveState(payload.conversationId, state)
-    } else if (!isContinuation) {
-      return { decision: 'continue', reason: STEP_GATE }
-    }
-  }
-  const lastAssistantMessage = getLastAssistantMessage(payload.transcriptPath)
-  if (isConductorSession() && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) addSprintEvent(sprintGate, payload, state, sprintGate.ENDPOINT_EVENT)
-  return {}
-}
-
 let raw = ''
 process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => { raw += chunk })
@@ -489,7 +469,6 @@ process.stdin.on('end', async () => {
     if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, sprintGate, payload, state)
     else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state)
     else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state)
-    else if (event === 'Stop') output = await handleStop(sprintGate, payload, state)
 
     process.stdout.write(JSON.stringify(output) + '\n')
   } catch (error) {

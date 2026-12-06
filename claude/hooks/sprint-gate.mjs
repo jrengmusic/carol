@@ -16,8 +16,6 @@ const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
 
 export const AUDIT_EVENT = 'audit'
 export const BUILD_EVENT = 'build'
-export const ENDPOINT_EVENT = 'endpoint'
-export const REPORT_EVENT = 'report'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
 
 export const BUILD_GRANT_PATTERN = /build permission granted/i
@@ -28,8 +26,8 @@ export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
 export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
-export const AUDIT_ONCE_GATE = 'The Auditor runs once for each sprint, and this sprint already had its audit (CAROL.md Roles). Each step is validated by your own read against CONTRACT and the PLAN. Resolve the findings you hold. Do not retry.'
-export const AUDIT_RUNTIME_GATE = "The audit comes after ARCHITECT's runtime verification (CAROL.md Step Gate). Finish every code step, validate each one by your own read, and end the turn with the line: Implementation complete. Waiting for ARCHITECT runtime report. The Auditor runs after ARCHITECT's report. Only explicit `no gate` runs the audit with no runtime verification."
+export const AUDIT_ONCE_GATE = 'The Auditor runs once for each sprint, and this sprint already had its audit (CAROL.md Roles). Each step is validated by your own read against CONTRACT and the PLAN. Do not retry.'
+export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon Auditor by default (CAROL.md Roles). Only /audit or explicit no gate unlocks Auditor.'
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
@@ -43,14 +41,6 @@ export function getSprintEvents(sprint, sprintLogMs) {
 
 export function getSprintWith(sprint, sprintLogMs, event) {
   return { logMs: sprintLogMs, events: [...getSprintEvents(sprint, sprintLogMs), event] }
-}
-
-export function isRuntimeReportPending(events) {
-  return events.lastIndexOf(ENDPOINT_EVENT) > events.lastIndexOf(REPORT_EVENT)
-}
-
-function isRuntimeReported(events) {
-  return events.lastIndexOf(REPORT_EVENT) > events.lastIndexOf(ENDPOINT_EVENT)
 }
 
 function isBuildSlotOpen(events) {
@@ -88,7 +78,7 @@ export function getNextBuildGrant(isCurrentlyGranted, text) {
 export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed }) {
   if (isAuditInstructed) return undefined
   if (events.includes(AUDIT_EVENT)) return AUDIT_ONCE_GATE
-  return isNoGateArmed || isRuntimeReported(events) ? undefined : AUDIT_RUNTIME_GATE
+  return isNoGateArmed ? undefined : AUDIT_INSTRUCTION_GATE
 }
 
 export function getAbsolutePath(directory, target) {

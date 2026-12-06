@@ -78,25 +78,19 @@ test('MACHINIST verification build runs only on the grant', async () => {
   await carol.close()
 })
 
-test('default path: the Auditor waits for the runtime report, then runs once', async () => {
+test('default path: CONDUCTOR cannot summon Auditor without /audit or no gate', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: ENDPOINT_LINE })
   await carol.prompt('/go')
   expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.stop()
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.prompt('runtime is good')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
   expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
-  await carol.close()
-})
-
-test('/audit allows the Auditor with no runtime report', async () => {
-  const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('/audit 2')
   expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  await carol.prompt('continue')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.close()
 })
-
 test('MACHINIST Auditor is not gated', async () => {
   const carol = await makeCarol({ rootAgent: 'machinist' })
   await carol.prompt('hello')
@@ -146,6 +140,7 @@ test('a user interrupt disarms no gate', async () => {
   await carol.interrupt('user')
   await carol.stop()
   expect(carol.synthetics.length).toBe(0)
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.close()
 })
 
@@ -154,7 +149,8 @@ test('a shutdown interrupt keeps no gate armed', async () => {
   await carol.prompt('no gate')
   await carol.interrupt('shutdown')
   await carol.stop()
-  expect(carol.synthetics.length).toBe(1)
+  expect(carol.synthetics.length).toBe(0)
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
   await carol.close()
 })
 
@@ -164,6 +160,7 @@ test('/stop disarms no gate', async () => {
   await carol.prompt('/stop')
   await carol.stop()
   expect(carol.synthetics.length).toBe(0)
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.close()
 })
 

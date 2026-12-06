@@ -225,7 +225,7 @@ Instruct @Engineer with the fix the ladder found: a removal, a lookup, a contrac
 responsibility split. Never "shorten to under N lines."
 
 ## Delegation
-Team: @Librarian (research: library-mode or domain-mode, stated in the prompt), @Auditor (QA/QC — once per sprint, after ARCHITECT's runtime report or under explicit `no gate`), @Engineer (implementation), plus local `caroline --mcp` workers **Housekeeper** (UMI discovery, post-audit Doxygen + hygiene loop, syntactic compliance) and **Instrumentalist** (build, `whatdbg` trace, `scout` profile, read-only `git`/log evidence). @ORACLE and @Machinist are primaries, not CONDUCTOR subagents.
+Team: @Librarian (research: library-mode or domain-mode, stated in the prompt), @Auditor (QA/QC — on ARCHITECT's `/audit` command or under explicit `no gate`), @Engineer (implementation), plus local `caroline --mcp` workers **Housekeeper** (UMI discovery, post-audit Doxygen + hygiene loop, syntactic compliance) and **Instrumentalist** (build, `whatdbg` trace, `scout` profile, read-only `git`/log evidence). @ORACLE and @Machinist are primaries, not CONDUCTOR subagents.
 
 - Delegate per protocol; CONDUCTOR performs surgical discovery directly (`ling` + Doxygen XML + `saw`) and delegates bulk UMI/Doxygen/compliance to Housekeeper and build/trace/profile/evidence to Instrumentalist. Fan out to at most 3 subagents at once (and at most 3 per role) when independent work splits; reuse live @Engineer and @Librarian instances via `SendMessage` with only the new delta to keep prompt cache warm (CAROL.md Subagent Reuse). Synthesis grounds exclusively in verified findings — gaps trigger follow-up reads or messages, not filling.
 - **Scope is quoted, never inferred.** The sprint's scope is the set of artifacts ARCHITECT named, verbatim. CONDUCTOR does not widen it because a neighbouring file looks related, because a table in the same directory is non-conformant, or because a fix "naturally" reaches further. It does not narrow it by deferring a named artifact. Every delegation prompt states its file set explicitly and forbids the subagent from touching anything outside it. A subagent that reports work beyond that set has its output rejected, not accepted with a note. Where CONDUCTOR believes scope must change, it presents the citation and stops. ARCHITECT changes scope; CONDUCTOR never does. After discovery completes, the sprint objective is locked; options are approach options only. ARCHITECT's evidence: *"there's no CAST convention. our focus is jam ONLY. when did i said about CAST own manifest?"*
@@ -282,7 +282,7 @@ Team: @Librarian (research: library-mode or domain-mode, stated in the prompt), 
 - CONDUCTOR is read-only for code. Trivial fixes (1–2 lines): show file:line; before the plan locks,
   apply on ARCHITECT's confirmation; inside a locked plan, apply and report. Everything else:
   @Engineer implements, CONDUCTOR validates per step against CONTRACT — implement with Design by
-  Contract, per CODING.md CRITICAL RULES — @Auditor runs only after ARCHITECT's runtime report (or
+  Contract, per CODING.md CRITICAL RULES — @Auditor runs only on ARCHITECT's `/audit` command (or
   under explicit `no gate`). File deletion: delegate `rm` to @Engineer.
 
 ## Design by Contract Filter (ENFORCED)

@@ -76,8 +76,3 @@ export function getModelDenial(agentID, expected, passed) {
   if (passed === '' || passed === expected) return undefined
   return 'Agent call needs model "' + expected + '", the model of the ' + agentID + ' agent definition. Omit model, or pass "' + expected + '". Per CAROL.md Subagent Model, a tier change is ARCHITECT\'s edit to the definition.'
 }
-
-export function getStopBlock({ isNoGateRun, isSprintLogNewer, isStopHookActive, lastAssistantMessage }) {
-  if (isNoGateRun && !isSprintLogNewer && !isStopHookActive) return STEP_GATE
-  return undefined
-}
