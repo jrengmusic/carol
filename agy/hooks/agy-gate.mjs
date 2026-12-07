@@ -332,7 +332,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     const denial = gate.getShellDenial(command, meta.isSubagent, canApply(gate, meta), SAW_MCP_TOOL)
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     const invocations = countMatches(GIT_COMMAND_PATTERN, command)
-    if (invocations > 0 && !state.isGitInstructed) {
+    const isGitInstructed = state.isGitInstructed || (meta.parentId !== '' && loadState(sprintGate, meta.parentId).isGitInstructed)
+    if (invocations > 0 && !isGitInstructed) {
       const isReadOnlyPermitted = !meta.isSubagent
       const isSyncPermitted = !meta.isSubagent && role === MACHINIST_ROLE
       const readOnly = isReadOnlyPermitted ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
