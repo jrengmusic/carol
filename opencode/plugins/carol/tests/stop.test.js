@@ -37,6 +37,31 @@ for (const stopCase of stopCases) {
   })
 }
 
+const skippedReadCases = [
+  { name: 'skipped read "Not read yet" label: one synthetic reply', message: '- **Not read yet:** how a component type maps to its sheet Identifier (jam_Registry.h:203).', expect: 1 },
+  { name: 'skipped read "I have not read": one synthetic reply', message: 'One gap remains: I have not read whether juce::FixedSizeFunction accepts a lambda.', expect: 1 },
+  { name: 'code behavior "not read in place": no synthetic reply', message: 'Colours are copied, not read in place.', expect: 0 },
+]
+
+for (const skippedReadCase of skippedReadCases) {
+  test(skippedReadCase.name, async () => {
+    const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: skippedReadCase.message })
+    await carol.prompt('hello')
+    await carol.stop()
+    expect(carol.synthetics.length).toBe(skippedReadCase.expect)
+    await carol.close()
+  })
+}
+
+test('skipped read: continuation Stop sends no second synthetic reply', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'I did not verify whether jam::LookupTable has .at().' })
+  await carol.prompt('hello')
+  await carol.stop()
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(1)
+  await carol.close()
+})
+
 test('newer sprint log disarms no gate on Stop without synthetic reply', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('no gate')

@@ -18,6 +18,7 @@ import {
   getBuildDenial,
   getPlanWriteDenial,
   getReadPaths,
+  getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
   getSprintWithout,
@@ -75,7 +76,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isMultiRepoAuditInstructed: false, isStarted: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isMultiRepoAuditInstructed: false, isStarted: false, isStopHookActive: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -358,6 +359,14 @@ export default {
       const wasNoGate = isNoGateRun(session)
       if (wasNoGate && isSprintLogNewer(session, state.armedAtMs)) state.isNoGateArmed = false
       const lastAssistantMessage = getLastAssistantText(await ctx.session.context({ sessionID }))
+      const isStopHookActive = state.isStopHookActive
+      state.isStopHookActive = false
+      const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
+      if (skippedReadBlock !== undefined) {
+        state.isStopHookActive = true
+        await ctx.session.synthetic({ sessionID, text: skippedReadBlock })
+        return
+      }
       if (!wasNoGate && state.isCompactArmed && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {
         state.isCompactArmed = false
         await ctx.session.compact?.({ sessionID, delivery: 'queue' })

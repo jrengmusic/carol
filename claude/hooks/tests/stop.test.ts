@@ -19,6 +19,16 @@ const stopCases = [
   { name: 'armed, /stop follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', laterPrompt: '/stop', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed, user interrupt follows: Stop allowed', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'user', hasLog: false, logMs: 0, active: false, expect: 'allow' },
   { name: 'armed, system interrupt follows: Stop stays passive', role: 'CONDUCTOR', prompt: 'no gate', interrupt: 'system', hasLog: false, logMs: 0, active: false, expect: 'allow' },
+  { name: 'skipped read "I have not read": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'One gap remains: I have not read whether juce::FixedSizeFunction accepts a lambda.', expect: 'block' },
+  { name: 'skipped read "I did not verify": Stop blocked', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I did not verify whether jam::LookupTable has .at(). Spec followed.', expect: 'block' },
+  { name: 'skipped read "Not read yet" label: Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: '- **Not read yet:** how a component type maps to its sheet Identifier (jam_Registry.h:203).', expect: 'block' },
+  { name: 'skipped read "Next read:": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Done. Next read: jam::Traits, which Registry uses to detect capabilities.', expect: 'block' },
+  { name: 'skipped read "## Not read" heading: Stop blocked', role: 'ORACLE', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: '## Not read\n\n- The .cpp bodies of LookAndFeel_V1.', expect: 'block' },
+  { name: 'skipped read "is not read.": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'The declaration is at jam_String.h:172. The implementation is not read.', expect: 'block' },
+  { name: 'skipped read "are not checked.": Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'The config path reaches every JAM app. Those apps are not checked.', expect: 'block' },
+  { name: 'skipped read, continuation: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'One gap remains: I have not read whether juce::FixedSizeFunction accepts a lambda.', expect: 'allow' },
+  { name: 'code behavior "not read in place": Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Colours are copied, not read in place.', expect: 'allow' },
+  { name: 'scope report "was not read or modified": Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Touched: nothing else. PLAN-stage-4b.md was not read or modified.', expect: 'allow' },
 ]
 
 for (const stopCase of stopCases) {
@@ -45,6 +55,21 @@ for (const stopCase of stopCases) {
 
     const outcome: any = await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: stopCase.active, last_assistant_message: stopCase.message ?? '' })
     expect(outcome.block === undefined ? 'allow' : 'block').toBe(stopCase.expect)
+  })
+}
+
+const subagentStopCases = [
+  { name: 'subagent skipped read: SubagentStop blocked', active: false, message: 'I did not check the runtime behavior of jam::String::fromLast.', expect: 'block' },
+  { name: 'subagent skipped read, continuation: SubagentStop allowed', active: true, message: 'I did not check the runtime behavior of jam::String::fromLast.', expect: 'allow' },
+  { name: 'subagent plain result: SubagentStop allowed', active: false, message: 'Done. register.js:105 reads the field.', expect: 'allow' },
+]
+
+for (const subagentStopCase of subagentStopCases) {
+  test(subagentStopCase.name, async ($, on) => {
+    mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
+    on('classic.SubagentStop', () => ({}))
+    const outcome: any = await $.classic.SubagentStop({ session_id: 't', hook_event_name: 'SubagentStop', cwd: '/work', stop_hook_active: subagentStopCase.active, agent_id: 'a1', agent_transcript_path: '/work/a1.jsonl', agent_type: 'engineer', last_assistant_message: subagentStopCase.message })
+    expect(outcome.block === undefined ? 'allow' : 'block').toBe(subagentStopCase.expect)
   })
 }
 

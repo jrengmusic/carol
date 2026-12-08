@@ -31,6 +31,14 @@ export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/au
 export const MULTI_REPO_AUDIT_PATTERN = /\b(?:per\s+repo|each\s+repo|individual\s+auditors?|multi[- ]?repo|parallel\s+auditors?)\b/i
 export const GOBUILD_COMMAND_PATTERN = /^\s*\/gobuild(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
+export const SKIPPED_READ_PATTERN = new RegExp([
+  "\\bI (?:have not|haven['’]t|did not|didn['’]t) (?:yet )?(?:read|open(?:ed)?|check(?:ed)?|verif(?:y|ied)|confirm(?:ed)?)\\b",
+  '\\bnot yet (?:read|opened|checked|verified)\\b',
+  '\\bnot (?:read|opened|checked|verified) yet\\b',
+  '\\b(?:is|are|was|were) not (?:read|opened|checked)[.;:]',
+  '^[\\s>#*-]*not read\\b',
+  '\\bnext read:',
+].join('|'), 'im')
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
 export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
@@ -45,6 +53,7 @@ export const PLAN_DISCOVERY_GATE = 'Run Housekeeper discovery (caroline --mcp) a
 export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
 export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
+export const SKIPPED_READ_GATE = 'Your reply names a read that you did not do (CAROL.md Ground of Truth: "Unknown → say so, then research"). Do that read now. Then answer with its file:line.'
 
 export function getSprintEvents(sprint, sprintLogMs) {
   return sprint.logMs === sprintLogMs ? sprint.events : []
@@ -173,4 +182,8 @@ export function getSubagentReuseDenial({ role, liveSubagents, isResume }) {
 export function getSubagentModelDenial(expectedModel, passedModel) {
   if (expectedModel === undefined || passedModel === '' || passedModel === expectedModel) return undefined
   return SUBAGENT_MODEL_GATE + ' ' + expectedModel
+}
+
+export function getSkippedReadBlock({ lastAssistantMessage, isStopHookActive }) {
+  return !isStopHookActive && SKIPPED_READ_PATTERN.test(lastAssistantMessage) ? SKIPPED_READ_GATE : undefined
 }

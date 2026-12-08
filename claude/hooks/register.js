@@ -25,6 +25,7 @@ import {
   getBuildDenial,
   getPlanWriteDenial,
   getReadPaths,
+  getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
   getSprintWithout,
@@ -346,11 +347,18 @@ export function register(on) {
     if (wasNoGate && (await isSprintLogNewer($, sprintLog, await read($, armedAtMs)))) {
       await update($, isNoGateArmed, () => false)
     }
+    const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
+    if (skippedReadBlock !== undefined) return { block: skippedReadBlock }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
       await update($, isCompactArmed, () => false)
       await update($, isCompactPending, () => true)
     }
     return next(e)
+  })
+
+  on('classic.SubagentStop', async ($, e, next) => {
+    const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
+    return skippedReadBlock === undefined ? next(e) : { block: skippedReadBlock }
   })
 
   on('session.state', async ($, e, next) => {

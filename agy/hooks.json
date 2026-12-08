@@ -30,6 +30,13 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/agy-gate.mjs",
+        "timeout": 10
+      }
     ]
   }
 }

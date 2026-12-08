@@ -42,6 +42,8 @@ const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.m
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
 const TOOL_RESULT_TYPE = 'GENERIC'
+const ASSISTANT_TYPE = 'PLANNER_RESPONSE'
+const TURN_COMPLETE_REASON = 'NO_TOOL_CALL'
 
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
@@ -483,6 +485,17 @@ function getTranscriptEntries(transcriptPath) {
   })
 }
 
+function getLastAssistantMessage(transcriptPath) {
+  const entry = getTranscriptEntries(transcriptPath).findLast((candidate) => candidate.type === ASSISTANT_TYPE && typeof candidate.content === 'string')
+  return entry?.content ?? ''
+}
+
+function handleStop(sprintGate, payload) {
+  const isTurnComplete = payload.terminationReason === TURN_COMPLETE_REASON
+  const skippedReadBlock = isTurnComplete ? sprintGate.getSkippedReadBlock({ lastAssistantMessage: getLastAssistantMessage(payload.transcriptPath), isStopHookActive: payload.continuationActive === true }) : undefined
+  return skippedReadBlock === undefined ? {} : { decision: 'continue', reason: skippedReadBlock }
+}
+
 let raw = ''
 process.stdin.setEncoding('utf8')
 process.stdin.on('data', (chunk) => { raw += chunk })
@@ -499,6 +512,7 @@ process.stdin.on('end', async () => {
     if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, sprintGate, payload, state)
     else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state)
     else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state)
+    else if (event === 'Stop') output = handleStop(sprintGate, payload)
 
     process.stdout.write(JSON.stringify(output) + '\n')
   } catch (error) {
