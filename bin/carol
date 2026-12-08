@@ -473,14 +473,14 @@ cmd_help() {
     echo -e "${MAGENTA}Commands:${NC}"
     echo -e "  ${YELLOW}install${NC}        Set up global CLAUDE.md loader and ~/.claude symlink (run once per machine)"
     echo -e "  ${YELLOW}init${NC} [--no-synth]  Initialize CAROL in current project (optionally skip CLAUDE.md synthesis)"
-    echo -e "  ${YELLOW}oracle${NC} [name]       Launch ORACLE session (research, SPEC, RFC, analysis)"
-    echo -e "  ${YELLOW}conductor${NC} [opus5|opus55] [name]        Launch CONDUCTOR (model ladder, default opus55)"
-    echo -e "  ${YELLOW}machinist${NC} [name]  Launch MACHINIST session (machine custodian, no project scaffold)"
+    echo -e "  ${YELLOW}oracle${NC} [harness] [name]       Launch ORACLE session (research, SPEC, RFC, analysis)"
+    echo -e "  ${YELLOW}conductor${NC} [opus5|opus55] [harness] [name]        Launch CONDUCTOR (model ladder, default opus55)"
+    echo -e "  ${YELLOW}machinist${NC} [harness] [name]  Launch MACHINIST session (machine custodian, no project scaffold)"
     echo -e "  ${YELLOW}amplifier${NC} [dir]  Launch Amplifier MCP gateway for web AI clients (telecaster skill)"
     echo -e "  ${YELLOW}debt${NC} <subcmd>  Manage DEBT.md ledger (add/clear)"
     echo -e "  ${YELLOW}ledger${NC}         Show DEBT.md ledger"
     echo -e "  ${YELLOW}loc${NC} [days]      Show git line-change stats for last N days (default 7)"
-    echo -e "  ${YELLOW}continue${NC}       Resume last CAROL session"
+    echo -e "  ${YELLOW}continue${NC} [harness]  Resume the last session here, on the harness and role that launched it"
     echo -e "  ${YELLOW}sessions${NC}       List sessions for current project"
     echo -e "  ${YELLOW}resume <id>${NC}    Resume session by short ID or name"
     echo -e "  ${YELLOW}reset${NC}          Remove CAROL from current project"
@@ -507,7 +507,8 @@ cmd_help() {
     echo -e "  ${YELLOW}/ode${NC}         ODE to Joy — reframe the problem"
     echo ""
     echo -e "  ${MAGENTA}carol${NC} = CAROL plugin enforced. ${MAGENTA}claude${NC} = raw, no CAROL protocol."
-    echo -e "  bare ${YELLOW}carol${NC} auto-selects role: CONDUCTOR in a project, MACHINIST elsewhere."
+    echo -e "  bare ${YELLOW}carol${NC} launches CONDUCTOR. ${YELLOW}machine${NC} launches MACHINIST. ${YELLOW}oracle${NC} launches ORACLE."
+    echo -e "  harness: ${YELLOW}1${NC}|${YELLOW}--claude${NC}  ${YELLOW}2${NC}|${YELLOW}--agy${NC}  ${YELLOW}3${NC}|${YELLOW}--opencode${NC}. No harness shows the menu."
     echo ""
     echo -e "${GREY}https://github.com/jrengmusic/carol${NC}"
     echo ""
@@ -693,7 +694,14 @@ print(agent)
 }
 
 cmd_continue() {
-    cmd_run --continue
+    local launch_record harness="" role="CONDUCTOR"
+    local recorded_harness=()
+    launch_record="$(get_launch_record)"
+    if [ -f "$launch_record" ]; then
+        read -r harness role < "$launch_record"
+        recorded_harness=("--$harness")
+    fi
+    launch_role "$role" "$@" "${recorded_harness[@]}" --continue
 }
 
 cmd_debt() {
@@ -1031,12 +1039,6 @@ print(role)
         exec "${CAROL_LAUNCH[@]}" "${claude_args[@]}"
     fi
 
-    # Bare carol = CONDUCTOR, always. cwd is always a project.
-    # MACHINIST only via explicit `carol machinist` or --agent MACHINIST.
-    if [ -z "$requested_role" ]; then
-        requested_role="CONDUCTOR"
-        claude_args+=(--agent CONDUCTOR)
-    fi
     export CAROL_ROLE="$requested_role"
     printf '%s' "$CAROL_ROLE" > "$CAROL_ROOT/.carol-role"
 
@@ -1088,6 +1090,75 @@ cmd_provider() {
     printf 'provider: %s — restart Claude Code to activate\n' "$provider"
 }
 
+# Harness menu number = index + 1; harness flag = --<id>.
+# A harness with a statusline shows its weekly usage in the menu (statusline --weekly).
+HARNESS_IDS=(claude agy opencode)
+HARNESS_LABELS=(Claude Agy OpenCode)
+HARNESS_STATUSLINES=(claude/bin/carol-statusline.sh agy/bin/agy-statusline.sh "")
+
+get_harness() {
+    local token="$1" index
+    for index in "${!HARNESS_IDS[@]}"; do
+        if [ "$token" = "$((index + 1))" ] || [ "$token" = "--${HARNESS_IDS[$index]}" ]; then
+            echo "${HARNESS_IDS[$index]}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+prompt_harness() {
+    local index key harness statusline usage
+    for index in "${!HARNESS_IDS[@]}"; do
+        statusline="${HARNESS_STATUSLINES[$index]}"
+        usage=""
+        if [ -n "$statusline" ]; then
+            usage="$(bash "$CAROL_ROOT/$statusline" --weekly < /dev/null 2>/dev/null)"
+        fi
+        printf "  ${YELLOW}[%d]${NC} %-9s%s\n" "$((index + 1))" "${HARNESS_LABELS[$index]}" "$usage" >&2
+    done
+    while read -r -s -n 1 key < /dev/tty; do
+        if harness="$(get_harness "$key")"; then
+            echo "$harness"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# The last launch in a directory: one line, "<harness> <ROLE>". cmd_continue reads it.
+get_launch_record() {
+    echo "$CAROL_ROOT/.tmp/launch.$(get_project_hash)"
+}
+
+launch_role() {
+    local role="$1"
+    shift
+    local harness="" token_harness arg role_name
+    local launch_args=()
+    for arg in "$@"; do
+        if token_harness="$(get_harness "$arg")"; then
+            harness="${harness:-$token_harness}"
+            continue
+        fi
+        launch_args+=("$arg")
+    done
+
+    if [ -z "$harness" ]; then
+        harness="$(prompt_harness)" || error "No harness selected"
+    fi
+
+    mkdir -p "$CAROL_ROOT/.tmp"
+    printf '%s %s\n' "$harness" "$role" > "$(get_launch_record)"
+
+    role_name="$(echo "$role" | tr '[:upper:]' '[:lower:]')"
+    case "$harness" in
+        claude)   cmd_run --agent "$role" "${launch_args[@]}" ;;
+        agy)      exec "$CAROL_ROOT/agy/bin/agycarol" "$role_name" "${launch_args[@]}" ;;
+        opencode) exec "$CAROL_ROOT/opencode/bin/opencarol" "$role_name" "${launch_args[@]}" ;;
+    esac
+}
+
 # Main command dispatcher
 case "${1:-run}" in
     init)
@@ -1112,14 +1183,15 @@ case "${1:-run}" in
         ;;
     run)
         shift
-        cmd_run "$@"
+        launch_role CONDUCTOR "$@"
         ;;
     continue|--continue|-c)
-        cmd_continue
+        shift
+        cmd_continue "$@"
         ;;
     oracle)
         shift
-        cmd_run --agent ORACLE "$@"
+        launch_role ORACLE "$@"
         ;;
     conductor|counsel)
         shift
@@ -1129,11 +1201,11 @@ case "${1:-run}" in
                 shift
                 ;;
         esac
-        cmd_run --agent CONDUCTOR "$@"
+        launch_role CONDUCTOR "$@"
         ;;
     machinist|machine)
         shift
-        cmd_run --agent MACHINIST "$@"
+        launch_role MACHINIST "$@"
         ;;
     amplifier)
         shift
@@ -1167,6 +1239,6 @@ case "${1:-run}" in
         cmd_provider "anthropic"
         ;;
     *)
-        cmd_run "$@"
+        launch_role CONDUCTOR "$@"
         ;;
 esac

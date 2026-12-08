@@ -107,8 +107,15 @@ render_quota() {
     q_short_w=$((2 + 2 + ${#left} + 1))
 }
 
-IFS= read -r -d '' data || true
+# --weekly: print only the weekly usage segment, from the newest saved statusline input.
+mode="${1:-}"
 [ -d "$CAROL_ROOT/.tmp" ] || mkdir -p "$CAROL_ROOT/.tmp"
+if [ "$mode" = "--weekly" ]; then
+    IFS= read -r snapshot < <(command ls -t "$CAROL_ROOT/.tmp"/statusline_agy_*.json 2>/dev/null)
+    IFS= read -r -d '' data 2>/dev/null < "$snapshot" || true
+else
+    IFS= read -r -d '' data || true
+fi
 
 carol_version=""
 if [ -f "$CAROL_ROOT/VERSION" ]; then
@@ -195,7 +202,9 @@ scaled=${scaled:-0}
 cols=${cols:-0}
 [ "$cols" -le 0 ] && cols=$DEFAULT_TERMINAL_WIDTH
 
-printf '%s' "$data" > "$CAROL_ROOT/.tmp/statusline_agy_${session_id}.json"
+if [ "$mode" != "--weekly" ]; then
+    printf '%s' "$data" > "$CAROL_ROOT/.tmp/statusline_agy_${session_id}.json"
+fi
 
 if [ -z "$agent" ]; then
     agent="${CAROL_ROLE:-}"
@@ -226,8 +235,19 @@ ctx_w=$((2 + SEGMENTS + 1 + ${#pct} + 1))
 render_quota "🕔" "$rl_used" "$rl_left" "$rl_sec"
 rl_full=$q_full rl_full_w=$q_full_w rl_short=$q_short rl_short_w=$q_short_w
 
+# reset_in_seconds counts from the snapshot; a window that reset since then has no known usage.
+if [ "$mode" = "--weekly" ] && [ "${wk_sec:-0}" -gt 0 ]; then
+    wk_sec=$((wk_sec - ($(date +%s) - $(date -r "$snapshot" +%s))))
+    [ "$wk_sec" -le 0 ] && wk_used=""
+fi
+
 render_quota "📅" "$wk_used" "$wk_left" "$wk_sec"
 wk_full=$q_full wk_full_w=$q_full_w wk_short=$q_short wk_short_w=$q_short_w
+
+if [ "$mode" = "--weekly" ]; then
+    printf '%s\n' "$wk_full"
+    exit 0
+fi
 
 cache_full="" cache_full_w=0 cache_short="" cache_short_w=0
 if [ -n "$cache_hit" ]; then

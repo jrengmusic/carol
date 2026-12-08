@@ -140,9 +140,10 @@ export function getSubagentReuseDenial({ role, liveSubagents, isResume }) {
   const normalized = String(role ?? '').toLowerCase()
   if (!REUSABLE_ROLES.has(normalized)) return undefined
   const active = Array.isArray(liveSubagents) ? liveSubagents : []
-  if (active.length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
+  const busy = active.filter((entry) => entry.busy)
+  if (busy.length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
   const sameRole = active.filter((entry) => entry.role === normalized)
-  if (sameRole.length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
+  if (sameRole.filter((entry) => entry.busy).length >= MAX_LIVE_SUBAGENTS) return SUBAGENT_CAP_GATE
   const idle = sameRole.find((entry) => !entry.busy)
   return idle === undefined ? undefined : SUBAGENT_REUSE_GATE + ' ' + idle.id
 }

@@ -1,8 +1,16 @@
 #!/bin/bash
 # CAROL Context Rot Meter — Claude Code status line
 
-data=$(cat)
-mkdir -p "$HOME/.carol/.tmp"
+# --weekly: print only the weekly usage segment, from the newest saved statusline input.
+mode="${1:-}"
+snapshot_dir="$HOME/.carol/.tmp"
+mkdir -p "$snapshot_dir"
+if [ "$mode" = "--weekly" ]; then
+    IFS= read -r snapshot < <(command ls -t "$snapshot_dir"/statusline_input.*.json 2>/dev/null)
+    data=$(cat "$snapshot" 2>/dev/null)
+else
+    data=$(cat)
+fi
 
 # CAROL version from SSOT (/VERSION file at repo root)
 carol_version=$(tr -d '[:space:]' < "$(dirname "$0")/../VERSION" 2>/dev/null)
@@ -34,7 +42,7 @@ parsed=$(saw json -r --argjson divisor "$divisor" --argjson fill_percent "$fill_
             else "\($m)m"
             end
         else "" end) as $rem |
-        [$p, $rem];
+        [(if $r > 0 and $r <= (now | floor) then 0 else $p end), $rem];
 
     (.session_id // "" | clean) as $sid |
     (.context_window // {}) as $cw |
@@ -69,7 +77,9 @@ rl_pct="" rl_remaining="" wk_pct="" wk_remaining="" scaled="" transcript_path=""
     IFS= read -r transcript_path
 } <<< "$parsed"
 
-printf "%s" "$data" > "$HOME/.carol/.tmp/statusline_input.${session_id}.json"
+if [ "$mode" != "--weekly" ]; then
+    printf "%s" "$data" > "$snapshot_dir/statusline_input.${session_id}.json"
+fi
 
 if [ -z "$agent" ]; then
     agent="${CAROL_ROLE:-}"
@@ -251,6 +261,14 @@ cache_bar=""
 [ "$wk_pct" -gt 0 ] && wk_bar=$(build_bar $WK_SEGMENTS $((wk_pct * WK_SEGMENTS / 100)) "$wk_color")
 [ -n "$cache_remaining" ] && cache_bar=$(build_bar $CACHE_SEGMENTS $((cache_pct * CACHE_SEGMENTS / 100)) "$cache_color")
 
+wk_segment=""
+[ "$wk_pct" -gt 0 ] && wk_segment="  ${dim_color}📅${reset}${wk_bar} ${wk_color}${wk_left}%%${reset}$([ -n "$wk_remaining" ] && printf " ${dim_color}${wk_remaining}${reset}")"
+
+if [ "$mode" = "--weekly" ]; then
+    printf "${wk_segment}\n"
+    exit 0
+fi
+
 # Calculate visible cell widths per component (emoji = 2 cells)
 role_w=0
 [ -n "$agent" ] && role_w=$((2 + 1 + ${#agent} + 1))  # "  " + " ROLE "
@@ -289,12 +307,12 @@ if [ "$cols" -ge "$t4" ]; then
     out="${label_color}◈ CAROL v${carol_version}${reset}"
     out="${out}${role_label}  ${dim_color}${model}${reset}  ${ctx_emoji}${bar}"
     [ "$rl_pct" -gt 0 ] && out="${out}  ${dim_color}🕔${reset}${rl_bar} ${rl_color}${rl_left}%%${reset}$([ -n "$rl_remaining" ] && printf " ${dim_color}${rl_remaining}${reset}")"
-    [ "$wk_pct" -gt 0 ] && out="${out}  ${dim_color}📅${reset}${wk_bar} ${wk_color}${wk_left}%%${reset}$([ -n "$wk_remaining" ] && printf " ${dim_color}${wk_remaining}${reset}")"
+    out="${out}${wk_segment}"
     [ -n "$cache_remaining" ] && out="${out}  ${dim_color}⏳${reset}${cache_bar} ${cache_color}${cache_left}%%${reset} ${dim_color}${cache_remaining}${reset}"
 elif [ "$cols" -ge "$t3" ]; then
     out="${role_label}  ${ctx_emoji}${bar}"
     [ "$rl_pct" -gt 0 ] && out="${out}  ${dim_color}🕔${reset}${rl_bar} ${rl_color}${rl_left}%%${reset}$([ -n "$rl_remaining" ] && printf " ${dim_color}${rl_remaining}${reset}")"
-    [ "$wk_pct" -gt 0 ] && out="${out}  ${dim_color}📅${reset}${wk_bar} ${wk_color}${wk_left}%%${reset}$([ -n "$wk_remaining" ] && printf " ${dim_color}${wk_remaining}${reset}")"
+    out="${out}${wk_segment}"
     [ -n "$cache_remaining" ] && out="${out}  ${dim_color}⏳${reset}${cache_bar} ${cache_color}${cache_left}%%${reset} ${dim_color}${cache_remaining}${reset}"
 elif [ "$cols" -ge "$t2" ]; then
     out="${role_label}  ${ctx_emoji}${bar}"

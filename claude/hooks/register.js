@@ -251,7 +251,7 @@ async function removeBriefPaths($, paths) {
 async function getUnreadBriefPaths($) {
   const unread = await read($, unreadBriefPaths)
   const existing = await Promise.all(unread.map((target) => $.fs.exists(target)))
-  return unread.filter((target, index) => existing.at(index))
+  return unread.filter((target, index) => existing.at(index) && getReadDenial(target, true, false) === undefined)
 }
 
 async function isConductorSession($, agentId) {

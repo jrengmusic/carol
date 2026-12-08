@@ -1,6 +1,6 @@
 #!/bin/bash
 # opencarol - CAROL on OpenCode
-# Usage: opencarol [conductor|oracle|machinist] [opencode flags...]
+# Launched by carol, machine, oracle (bin/carol launch_role): opencarol <conductor|oracle|machinist> [opencode flags...]
 
 SOURCE="${BASH_SOURCE[0]}"
 while [ -h "$SOURCE" ]; do

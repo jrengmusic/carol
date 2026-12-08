@@ -1,6 +1,6 @@
 #!/bin/bash
 # agycarol - CAROL Framework on Antigravity CLI (agy)
-# Usage: agycarol [conductor|oracle|machinist] [agy flags...]
+# Launched by carol, machine, oracle (bin/carol launch_role): agycarol <conductor|oracle|machinist> [agy flags...]
 
 SOURCE="${BASH_SOURCE[0]}"
 while [ -h "$SOURCE" ]; do

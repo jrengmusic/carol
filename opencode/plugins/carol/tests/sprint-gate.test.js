@@ -215,6 +215,15 @@ test('subagent reuse gate: parallel fan-out allowed while busy, capped at 3', ()
   expect(getSubagentReuseDenial({ role: 'auditor', liveSubagents: idleOne, isResume: false })).toBeUndefined()
 })
 
+test('subagent cap counts busy agents only: idle auditors do not block', () => {
+  const idleThree = [
+    { id: 'a1', role: 'auditor', busy: false },
+    { id: 'a2', role: 'auditor', busy: false },
+    { id: 'a3', role: 'auditor', busy: false },
+  ]
+  expect(getSubagentReuseDenial({ role: 'engineer', liveSubagents: idleThree, isResume: false })).toBeUndefined()
+})
+
 test('subagent model gate: omitted or matching tier allowed, mismatch denied', () => {
   expect(getSubagentModelDenial('inherit', '')).toBeUndefined()
   expect(getSubagentModelDenial('inherit', 'inherit')).toBeUndefined()

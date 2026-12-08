@@ -130,11 +130,10 @@ for cmd_dir in "$AGY_ROOT/skills"/*/; do
     ln -sfn "${cmd_dir%/}" "$GLOBAL_SKILLS_DIR/$cmd_name"
 done
 
-chmod +x "$AGY_ROOT/bin/agycarol" "$AGY_ROOT/bin/agyoracle" "$AGY_ROOT/bin/agymachine" "$AGY_ROOT/bin/agy-statusline.sh" "$AGY_ROOT/hooks/agy-gate.mjs"
+chmod +x "$AGY_ROOT/bin/agycarol" "$AGY_ROOT/bin/agy-statusline.sh" "$AGY_ROOT/hooks/agy-gate.mjs"
 
-ln -sf "$AGY_ROOT/bin/agycarol" "$LOCAL_BIN/agycarol"
-ln -sf "$AGY_ROOT/bin/agyoracle" "$LOCAL_BIN/agyoracle"
-ln -sf "$AGY_ROOT/bin/agymachine" "$LOCAL_BIN/agymachine"
+# carol, machine, and oracle launch agy (bin/carol launch_role); agy has no own launcher on PATH.
+rm -f "$LOCAL_BIN/agycarol" "$LOCAL_BIN/agyoracle" "$LOCAL_BIN/agymachine"
 
 # Configure cross-platform statusLine in agy settings
 python3 -c '

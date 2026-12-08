@@ -118,7 +118,9 @@ setup_path() {
     chmod +x "$CAROL_BIN/carol" "$CAROL_BIN/oracle" "$CAROL_BIN/machine" "$CAROL_BIN/amplifier"
 
     mkdir -p "$LOCAL_BIN"
-    rm -f "$LOCAL_BIN/telecaster" "$LOCAL_BIN/housekeeper"
+    rm -f "$LOCAL_BIN/telecaster" "$LOCAL_BIN/housekeeper" \
+          "$LOCAL_BIN/agycarol" "$LOCAL_BIN/agyoracle" "$LOCAL_BIN/agymachine" \
+          "$LOCAL_BIN/opencarol" "$LOCAL_BIN/openoracle" "$LOCAL_BIN/openmachine"
     ln -sf "$CAROL_BIN/carol"        "$LOCAL_BIN/carol"
     ln -sf "$CAROL_BIN/oracle"       "$LOCAL_BIN/oracle"
     ln -sf "$CAROL_BIN/machine"      "$LOCAL_BIN/machine"
@@ -200,9 +202,10 @@ main() {
     echo ""
     info "Run:"
     echo "  carol version"
-    echo "  carol                   # auto-detect role (CONDUCTOR in project, MACHINIST elsewhere)"
+    echo "  carol                   # CONDUCTOR; harness menu [1] Claude [2] Agy [3] OpenCode"
+    echo "  carol 2 | carol --agy   # CONDUCTOR on the named harness (same for machine, oracle)"
     echo "  carol init              # initialize CAROL in current project (plugin mode)"
-    echo "  carol machinist         # machine custodian mode (no project scaffold)"
+    echo "  machine                 # machine custodian mode (no project scaffold)"
     echo ""
 }
 
