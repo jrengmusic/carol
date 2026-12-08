@@ -78,6 +78,7 @@ function makeState(sprintGate) {
     isGitInstructed: false,
     isBuildGranted: false,
     isAuditInstructed: false,
+    isMultiRepoAuditInstructed: false,
     lastUserInput: '',
     contractReads: [],
     isSprintLogInjected: false,
@@ -202,6 +203,15 @@ function addSprintEvent(sprintGate, payload, state, event) {
   saveState(payload.conversationId, state)
 }
 
+function clearAuditEvents(sprintGate, payload, state) {
+  state.sprint = sprintGate.getSprintWithout(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), sprintGate.AUDIT_EVENT)
+}
+
+function removeLastAuditEvent(sprintGate, payload, state) {
+  state.sprint = sprintGate.getSprintWithoutLast(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), sprintGate.AUDIT_EVENT)
+  saveState(payload.conversationId, state)
+}
+
 function getEngineerBrief(entry) {
   const line = String(entry.content ?? '').match(ENGINEER_RESULT_PATTERN)?.[0] ?? '{}'
   try {
@@ -245,7 +255,12 @@ function getDelegationDenial(sprintGate, payload, state, targetRole) {
     return sprintGate.getBriefReadDenial(state.unreadBriefPaths.filter((target) => fs.existsSync(target)))
   }
   if (targetRole !== AUDITOR_AGENT) return undefined
-  return sprintGate.getAuditDenial({ events: readSprintEvents(sprintGate, payload, state), isNoGateArmed: isNoGateActive(payload, state), isAuditInstructed: state.isAuditInstructed })
+  return sprintGate.getAuditDenial({
+    events: readSprintEvents(sprintGate, payload, state),
+    isNoGateArmed: isNoGateActive(payload, state),
+    isAuditInstructed: state.isAuditInstructed,
+    isMultiRepoAuditInstructed: state.isMultiRepoAuditInstructed
+  })
 }
 
 function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
@@ -278,7 +293,10 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
     if (GOPLAN_COMMAND_PATTERN.test(userInput)) state.isDiscoveryReady = false
     state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
-    state.isAuditInstructed = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
+    const isAudit = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
+    state.isAuditInstructed = isAudit
+    state.isMultiRepoAuditInstructed = isAudit && sprintGate.MULTI_REPO_AUDIT_PATTERN.test(userInput)
+    if (isAudit) clearAuditEvents(sprintGate, payload, state)
     isStateDirty = true
   }
   const injectSteps = []
@@ -377,8 +395,12 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       const reuseDenial = sprintGate.getSubagentReuseDenial({ role: targetRole, liveSubagents: await getLiveSubagents(payload), isResume: false })
       if (reuseDenial !== undefined) return { decision: 'deny', reason: reuseDenial }
     }
-    const denial = !meta.isSubagent && role === DEFAULT_ROLE ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
+    const isConductorMain = !meta.isSubagent && role === DEFAULT_ROLE
+    const denial = isConductorMain ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
     if (denial !== undefined) return { decision: 'deny', reason: denial }
+    if (isConductorMain && targetRole === AUDITOR_AGENT) {
+      addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+    }
     return { decision: 'allow' }
   }
   if (toolName === 'call_mcp_tool') {
@@ -427,9 +449,9 @@ function handlePostToolUse(sprintGate, payload, state) {
   } else if (toolName === 'ask_question') {
     state.contractReads = []
     saveState(payload.conversationId, state)
-  } else if (toolName === 'invoke_subagent' && !payload.error) {
+  } else if (toolName === 'invoke_subagent' && payload.error) {
     if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
-      addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+      removeLastAuditEvent(sprintGate, payload, state)
     }
   } else if (toolName === 'call_mcp_tool' && !payload.error) {
     const serverName = String(args.ServerName || '')

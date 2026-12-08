@@ -2,7 +2,21 @@ import { expect, test } from 'bun:test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { CHILD_SESSION, makeCarol } from './harness.js'
-import { SUBAGENT_CAP_GATE, SUBAGENT_MODEL_GATE, SUBAGENT_REUSE_GATE, getSubagentModelDenial, getSubagentReuseDenial } from '../../../../claude/hooks/sprint-gate.mjs'
+import {
+  AUDIT_CAP_GATE,
+  AUDIT_COMMAND_PATTERN,
+  AUDIT_EVENT,
+  AUDIT_INSTRUCTION_GATE,
+  AUDIT_ONCE_GATE,
+  MULTI_REPO_AUDIT_PATTERN,
+  SUBAGENT_CAP_GATE,
+  SUBAGENT_MODEL_GATE,
+  SUBAGENT_REUSE_GATE,
+  getAuditDenial,
+  getAuditLimit,
+  getSubagentModelDenial,
+  getSubagentReuseDenial,
+} from '../../../../claude/hooks/sprint-gate.mjs'
 
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const GRANT = 'build permission granted'
@@ -264,5 +278,39 @@ test('PLAN-*.md write requires succeeded Housekeeper discovery on discovery surf
   expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
   await carol.prompt('/goplan')
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await carol.close()
+})
+
+test('audit command and multi-repo patterns match checklist lines and phrases', () => {
+  expect(AUDIT_COMMAND_PATTERN.test('/audit')).toBe(true)
+  expect(AUDIT_COMMAND_PATTERN.test('[] /audit use worker, individual auditor per repo')).toBe(true)
+  expect(AUDIT_COMMAND_PATTERN.test('- [ ] /audit each repo')).toBe(true)
+  expect(AUDIT_COMMAND_PATTERN.test('do not run /audit yet')).toBe(false)
+  expect(MULTI_REPO_AUDIT_PATTERN.test('individual auditor per repo')).toBe(true)
+  expect(MULTI_REPO_AUDIT_PATTERN.test('parallel auditors across multi-repo sprint')).toBe(true)
+  expect(MULTI_REPO_AUDIT_PATTERN.test('/audit 2')).toBe(false)
+})
+
+test('getAuditLimit and getAuditDenial enforce default 1 and multi-repo 3 caps', () => {
+  expect(getAuditLimit({ isAuditInstructed: true, isMultiRepoAuditInstructed: false })).toBe(1)
+  expect(getAuditLimit({ isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBe(3)
+  expect(getAuditDenial({ events: [], isNoGateArmed: false, isAuditInstructed: false })).toBe(AUDIT_INSTRUCTION_GATE)
+  expect(getAuditDenial({ events: [AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: false })).toBe(AUDIT_ONCE_GATE)
+  expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBeUndefined()
+  expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBe(AUDIT_CAP_GATE)
+})
+
+test('multi-repo /audit allows up to 3 independent Auditors, denies 4th, and rolls back on error', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('/audit')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  await carol.prompt('[] /audit use worker, individual auditor per repo changed in this sprint')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  await carol.finishTool('subagent', { input: AUDITOR, status: 'error' })
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
   await carol.close()
 })

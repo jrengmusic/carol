@@ -6,6 +6,7 @@ import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claud
 import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
+  MULTI_REPO_AUDIT_PATTERN,
   BUILD_EVENT,
   getNextBuildGrant,
   EMPTY_SPRINT,
@@ -19,6 +20,8 @@ import {
   getReadPaths,
   getSprintEvents,
   getSprintWith,
+  getSprintWithout,
+  getSprintWithoutLast,
   getSubagentReuseDenial,
   isDiscoveryCall,
   isVerificationBuild,
@@ -72,7 +75,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isStarted: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isMultiRepoAuditInstructed: false, isStarted: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -155,6 +158,16 @@ export default {
       state.sprint = getSprintWith(state.sprint, getSprintLogMs(session), event)
     }
 
+    function clearAuditEvents(session) {
+      const state = getState(session.id)
+      state.sprint = getSprintWithout(state.sprint, getSprintLogMs(session), AUDIT_EVENT)
+    }
+
+    function removeLastAuditEvent(session) {
+      const state = getState(session.id)
+      state.sprint = getSprintWithoutLast(state.sprint, getSprintLogMs(session), AUDIT_EVENT)
+    }
+
     function readLatestSprintLogContext(session) {
       if (getRole(session) !== DEFAULT_ROLE) return undefined
       const sprintLog = path.join(getSessionDirectory(session), SPRINT_LOG)
@@ -225,7 +238,12 @@ export default {
       }
       if (isResume) upsertLiveSubagent(session, event.input.sessionID, agentID, true)
       if (agentID !== AUDITOR_AGENT) return undefined
-      const denial = getAuditDenial({ events: readSprintEvents(session), isNoGateArmed: state.isNoGateArmed, isAuditInstructed: state.isAuditInstructed })
+      const denial = getAuditDenial({
+        events: readSprintEvents(session),
+        isNoGateArmed: state.isNoGateArmed,
+        isAuditInstructed: state.isAuditInstructed,
+        isMultiRepoAuditInstructed: state.isMultiRepoAuditInstructed,
+      })
       if (denial === undefined) addSprintEvent(session, AUDIT_EVENT)
       return denial
     }
@@ -297,11 +315,14 @@ export default {
     }
 
     async function onSubagentFinished(event) {
-      if (event.status !== COMPLETED_STATUS) return
       const session = await ctx.session.get({ sessionID: event.sessionID })
       if (session.parentID !== undefined) return
-      const childID = event.result?.output?.sessionID ?? event.input?.sessionID
       const role = String(event.input?.agent ?? event.result?.output?.agent ?? '').toLowerCase()
+      if (event.status !== COMPLETED_STATUS) {
+        if (getRole(session) === DEFAULT_ROLE && role === AUDITOR_AGENT) removeLastAuditEvent(session)
+        return
+      }
+      const childID = event.result?.output?.sessionID ?? event.input?.sessionID
       if (childID && role) upsertLiveSubagent(session, childID, role, false)
     }
 
@@ -402,7 +423,10 @@ export default {
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
       if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
       state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, text)
-      state.isAuditInstructed = AUDIT_COMMAND_PATTERN.test(text)
+      const isAudit = AUDIT_COMMAND_PATTERN.test(text)
+      state.isAuditInstructed = isAudit
+      state.isMultiRepoAuditInstructed = isAudit && MULTI_REPO_AUDIT_PATTERN.test(text)
+      if (isAudit) clearAuditEvents(session)
     })
 
     await ctx.session.hook('context', async (event) => {

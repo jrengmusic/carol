@@ -19,19 +19,23 @@ const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
 const MULTI_CONCERN_PATTERN = /[;\n]/
 const PLAN_WRITE_PATTERN = /(?:^|[/\\])PLAN(?:-[^/\\]+)?\.md$/
 
+export const DEFAULT_MAX_AUDITS_PER_SPRINT = 1
+export const MAX_MULTI_REPO_AUDITS_PER_SPRINT = 3
 export const AUDIT_EVENT = 'audit'
 export const BUILD_EVENT = 'build'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
 
 export const BUILD_GRANT_PATTERN = /build permission granted/i
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
-export const AUDIT_COMMAND_PATTERN = /^\s*\/audit(?:\s|$)/i
+export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/audit(?:\s|$)/i
+export const MULTI_REPO_AUDIT_PATTERN = /\b(?:per\s+repo|each\s+repo|individual\s+auditors?|multi[- ]?repo|parallel\s+auditors?)\b/i
 export const GOBUILD_COMMAND_PATTERN = /^\s*\/gobuild(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
 export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
 export const AUDIT_ONCE_GATE = 'The Auditor runs once for each sprint, and this sprint already had its audit (CAROL.md Roles). Each step is validated by your own read against CONTRACT and the PLAN. Do not retry.'
+export const AUDIT_CAP_GATE = 'At most 3 independent Auditor workers run in one sprint, even with multi-repo instruction (CAROL.md Roles). Do not retry.'
 export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon Auditor by default (CAROL.md Roles). Only /audit or explicit no gate unlocks Auditor.'
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
@@ -48,6 +52,17 @@ export function getSprintEvents(sprint, sprintLogMs) {
 
 export function getSprintWith(sprint, sprintLogMs, event) {
   return { logMs: sprintLogMs, events: [...getSprintEvents(sprint, sprintLogMs), event] }
+}
+
+export function getSprintWithout(sprint, sprintLogMs, event) {
+  return { logMs: sprintLogMs, events: getSprintEvents(sprint, sprintLogMs).filter((item) => item !== event) }
+}
+
+export function getSprintWithoutLast(sprint, sprintLogMs, event) {
+  const events = getSprintEvents(sprint, sprintLogMs)
+  const index = events.lastIndexOf(event)
+  if (index === -1) return { logMs: sprintLogMs, events }
+  return { logMs: sprintLogMs, events: [...events.slice(0, index), ...events.slice(index + 1)] }
 }
 
 function isBuildSlotOpen(events) {
@@ -109,10 +124,17 @@ export function getNextBuildGrant(isCurrentlyGranted, text) {
   return isCurrentlyGranted
 }
 
-export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed }) {
-  if (isAuditInstructed) return undefined
-  if (events.includes(AUDIT_EVENT)) return AUDIT_ONCE_GATE
-  return isNoGateArmed ? undefined : AUDIT_INSTRUCTION_GATE
+export function getAuditLimit({ isAuditInstructed, isMultiRepoAuditInstructed }) {
+  if (isAuditInstructed && isMultiRepoAuditInstructed) return MAX_MULTI_REPO_AUDITS_PER_SPRINT
+  return DEFAULT_MAX_AUDITS_PER_SPRINT
+}
+
+export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed, isMultiRepoAuditInstructed = false }) {
+  if (!isAuditInstructed && !isNoGateArmed) return AUDIT_INSTRUCTION_GATE
+  const auditCount = events.filter((event) => event === AUDIT_EVENT).length
+  const limit = getAuditLimit({ isAuditInstructed, isMultiRepoAuditInstructed })
+  if (auditCount >= limit) return limit > DEFAULT_MAX_AUDITS_PER_SPRINT ? AUDIT_CAP_GATE : AUDIT_ONCE_GATE
+  return undefined
 }
 
 export function getAbsolutePath(directory, target) {

@@ -29,7 +29,7 @@ Before you write any edit, audit all touched clauses and hooks against existing 
 
 1. Search `~/.carol/` for every reference to the changed concept, preset, tool, or gate.
 2. Remove stale or conflicting text in the same edit.
-3. Check every new hook gate against active gates: `CONTRACT_GATE`, `STEP_GATE`, `LING_READ_GATE`, `USER_MODULES_INFO_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, and `AUDIT_ONCE_GATE`.
+3. Check every new hook gate against active gates: `CONTRACT_GATE`, `STEP_GATE`, `LING_READ_GATE`, `USER_MODULES_INFO_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, `AUDIT_ONCE_GATE`, and `AUDIT_CAP_GATE`.
 4. Confirm no gate blocks another gate's required action (for example, full reads of `MANIFESTO.md`, `CODING.md`, and `NAMES.md`).
 
 ## 3. Cross-Harness Parity

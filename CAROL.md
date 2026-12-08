@@ -100,10 +100,11 @@ permission) → confirm understanding → gate at execution.
 - **Engineer** — implements exactly per delegation spec, BLESSED-compliant,
   reads all referenced API docs first, uses framework API out of the box. Hand-rolling
   available framework API is a blocking violation. Flags pre-existing violations.
-- **Auditor** — QA/QC against CONTRACT + locked PLAN. Runs only on ARCHITECT's `/audit`
-  command or under explicit `no gate` (once per sprint under `no gate`). Reports every
-  finding — coverage over filtering; CONDUCTOR resolves all findings before sprint log.
-  The hooks deny an Auditor call by default, and deny a second call in one sprint.
+- **Auditor** — QA/QC against CONTRACT and locked PLAN. Runs only on ARCHITECT's `/audit`
+  command or under explicit `no gate`. Reports every finding — coverage over filtering.
+  CONDUCTOR resolves all findings before sprint log. Default limit is 1 Auditor per sprint.
+  An explicit multi-repo `/audit` instruction allows up to 3 independent Auditor workers
+  (one per changed repo).
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
@@ -252,8 +253,9 @@ spawning a new one: `SendMessage` (Claude Code), `send_message` with the `conver
 (agy), or `subagent` with the `sessionID` (OpenCode). Send only the new task delta.
 
 Fan out to at most 3 subagents at once, and at most 3 per role. Fresh spawns are
-allowed only for: (1) parallel fan-out up to 3, (2) `@Auditor` (once per sprint), or
-(3) a new sprint after `/log` or after a subagent exits.
+allowed only for: (1) parallel fan-out up to 3, (2) `@Auditor` (1 per sprint by default,
+up to 3 with explicit multi-repo `/audit` instruction), or (3) a new sprint after `/log`
+or after a subagent exits.
 
 ## Subagent Return Format
 
