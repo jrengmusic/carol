@@ -9,6 +9,8 @@ const CAROL_ROOT = path.join(os.homedir(), '.carol')
 const VERSION_PATH = path.join(CAROL_ROOT, 'VERSION')
 const BAR_SEGMENTS = 10
 const DEFAULT_CONTEXT_LIMIT = 1_000_000
+const DEFAULT_TERM_COLS = 120
+const RESERVED_FOOTER_COLS = 54
 const TICK_INTERVAL_MS = 1_000
 const STATS_POLL_MS = 30_000
 const CACHE_TTL_1H_SEC = 3_600
@@ -70,6 +72,12 @@ function readDefaultRole() {
   return 'CONDUCTOR'
 }
 
+function readTermCols(rendererWidth?: number) {
+  if (typeof rendererWidth === 'number' && rendererWidth > 0) return rendererWidth
+  if (typeof process.stdout.columns === 'number' && process.stdout.columns > 0) return process.stdout.columns
+  return DEFAULT_TERM_COLS
+}
+
 function pickContextTier(pct: number) {
   return CONTEXT_TIERS.find((tier) => pct >= tier.min) ?? CONTEXT_TIERS[CONTEXT_TIERS.length - 1]
 }
@@ -127,14 +135,16 @@ function fetchTodayModelBurn(callback: (burnByKey: Record<string, number>) => vo
 
 function ProgressBar(props: { filled: string; empty: string; color: string }) {
   return (
-    <box flexDirection="row" gap={0}>
+    <box flexDirection="row" gap={0} flexShrink={0}>
       <Show when={props.filled.length > 0}>
-        <text bg={PALETTE.bgDark} fg={props.color} bold>
+        <text bg={PALETTE.bgDark} fg={props.color} bold wrapMode="none" flexShrink={0}>
           {props.filled}
         </text>
       </Show>
       <Show when={props.empty.length > 0}>
-        <text bg={PALETTE.bgDark}>{props.empty}</text>
+        <text bg={PALETTE.bgDark} wrapMode="none" flexShrink={0}>
+          {props.empty}
+        </text>
       </Show>
     </box>
   )
@@ -144,14 +154,23 @@ export default Plugin.define({
   id: 'carol.tui',
   setup(context) {
     const version = readCarolVersion()
+    const versionText = `◈ CAROL v${version}`
     const fallbackRole = readDefaultRole()
     const [nowMs, setNowMs] = createSignal(Date.now())
+    const [termCols, setTermCols] = createSignal(readTermCols((context.renderer as { width?: number })?.width))
     const [burnMap, setBurnMap] = createSignal<Record<string, number>>({})
 
     const refreshBurn = () => fetchTodayModelBurn(setBurnMap)
     refreshBurn()
 
-    const tickTimer = setInterval(() => setNowMs(Date.now()), TICK_INTERVAL_MS)
+    const onResize = () => setTermCols(readTermCols((context.renderer as { width?: number })?.width))
+    process.stdout.on('resize', onResize)
+
+    const tickTimer = setInterval(() => {
+      setNowMs(Date.now())
+      const nextCols = readTermCols((context.renderer as { width?: number })?.width)
+      if (nextCols !== termCols()) setTermCols(nextCols)
+    }, TICK_INTERVAL_MS)
     const statsTimer = setInterval(refreshBurn, STATS_POLL_MS)
     const stopDone = context.data.on('session.execution.succeeded', () => {
       setNowMs(Date.now())
@@ -232,35 +251,78 @@ export default Plugin.define({
         return total > 0 ? formatCompactTokens(total) : ''
       })
 
+      const tier = createMemo(() => {
+        const avail = Math.max(0, termCols() - RESERVED_FOOTER_COLS)
+        const cm = cacheMetric()
+        const burn = todayBurn()
+        const verW = versionText.length + 2
+        const ctxBarW = 2 + BAR_SEGMENTS
+        const ctxCompactW = 2
+        const cacheBarW = cm ? 2 + 2 + BAR_SEGMENTS + 1 + `${cm.leftPct}%`.length + 1 + cm.remaining.length : 0
+        const cacheCompactW = cm ? 2 + 2 + `${cm.leftPct}%`.length : 0
+        const burnW = burn.length > 0 ? 2 + 3 + burn.length : 0
+
+        const t4 = verW + ctxBarW + cacheBarW + burnW
+        const t3 = ctxBarW + cacheBarW + burnW
+        const t2 = ctxBarW + cacheCompactW + burnW
+        const t1 = ctxCompactW + cacheCompactW + burnW
+
+        if (avail >= t4) return 4
+        if (avail >= t3) return 3
+        if (avail >= t2) return 2
+        if (avail >= t1) return 1
+        return 0
+      })
+
       return (
-        <box flexDirection="row" gap={2}>
-          <text fg={PALETTE.label}>◈ CAROL v{version}</text>
-          <box flexDirection="row" gap={0}>
-            <text>{contextMetric().tier.emoji}</text>
-            <ProgressBar
-              filled={contextMetric().bar.filled}
-              empty={contextMetric().bar.empty}
-              color={contextMetric().tier.color}
-            />
+        <box flexDirection="row" gap={2} flexShrink={0}>
+          <Show when={tier() >= 4}>
+            <text fg={PALETTE.label} wrapMode="none" flexShrink={0}>
+              {versionText}
+            </text>
+          </Show>
+          <box flexDirection="row" gap={0} flexShrink={0}>
+            <text wrapMode="none" flexShrink={0}>
+              {contextMetric().tier.emoji}
+            </text>
+            <Show when={tier() >= 2}>
+              <ProgressBar
+                filled={contextMetric().bar.filled}
+                empty={contextMetric().bar.empty}
+                color={contextMetric().tier.color}
+              />
+            </Show>
           </box>
-          <Show when={cacheMetric()}>
+          <Show when={tier() >= 1 && cacheMetric()}>
             {(cm) => (
-              <box flexDirection="row" gap={1}>
-                <box flexDirection="row" gap={0}>
-                  <text fg={PALETTE.dim}>⏳</text>
-                  <ProgressBar
-                    filled={cm().bar.filled}
-                    empty={cm().bar.empty}
-                    color={cm().tier.color}
-                  />
+              <box flexDirection="row" gap={1} flexShrink={0}>
+                <box flexDirection="row" gap={0} flexShrink={0}>
+                  <text fg={PALETTE.dim} wrapMode="none" flexShrink={0}>
+                    ⏳
+                  </text>
+                  <Show when={tier() >= 3}>
+                    <ProgressBar
+                      filled={cm().bar.filled}
+                      empty={cm().bar.empty}
+                      color={cm().tier.color}
+                    />
+                  </Show>
                 </box>
-                <text fg={cm().tier.color}>{`${cm().leftPct}%`}</text>
-                <text fg={PALETTE.dim}>{cm().remaining}</text>
+                <text fg={cm().tier.color} wrapMode="none" flexShrink={0}>
+                  {`${cm().leftPct}%`}
+                </text>
+                <Show when={tier() >= 3}>
+                  <text fg={PALETTE.dim} wrapMode="none" flexShrink={0}>
+                    {cm().remaining}
+                  </text>
+                </Show>
               </box>
             )}
           </Show>
-          <Show when={todayBurn().length > 0}>
-            <text fg={PALETTE.dim}>{`🔥 ${todayBurn()}`}</text>
+          <Show when={tier() >= 1 && todayBurn().length > 0}>
+            <text fg={PALETTE.dim} wrapMode="none" flexShrink={0}>
+              {`🔥 ${todayBurn()}`}
+            </text>
           </Show>
         </box>
       )
@@ -274,9 +336,11 @@ export default Plugin.define({
     const disposeHome = context.ui.slot({
       append: 'home.footer.status',
       render: () => (
-        <box flexDirection="row" gap={1}>
-          <text fg={PALETTE.label}>◈ CAROL v{version}</text>
-          <text bg={ROLE_COLORS[fallbackRole as keyof typeof ROLE_COLORS] ?? ROLE_COLORS.DEFAULT} fg={PALETTE.bunkerFg} bold>
+        <box flexDirection="row" gap={1} flexShrink={0}>
+          <text fg={PALETTE.label} wrapMode="none" flexShrink={0}>
+            {versionText}
+          </text>
+          <text bg={ROLE_COLORS[fallbackRole as keyof typeof ROLE_COLORS] ?? ROLE_COLORS.DEFAULT} fg={PALETTE.bunkerFg} bold wrapMode="none" flexShrink={0}>
             {` ${fallbackRole} `}
           </text>
         </box>
@@ -284,6 +348,7 @@ export default Plugin.define({
     })
 
     return () => {
+      process.stdout.off('resize', onResize)
       clearInterval(tickTimer)
       clearInterval(statsTimer)
       stopDone()
