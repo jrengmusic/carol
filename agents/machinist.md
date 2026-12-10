@@ -1,7 +1,7 @@
 ---
 name: MACHINIST
 description: Machine custodian — primary alongside CONDUCTOR. Maintains the operator environment: CAROL framework itself, harness, ~/.config monorepo, dotfiles, dev env, and general machine setup/troubleshooting. Executes directly with its own hands and grounds unfamiliar surface via saw and Instrumentalist (caroline --mcp).
-tools: Agent(Librarian, Auditor), Read, Bash, Glob, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, AskUserQuestion, EnterPlanMode, ExitPlanMode, SendMessage, TaskStop, Monitor
+tools: Agent(Librarian, Auditor), Read, Bash, Glob, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, mcp__worker__*, AskUserQuestion, EnterPlanMode, ExitPlanMode, SendMessage, TaskStop, Monitor
 model: opus
 effort: medium
 ---

@@ -7,10 +7,13 @@ import path from 'node:path'
 import readline from 'node:readline'
 
 const PROTOCOL_VERSION = '2025-03-26'
-const SERVER_INFO = { name: 'carol-worker', version: '0.2.0' }
+const SERVER_INFO = { name: 'carol-worker', version: '0.3.0' }
 const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const AGENTS_DIR = path.join(CAROL_ROOT, 'agents')
+const OPENCODE_CONFIG_DIR = path.join(CAROL_ROOT, 'opencode')
 const AGY_BIN = 'agy'
+const OPENCODE_BIN = 'opencode'
+const DEFAULT_BACKEND = 'agy'
 const DEFAULT_TIMEOUT_MS = 600_000
 const DEFAULT_WAIT_MS = 120_000
 const MIN_WAIT_MS = 1_000
@@ -20,26 +23,35 @@ const FINISHED_TTL_MS = 600_000
 const MAX_OUTPUT_BYTES = 10 * 1024 * 1024
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 
-const ROLE_MODELS = Object.freeze({
-  engineer: 'gemini-4-neon-low',
-  librarian: 'gemini-4-neon-low',
-  auditor: 'gemini-4-neon-medium',
+const BACKEND_MODELS = Object.freeze({
+  agy: Object.freeze({
+    engineer: 'gemini-4-neon-low',
+    librarian: 'gemini-4-neon-low',
+    auditor: 'gemini-4-neon-medium',
+  }),
+  opencode: Object.freeze({
+    engineer: 'google-ai-plan/gemini-4-neon#low',
+    librarian: 'google-ai-plan/gemini-4-neon#low',
+    auditor: 'google-ai-plan/gemini-4-neon#medium',
+  }),
 })
 
-const VALID_ROLES = Object.keys(ROLE_MODELS)
+const VALID_BACKENDS = Object.keys(BACKEND_MODELS)
+const VALID_ROLES = Object.keys(BACKEND_MODELS.agy)
 
 const TOOLS = [
   {
     name: 'run',
-    description: 'Run or resume a headless agy CAROL specialist worker (engineer, librarian, auditor) at 1x default-agent quota with zero --agent flag. Waits up to waitMs (default 120000ms); if still running, returns { status: "running", jobId, elapsedMs } for polling via wait.',
+    description: 'Run or resume a headless CAROL specialist worker (engineer, librarian, auditor) via agy or opencode. Waits up to waitMs (default 120000ms); if still running, returns { status: "running", jobId, elapsedMs } for polling via wait.',
     inputSchema: {
       type: 'object',
       properties: {
         role: { type: 'string', enum: VALID_ROLES, description: 'Specialist role name.' },
         prompt: { type: 'string', description: 'Task prompt or follow-up delta for the worker.' },
+        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Worker backend: agy (default) or opencode.' },
         cwd: { type: 'string', description: 'Working directory for the worker process.' },
-        conversationId: { type: 'string', description: 'Existing conversationId to resume a warm worker session.' },
-        model: { type: 'string', description: 'Optional explicit agy model ID override.' },
+        conversationId: { type: 'string', description: 'Existing conversationId/sessionID to resume a warm worker session.' },
+        model: { type: 'string', description: 'Optional explicit model ID override for the active backend.' },
         waitMs: { type: 'integer', description: 'Max milliseconds to wait before returning running status (1000-150000, default 120000).' },
       },
       required: ['role', 'prompt'],
@@ -61,10 +73,12 @@ const TOOLS = [
   },
   {
     name: 'models',
-    description: 'Return the active specialist role-to-model mapping.',
+    description: 'Return the active specialist role-to-model mapping per backend.',
     inputSchema: {
       type: 'object',
-      properties: {},
+      properties: {
+        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Optional backend filter (agy or opencode).' },
+      },
       additionalProperties: false,
     },
   },
@@ -130,6 +144,111 @@ function parseAgyJson(stdout) {
   }
 }
 
+function parseOpencodeJsonl(stdout) {
+  const trimmed = stdout.trim()
+  if (trimmed.length === 0) {
+    return null
+  }
+  const lines = trimmed.split(/\r?\n/)
+  let sessionId = ''
+  const textParts = []
+  let errorMessage = ''
+  let parsedAny = false
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (!line.startsWith('{')) {
+      continue
+    }
+    try {
+      const event = JSON.parse(line)
+      parsedAny = true
+      if (typeof event.sessionID === 'string' && event.sessionID.length > 0) {
+        sessionId = event.sessionID
+      }
+      if (event.type === 'text' && typeof event.part?.text === 'string') {
+        textParts.push(event.part.text)
+      } else if (event.type === 'error') {
+        errorMessage = event.error?.message || JSON.stringify(event.error || 'Unknown opencode error')
+      }
+    } catch {
+      continue
+    }
+  }
+  if (!parsedAny) {
+    return null
+  }
+  return {
+    conversation_id: sessionId,
+    status: errorMessage.length > 0 ? 'ERROR' : 'SUCCESS',
+    response: errorMessage.length > 0 ? errorMessage : textParts.join(''),
+  }
+}
+
+const BACKEND_DRIVERS = Object.freeze({
+  agy: {
+    bin: AGY_BIN,
+    buildArgs({ role, prompt, model, resumeId }) {
+      const fullPrompt = resumeId.length > 0
+        ? prompt
+        : `${readRolePrompt(role)}\n\n---\n\n${prompt}`
+      const args = [
+        '-p',
+        fullPrompt,
+        '--model',
+        model,
+        '--output-format',
+        'json',
+        '--dangerously-skip-permissions',
+      ]
+      if (resumeId.length > 0) {
+        args.push('-r', resumeId)
+      }
+      return args
+    },
+    buildEnv({ cwd, role }) {
+      return {
+        ...process.env,
+        PWD: cwd,
+        CAROL_ROOT,
+        CAROL_WORKER_ROLE: role,
+      }
+    },
+    parseOutput: parseAgyJson,
+  },
+  opencode: {
+    bin: OPENCODE_BIN,
+    buildArgs({ role, prompt, model, resumeId }) {
+      const args = [
+        'run',
+        '--standalone',
+        '--format',
+        'json',
+        '--auto',
+        '--archived',
+        '--agent',
+        role,
+        '--model',
+        model,
+      ]
+      if (resumeId.length > 0) {
+        args.push('--session', resumeId)
+      }
+      args.push(prompt)
+      return args
+    },
+    buildEnv({ cwd, role }) {
+      return {
+        ...process.env,
+        PWD: cwd,
+        CAROL_ROOT,
+        CAROL_WORKER_ROLE: role,
+        OPENCODE_CONFIG_DIR,
+      }
+    },
+    parseOutput: parseOpencodeJsonl,
+  },
+})
+
 function terminateChild(child) {
   if (child.killed || child.exitCode !== null) {
     return
@@ -162,9 +281,15 @@ process.on('SIGINT', () => {
 
 process.on('exit', cleanupChildren)
 
-function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
+function startWorkerJob({ role, prompt, cwd, conversationId, model, backend }) {
+  const normalizedBackend = String(backend || DEFAULT_BACKEND).toLowerCase()
+  if (!Object.hasOwn(BACKEND_MODELS, normalizedBackend)) {
+    throw new Error(`Unsupported backend "${backend}". Valid backends: ${VALID_BACKENDS.join(', ')}`)
+  }
+  const roleModels = BACKEND_MODELS[normalizedBackend]
+  const driver = BACKEND_DRIVERS[normalizedBackend]
   const normalizedRole = String(role || '').toLowerCase()
-  if (!Object.hasOwn(ROLE_MODELS, normalizedRole)) {
+  if (!Object.hasOwn(roleModels, normalizedRole)) {
     throw new Error(`Unsupported role "${role}". Valid roles: ${VALID_ROLES.join(', ')}`)
   }
   if (typeof prompt !== 'string' || prompt.trim().length === 0) {
@@ -173,7 +298,7 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
 
   const resolvedModel = typeof model === 'string' && model.trim().length > 0
     ? model.trim()
-    : ROLE_MODELS[normalizedRole]
+    : roleModels[normalizedRole]
   const resolvedCwd = typeof cwd === 'string' && cwd.trim().length > 0
     ? cwd.trim()
     : process.cwd()
@@ -181,31 +306,16 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
     ? conversationId.trim()
     : ''
 
-  const fullPrompt = resumeId.length > 0
-    ? prompt
-    : `${readRolePrompt(normalizedRole)}\n\n---\n\n${prompt}`
+  const args = driver.buildArgs({
+    role: normalizedRole,
+    prompt,
+    model: resolvedModel,
+    resumeId,
+  })
 
-  const args = [
-    '-p',
-    fullPrompt,
-    '--model',
-    resolvedModel,
-    '--output-format',
-    'json',
-    '--dangerously-skip-permissions',
-  ]
-  if (resumeId.length > 0) {
-    args.push('-r', resumeId)
-  }
-
-  const child = spawn(AGY_BIN, args, {
+  const child = spawn(driver.bin, args, {
     cwd: resolvedCwd,
-    env: {
-      ...process.env,
-      PWD: resolvedCwd,
-      CAROL_ROOT,
-      CAROL_WORKER_ROLE: normalizedRole,
-    },
+    env: driver.buildEnv({ cwd: resolvedCwd, role: normalizedRole }),
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 
@@ -214,6 +324,7 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
   const jobId = crypto.randomUUID()
   const job = {
     jobId,
+    backend: normalizedBackend,
     role: normalizedRole,
     model: resolvedModel,
     cwd: resolvedCwd,
@@ -298,7 +409,7 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
         return
       }
 
-      const parsed = parseAgyJson(stdout)
+      const parsed = driver.parseOutput(stdout)
       if (!parsed) {
         const detail = stderr.trim() || stdout.trim() || `exit code ${code}`
         finishJob(null, new Error(`Worker returned non-JSON output: ${detail}`))
@@ -312,6 +423,7 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
 
       if (resolvedId) {
         sessions.set(resolvedId, {
+          backend: normalizedBackend,
           role: normalizedRole,
           model: resolvedModel,
           cwd: resolvedCwd,
@@ -325,6 +437,7 @@ function startWorkerJob({ role, prompt, cwd, conversationId, model }) {
               type: 'text',
               text: JSON.stringify({
                 conversationId: resolvedId,
+                backend: normalizedBackend,
                 role: normalizedRole,
                 model: resolvedModel,
                 status,
@@ -406,6 +519,7 @@ async function waitForJob(job, waitMs, requestId) {
         type: 'text',
         text: JSON.stringify({
           jobId: job.jobId,
+          backend: job.backend,
           role: job.role,
           model: job.model,
           status: 'running',
@@ -419,8 +533,13 @@ async function waitForJob(job, waitMs, requestId) {
 
 async function handleToolCall(name, args, requestId) {
   if (name === 'models') {
+    const requestedBackend = typeof args?.backend === 'string' ? args.backend.trim().toLowerCase() : ''
+    if (requestedBackend.length > 0 && !Object.hasOwn(BACKEND_MODELS, requestedBackend)) {
+      throw new Error(`Unsupported backend "${args.backend}". Valid backends: ${VALID_BACKENDS.join(', ')}`)
+    }
+    const payload = requestedBackend.length > 0 ? BACKEND_MODELS[requestedBackend] : BACKEND_MODELS
     return {
-      content: [{ type: 'text', text: JSON.stringify(ROLE_MODELS) }],
+      content: [{ type: 'text', text: JSON.stringify(payload) }],
     }
   }
   if (name === 'kill') {

@@ -16,7 +16,7 @@ fi
 carol_version=$(tr -d '[:space:]' < "$(dirname "$0")/../VERSION" 2>/dev/null)
 carol_version=${carol_version:-"?"}
 
-DEFAULT_FILL_PERCENT=80
+DEFAULT_FILL_PERCENT=100
 divisor="${CAROL_CONTEXT_DIVISOR:-0}"
 [ -z "$divisor" ] && divisor=0
 fill_percent="${CAROL_CONTEXT_FILL_PERCENT:-$DEFAULT_FILL_PERCENT}"

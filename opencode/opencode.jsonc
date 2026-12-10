@@ -26,7 +26,7 @@
     "conductor": { "mode": "primary", "model": "anthropic/claude-opus-5-5#medium" },
     "machinist": { "mode": "primary", "model": "anthropic/claude-sonnet-5-5#medium" },
     "oracle": { "mode": "primary" },
-    "engineer": { "mode": "subagent", "model": "anthropic/claude-haiku-5-5#medium" },
+    "engineer": { "mode": "subagent", "model": "google-ai-plan/gemini-4-neon#low" },
     "librarian": { "mode": "subagent" },
     "auditor": { "mode": "subagent" }
   },

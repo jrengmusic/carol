@@ -42,6 +42,8 @@ const AUDITOR_AGENT = 'auditor'
 const SPECIALIST_AGENTS = ['engineer', 'librarian', 'auditor']
 const WORKER_BACKEND_NATIVE = 'native'
 const WORKER_BACKEND_AGY = 'agy'
+const WORKER_BACKEND_OPENCODE = 'opencode'
+const HEADLESS_BACKENDS = [WORKER_BACKEND_AGY, WORKER_BACKEND_OPENCODE]
 const WORKER_MCP_TOOL = 'mcp__worker__run'
 const CAROLINE_RUN_TOOL = 'mcp__caroline__run'
 const SEND_MESSAGE_TOOL = 'SendMessage'
@@ -54,7 +56,7 @@ const USER_SOURCE = 'user'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
-const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|native)\b/i
+const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|opencode|native)\b/i
 
 const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
 const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
@@ -76,8 +78,9 @@ const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --m
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
-const WORKERS_AGY_GATE = 'Subagent backend is set to agy (/workers agy). Delegate specialist roles via mcp__worker__run, not Agent/Task. Run /workers native to switch back.'
-const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate specialist roles via Agent, or run /workers agy to switch to headless agy workers.'
+const getHeadlessWorkerGate = (backend) => `Subagent backend is set to ${backend} (/workers ${backend}). Delegate specialist roles via mcp__worker__run with backend "${backend}", not Agent/Task. Run /workers native to switch back.`
+const getBackendMismatchGate = (active, passed) => `Subagent backend is set to ${active} (/workers ${active}). Pass backend "${active}" to mcp__worker__run, or run /workers ${passed} to switch.`
+const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate specialist roles via Agent, or run /workers agy or /workers opencode to switch to headless workers.'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
 const USER_ORIGIN_KINDS = ['composer', 'bridge']
 const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
@@ -392,8 +395,9 @@ export function register(on) {
 
   on('tool.call', { tool: ['Agent', 'Task'] }, async ($, e, next) => {
     const agentType = String(e.subagent_type ?? '').toLowerCase()
-    if ((await read($, workerBackend)) === WORKER_BACKEND_AGY && SPECIALIST_AGENTS.includes(agentType)) {
-      return { deny: WORKERS_AGY_GATE }
+    const activeBackend = await read($, workerBackend)
+    if (HEADLESS_BACKENDS.includes(activeBackend) && SPECIALIST_AGENTS.includes(agentType)) {
+      return { deny: getHeadlessWorkerGate(activeBackend) }
     }
     const expected = await getExpectedModel($, agentType)
     const passed = e.model ?? ''
@@ -413,8 +417,13 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: WORKER_MCP_TOOL }, async ($, e, next) => {
-    if ((await read($, workerBackend)) !== WORKER_BACKEND_AGY) {
+    const activeBackend = await read($, workerBackend)
+    if (!HEADLESS_BACKENDS.includes(activeBackend)) {
       return { deny: WORKERS_NATIVE_GATE }
+    }
+    const passedBackend = String(e.backend ?? WORKER_BACKEND_AGY).toLowerCase()
+    if (passedBackend !== activeBackend) {
+      return { deny: getBackendMismatchGate(activeBackend, passedBackend) }
     }
     const targetRole = String(e.role ?? '').toLowerCase()
     if ((await getRole($)) === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {

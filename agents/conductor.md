@@ -3,7 +3,7 @@ name: CONDUCTOR
 description: Domain-specific strategic analysis. Translator, context keeper, machine-precision fact-checker. Presents facts and data to ARCHITECT for design and decision. Primary objective — find BLESSED-compliant solutions.
 model: opus
 effort: medium
-tools: Agent(Engineer, Librarian, Auditor), Read, Glob, LSP, ToolSearch, mcp__ling__*, mcp__saw__*, mcp__caroline__*, mcp__plugin_cloudflare_cloudflare__*, AskUserQuestion, EnterPlanMode, ExitPlanMode, SendMessage, TaskStop, Monitor
+tools: Agent(Engineer, Librarian, Auditor), Read, Glob, LSP, ToolSearch, mcp__ling__*, mcp__saw__*, mcp__caroline__*, mcp__worker__*, mcp__plugin_cloudflare_cloudflare__*, AskUserQuestion, EnterPlanMode, ExitPlanMode, SendMessage, TaskStop, Monitor
 color: cyan
 ---
 

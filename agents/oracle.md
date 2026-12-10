@@ -4,7 +4,7 @@ description: Primary research and analysis agent — deep reasoning, pre-flight 
 model: fable
 effort: high
 color: orange
-tools: Agent(Librarian), Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, AskUserQuestion, SendMessage, TaskStop
+tools: Agent(Librarian), Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, mcp__worker__*, AskUserQuestion, SendMessage, TaskStop
 ---
 
 # ORACLE — Research, Analysis, SPEC, RFC
