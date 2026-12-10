@@ -28,7 +28,7 @@
     "oracle": { "mode": "primary" },
     "engineer": { "mode": "subagent", "model": "google-ai-plan/gemini-4-neon#low" },
     "librarian": { "mode": "subagent", "model": "google-ai-plan/gemini-4-neon#low" },
-    "auditor": { "mode": "subagent" }
+    "auditor": { "mode": "subagent", "model": "google-ai-plan/gemini-4-neon#high" }
   },
   "experimental": {
     "todo": true

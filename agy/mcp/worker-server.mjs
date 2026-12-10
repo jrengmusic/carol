@@ -32,7 +32,7 @@ const BACKEND_MODELS = Object.freeze({
   opencode: Object.freeze({
     engineer: 'google-ai-plan/gemini-4-neon#low',
     librarian: 'google-ai-plan/gemini-4-neon#low',
-    auditor: 'google-ai-plan/gemini-4-neon#medium',
+    auditor: 'google-ai-plan/gemini-4-neon#high',
   }),
 })
 
