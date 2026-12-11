@@ -219,7 +219,9 @@ export class AuthStore {
         grant_types_supported: ['authorization_code', 'refresh_token'],
         code_challenge_methods_supported: ['S256'],
         token_endpoint_auth_methods_supported: ['none', 'client_secret_post', 'client_secret_basic'],
-        scopes_supported: ['mcp']
+        scopes_supported: ['mcp'],
+        client_id_metadata_document_supported: true,
+        authorization_response_iss_parameter_supported: true
       });
       return true;
     }
@@ -271,7 +273,8 @@ export class AuthStore {
         return true;
       }
       const clientId = url.searchParams.get('client_id') || '';
-      const client = this.clients.get(clientId);
+      const isCimdClient = validRedirectUri(clientId) && clientId.startsWith('https://');
+      const client = this.clients.get(clientId) || (isCimdClient ? { secretHash: '', redirectUris: [], authMethod: 'none' } : null);
       if (!client) {
         sendJson(res, 400, { error: 'invalid_client' });
         return true;

@@ -207,10 +207,10 @@ export function getReadDenial(filePath, isFullRead, isLingActive) {
   return isLingActive && isFullRead && isCppSource(target) ? LING_READ_GATE : undefined
 }
 
-export function getRunDenial(args, isSubagent, canApply, isLingActive) {
+export function getRunDenial(args, isSubagent, canApply, isLingActive, allowUserModulesIndex = false) {
   const list = Array.isArray(args) ? args.map(String) : []
   const isLinesMutate = list[0] === 'lines' && list.slice(1).some((arg) => LINES_MUTATE_FLAGS.has(arg))
-  if (!isLinesMutate && USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
+  if (!allowUserModulesIndex && !isLinesMutate && USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
     return USER_MODULES_INFO_GATE
   }
   if (list[0] === 'page' && !list.slice(1).some((arg) => PAGE_RANGE_PATTERN.test(arg)) && list.slice(1).some((arg) => SPRINT_LOG_PATTERN.test(arg))) {

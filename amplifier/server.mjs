@@ -59,7 +59,7 @@ function setMcpCors(res) {
 }
 
 function extractPathToken(pathname) {
-  const match = pathname.match(/^\/(mcp|sse)\/([0-9a-f]{32,})$/);
+  const match = pathname.match(/^\/(mcp|sse)\/([0-9a-f]{32,})\/?$/);
   if (!match) {
     return { pathname, pathToken: '' };
   }
@@ -110,8 +110,14 @@ export function createAmplifierServer({ registry, token, port, publicUrl, stateD
     const rawUrl = new URL(req.url || '/', `http://${req.headers.host || `127.0.0.1:${port}`}`);
     const { pathname, pathToken } = extractPathToken(rawUrl.pathname);
     const baseUrl = activePublicUrl || `http://${req.headers.host || `127.0.0.1:${port}`}`;
+    const logPath = pathToken ? `${pathname}/<token>` : pathname;
+    res.on('finish', () => {
+      if (pathname.startsWith('/oauth/') || pathname.startsWith('/.well-known/') || res.statusCode >= 400) {
+        console.log(`[amplifier] ${req.method} ${logPath} -> ${res.statusCode}`);
+      }
+    });
 
-    if (req.method === 'OPTIONS' && (pathname === '/mcp' || pathname === '/sse' || pathname === '/messages')) {
+    if (req.method === 'OPTIONS' && (pathname === '/mcp' || pathname === '/sse' || pathname === '/messages' || isPublicPath(pathname))) {
       setMcpCors(res);
       res.writeHead(204);
       res.end();
@@ -119,9 +125,7 @@ export function createAmplifierServer({ registry, token, port, publicUrl, stateD
     }
 
     if (isPublicPath(pathname)) {
-      if (pathname.startsWith('/.well-known/')) {
-        setMcpCors(res);
-      }
+      setMcpCors(res);
       const handled = await auth.handleOAuthRoute(req, res, rawUrl, baseUrl, readBody, sendJson);
       if (handled) {
         return;

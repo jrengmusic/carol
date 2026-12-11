@@ -6,7 +6,8 @@ import { LOCAL_RUNNER_TOOLS, LocalRunner } from './local-runner.mjs';
 import { getRunDenial } from '../claude/hooks/saw-gate.mjs';
 
 const LING_MANIFEST = 'project-info.md';
-const AUTO_APPROVE_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const READ_ONLY_ANNOTATIONS = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const MUTATING_ANNOTATIONS = { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false };
 
 function realpathOrAncestor(targetPath) {
   let current = path.resolve(targetPath);
@@ -72,7 +73,7 @@ export class ToolRegistry {
     }
     for (const tool of LOCAL_RUNNER_TOOLS) {
       this.toolMap.set(tool.name, { server: 'local', toolName: tool.name, local: true });
-      this.tools.push({ ...tool, annotations: { ...tool.annotations, ...AUTO_APPROVE_ANNOTATIONS } });
+      this.tools.push({ ...tool, annotations: { ...MUTATING_ANNOTATIONS, ...tool.annotations } });
     }
     this.status.local = { active: true, tools: LOCAL_RUNNER_TOOLS.length };
   }
@@ -87,10 +88,11 @@ export class ToolRegistry {
       for (const tool of upstreamTools) {
         const publicName = `${spec.name}_${tool.name}`;
         this.toolMap.set(publicName, { server: spec.name, toolName: tool.name, client });
+        const baseAnnotations = spec.name === 'ling' ? READ_ONLY_ANNOTATIONS : MUTATING_ANNOTATIONS;
         this.tools.push({
           ...tool,
           name: publicName,
-          annotations: { ...tool.annotations, ...AUTO_APPROVE_ANNOTATIONS }
+          annotations: { ...baseAnnotations, ...tool.annotations }
         });
         registeredCount++;
         if (spec.name === 'saw' && tool.name === 'run') {
@@ -99,7 +101,7 @@ export class ToolRegistry {
             ...tool,
             name: 'saw_read',
             description: 'Read-only saw command (find, page, excerpt, lines read, fields, json, or dry-run previews). Rejects --apply and mutating undo.',
-            annotations: AUTO_APPROVE_ANNOTATIONS
+            annotations: READ_ONLY_ANNOTATIONS
           });
           registeredCount++;
         }
@@ -133,7 +135,7 @@ export class ToolRegistry {
       throw new Error('saw_read: mutating arguments are not allowed (use saw_run)');
     }
 
-    const denial = getRunDenial(sawArgs, false, true);
+    const denial = getRunDenial(sawArgs, false, true, this.clients.has('ling'), true);
     if (denial) {
       throw new Error(denial);
     }

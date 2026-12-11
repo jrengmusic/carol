@@ -1,8 +1,6 @@
-import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { getGuardedCommand, getShellDenial } from '../claude/hooks/saw-gate.mjs';
 
-const DEFAULT_JOB_TIMEOUT_MS = 300000;
 const MAX_OUTPUT_BYTES = 262144;
 const DEFAULT_TAIL_CHARS = 16000;
 const DEFAULT_BASH_TIMEOUT_MS = 120000;
@@ -17,44 +15,6 @@ function appendCapped(current, chunk) {
 }
 
 export const LOCAL_RUNNER_TOOLS = [
-  {
-    name: 'housekeeper_start',
-    description: 'Start one async housekeeper run in any directory (defaults to active project). Returns jobId immediately.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        directory: { type: 'string', description: 'Working directory (defaults to active project).' },
-        args: { type: 'array', items: { type: 'string' }, description: 'CLI arguments passed to housekeeper (e.g. ["-p", "prompt"]).' },
-        model: { type: 'string', description: 'Optional CAROL_PI_MODEL override (e.g. "llama.cpp/Qwen3.5-4B-Q4_K_M").' },
-        timeoutMs: { type: 'number', description: 'Optional timeout in milliseconds (default 300000).' }
-      },
-      additionalProperties: false
-    }
-  },
-  {
-    name: 'housekeeper_status',
-    description: 'Check status and output tail of a housekeeper job (defaults to latest job).',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        jobId: { type: 'string', description: 'Job ID returned by housekeeper_start.' },
-        tailChars: { type: 'number', description: 'Max trailing characters per stream (default 16000).' }
-      },
-      additionalProperties: false
-    },
-    annotations: { readOnlyHint: true }
-  },
-  {
-    name: 'housekeeper_stop',
-    description: 'Terminate the currently running housekeeper job.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        jobId: { type: 'string', description: 'Optional job ID to stop (defaults to active job).' }
-      },
-      additionalProperties: false
-    }
-  },
   {
     name: 'bash_run',
     description: 'Run a shell command in any directory (defaults to active project). Enforces CAROL saw-gate rules (no sed/grep/cat/etc. or project redirects).',
@@ -76,24 +36,13 @@ export class LocalRunner {
   constructor(carolDir, resolveRwDir) {
     this.carolDir = carolDir;
     this.resolveRwDir = resolveRwDir;
-    this.jobs = new Map();
-    this.activeJobId = null;
-    this.latestJobId = null;
   }
 
   async callTool(name, args = {}) {
-    switch (name) {
-      case 'housekeeper_start':
-        return this.wrapJson(this.housekeeperStart(args));
-      case 'housekeeper_status':
-        return this.wrapJson(this.housekeeperStatus(args));
-      case 'housekeeper_stop':
-        return this.wrapJson(this.housekeeperStop(args));
-      case 'bash_run':
-        return this.wrapJson(await this.bashRun(args));
-      default:
-        throw new Error(`Unknown local runner tool: ${name}`);
+    if (name === 'bash_run') {
+      return this.wrapJson(await this.bashRun(args));
     }
+    throw new Error(`Unknown local runner tool: ${name}`);
   }
 
   wrapJson(payload) {
@@ -102,129 +51,6 @@ export class LocalRunner {
       structuredContent: payload,
       isError: false
     };
-  }
-
-  housekeeperStart(args) {
-    if (this.activeJobId) {
-      const active = this.jobs.get(this.activeJobId);
-      if (active && active.status === 'running') {
-        throw new Error(`A housekeeper job is already running (${this.activeJobId}). Stop or wait for it first.`);
-      }
-    }
-
-    const cwd = this.resolveRwDir(args?.directory);
-    const cliArgs = Array.isArray(args?.args) ? args.args.map(String) : [];
-    const timeoutMs = Number(args?.timeoutMs) > 0 ? Number(args.timeoutMs) : DEFAULT_JOB_TIMEOUT_MS;
-    const env = { ...process.env };
-    if (args?.model) {
-      env.CAROL_PI_MODEL = String(args.model);
-    }
-
-    const jobId = `hk_${crypto.randomBytes(6).toString('hex')}`;
-    const child = spawn('housekeeper', cliArgs, {
-      cwd,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
-    });
-
-    const job = {
-      jobId,
-      cwd,
-      args: cliArgs,
-      status: 'running',
-      exitCode: null,
-      signal: null,
-      startedAt: Date.now(),
-      finishedAt: null,
-      stdout: '',
-      stderr: '',
-      child,
-      timer: null
-    };
-
-    job.timer = setTimeout(() => {
-      if (job.status === 'running') {
-        job.status = 'timeout';
-        try {
-          child.kill('SIGTERM');
-        } catch {}
-      }
-    }, timeoutMs);
-
-    child.stdout.on('data', (d) => {
-      job.stdout = appendCapped(job.stdout, d.toString('utf8'));
-    });
-    child.stderr.on('data', (d) => {
-      job.stderr = appendCapped(job.stderr, d.toString('utf8'));
-    });
-    child.on('error', (err) => {
-      clearTimeout(job.timer);
-      job.status = 'error';
-      job.stderr = appendCapped(job.stderr, `\n${err.message}`);
-      job.finishedAt = Date.now();
-      if (this.activeJobId === jobId) this.activeJobId = null;
-    });
-    child.on('close', (code, signal) => {
-      clearTimeout(job.timer);
-      job.exitCode = code;
-      job.signal = signal;
-      job.finishedAt = Date.now();
-      if (job.status === 'running') {
-        job.status = code === 0 ? 'done' : 'failed';
-      }
-      if (this.activeJobId === jobId) this.activeJobId = null;
-    });
-
-    this.jobs.set(jobId, job);
-    this.activeJobId = jobId;
-    this.latestJobId = jobId;
-
-    return {
-      jobId,
-      status: job.status,
-      cwd,
-      args: cliArgs,
-      startedAt: new Date(job.startedAt).toISOString()
-    };
-  }
-
-  housekeeperStatus(args) {
-    const id = args?.jobId || this.latestJobId;
-    if (!id || !this.jobs.has(id)) {
-      return { status: 'none', message: 'No housekeeper job found' };
-    }
-    const job = this.jobs.get(id);
-    const tail = Number(args?.tailChars) > 0 ? Number(args.tailChars) : DEFAULT_TAIL_CHARS;
-    const end = job.finishedAt || Date.now();
-    return {
-      jobId: job.jobId,
-      status: job.status,
-      exitCode: job.exitCode,
-      signal: job.signal,
-      elapsedMs: end - job.startedAt,
-      cwd: job.cwd,
-      stdout: job.stdout.slice(-tail),
-      stderr: job.stderr.slice(-tail)
-    };
-  }
-
-  housekeeperStop(args) {
-    const id = args?.jobId || this.activeJobId;
-    if (!id || !this.jobs.has(id)) {
-      return { stopped: false, reason: 'No active housekeeper job' };
-    }
-    const job = this.jobs.get(id);
-    if (job.status !== 'running') {
-      return { stopped: false, jobId: id, status: job.status };
-    }
-    job.status = 'stopped';
-    clearTimeout(job.timer);
-    try {
-      job.child.kill('SIGTERM');
-    } catch {}
-    if (this.activeJobId === id) this.activeJobId = null;
-    return { stopped: true, jobId: id };
   }
 
   bashRun(args) {
@@ -287,15 +113,5 @@ export class LocalRunner {
     });
   }
 
-  closeAll() {
-    for (const job of this.jobs.values()) {
-      if (job.status === 'running') {
-        clearTimeout(job.timer);
-        try {
-          job.child.kill('SIGTERM');
-        } catch {}
-      }
-    }
-    this.activeJobId = null;
-  }
+  closeAll() {}
 }

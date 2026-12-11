@@ -48,53 +48,11 @@ function printBanner() {
   console.log(`${C.cyan}Cognitive Amplifier Role Orchestration for Language model${C.nc}`);
 }
 
-const CLIENTS = [
-  {
-    key: '1',
-    name: 'Gemini Web',
-    steps: (mcpUrl) => [
-      '1. Open https://gemini.google.com/customize/connectors',
-      `2. Add a custom MCP connector and paste: ${mcpUrl}`,
-      '3. Enable the connector in your Gemini Web chat.',
-      '4. Upload the telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll'
-    ]
-  },
-  {
-    key: '2',
-    name: 'Claude Web',
-    steps: (mcpUrl) => [
-      '1. Open https://claude.ai/settings/connectors',
-      `2. Click "Add custom connector" and paste: ${mcpUrl}`,
-      '3. Enable the connector in your Claude chat.',
-      '4. Upload the telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll'
-    ]
-  },
-  {
-    key: '3',
-    name: 'ChatGPT Web',
-    steps: (mcpUrl) => [
-      '1. Open ChatGPT Settings -> Connectors -> Developer Mode.',
-      `2. Add a custom MCP server and paste: ${mcpUrl}`,
-      '3. Enable the connector in your chat.',
-      '4. Load the telecaster skill (`amplifier --skill`), then send: CONDUCTOR rock n roll'
-    ]
-  },
-  {
-    key: '4',
-    name: 'Other MCP Web Client',
-    steps: (mcpUrl) => [
-      `1. Paste this Streamable HTTP / SSE MCP endpoint into your client: ${mcpUrl}`,
-      '2. Load the telecaster skill (`amplifier --skill`), then send: CONDUCTOR rock n roll'
-    ]
-  }
-];
-
 function parseArgs(argv) {
   const opts = {
     projectArg: '',
     port: DEFAULT_PORT,
     local: false,
-    noWizard: false,
     rotateToken: false,
     skill: false,
     help: false
@@ -102,7 +60,7 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--local') opts.local = true;
-    else if (arg === '--no-wizard') opts.noWizard = true;
+    else if (arg === '--no-wizard') continue;
     else if (arg === '--rotate-token') opts.rotateToken = true;
     else if (arg === '--skill') opts.skill = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
@@ -138,7 +96,6 @@ function printHelp() {
   console.log(`${C.magenta}Options:${C.nc}`);
   console.log(`  ${C.yellow}--port <n>${C.nc}       Loopback port (default: 9494)`);
   console.log(`  ${C.yellow}--local${C.nc}          Loopback only (skip Tailscale Funnel)`);
-  console.log(`  ${C.yellow}--no-wizard${C.nc}      Skip interactive prompts`);
   console.log(`  ${C.yellow}--rotate-token${C.nc}   Mint a new access token`);
   console.log(`  ${C.yellow}--skill${C.nc}          Build uploadable TELECASTER skill bundle and exit`);
   console.log(`  ${C.yellow}-h, --help${C.nc}       Show this help`);
@@ -156,48 +113,6 @@ function printUpstreams(status) {
   }
 }
 
-function readSingleKey() {
-  return new Promise((resolve) => {
-    const onData = (buf) => {
-      const ch = buf.toString('utf8');
-      if (ch === '\u0003') {
-        process.stdin.setRawMode(false);
-        process.stdin.pause();
-        process.stdout.write('\n');
-        process.exit(130);
-      }
-      if (ch === '\r' || ch === '\n' || CLIENTS.some((c) => c.key === ch)) {
-        process.stdin.off('data', onData);
-        process.stdin.setRawMode(false);
-        process.stdin.pause();
-        process.stdin.unref();
-        resolve(ch === '\r' || ch === '\n' ? '1' : ch);
-      }
-    };
-    process.stdin.setRawMode(true);
-    process.stdin.resume();
-    process.stdin.on('data', onData);
-  });
-}
-
-async function runWizard(opts) {
-  const projectDir = path.resolve(expandHome(opts.projectArg || process.cwd()));
-  let client = CLIENTS[0];
-
-  printBanner();
-  if (!opts.noWizard && process.stdin.isTTY) {
-    console.log(`\n${C.magenta}Amplifier${C.nc} ${C.dim}—${C.nc} ${C.cyan}${projectDir}${C.nc}`);
-    for (const c of CLIENTS) {
-      console.log(`  ${C.yellow}${c.key})${C.nc} ${c.name}`);
-    }
-    process.stdout.write(`Press ${C.yellow}1-4${C.nc} [${C.yellow}1${C.nc}]: `);
-    const key = await readSingleKey();
-    client = CLIENTS.find((c) => c.key === key) || CLIENTS[0];
-    console.log(`${C.green}${client.name}${C.nc}`);
-  }
-
-  return { projectDir, client };
-}
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2));
@@ -218,7 +133,8 @@ async function main() {
     return;
   }
 
-  const { projectDir, client } = await runWizard(opts);
+  printBanner();
+  const projectDir = path.resolve(expandHome(opts.projectArg || process.cwd()));
   if (!fs.existsSync(projectDir)) {
     console.error(`${C.red}Error: Project folder does not exist: ${projectDir}${C.nc}`);
     process.exit(1);
@@ -270,10 +186,10 @@ async function main() {
   console.log(`  ${C.yellow}MCP Link:${C.nc} ${C.cyan}${mcpUrl}${C.nc}${copied ? `  ${C.green}(copied to clipboard)${C.nc}` : ''}`);
   printUpstreams(registry.status);
 
-  console.log(`\n${C.magenta}Setup on ${client.name}:${C.nc}`);
-  for (const line of client.steps(mcpUrl)) {
-    console.log(`  ${line}`);
-  }
+  console.log(`\n${C.magenta}Connect any web AI client (Gemini Web, Claude Web/Duet, ChatGPT Web):${C.nc}`);
+  console.log(`  1. Add custom remote MCP connector with: ${C.cyan}${mcpUrl}${C.nc}`);
+  console.log('     (No sign-in / path token works directly; OAuth CIMD, OAuth DCR, and Bearer API key also work on /mcp)');
+  console.log('  2. Upload telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll');
   console.log(`\n${C.dim}Press Ctrl+C to stop gateway and close Tailscale Funnel.${C.nc}`);
 
   let stopping = false;

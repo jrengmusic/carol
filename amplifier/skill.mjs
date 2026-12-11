@@ -14,12 +14,13 @@ const CONTRACT_FILES = [
 
 const AGENT_FILES = [
   { src: 'agents/conductor.md', dst: 'agents/conductor.md', summary: 'CONDUCTOR primary lifecycle, Design by Contract Filter, delegation, and completion.' },
-  { src: 'agents/housekeeper.md', dst: 'agents/housekeeper.md', summary: 'Housekeeper local worker (UMI discovery, post-audit Doxygen + hygiene, syntactic compliance via caroline --mcp).' },
-  { src: 'agents/instrumentalist.md', dst: 'agents/instrumentalist.md', summary: 'Instrumentalist local worker (cast build, whatdbg trace, scout profile, read-only git/log evidence via caroline --mcp).' },
   { src: 'agents/engineer.md', dst: 'agents/engineer.md', summary: 'Engineer specialist (API-First, Fix Discipline, BLESSED implementation) — inject into @Engineer prompts.' },
   { src: 'agents/auditor.md', dst: 'agents/auditor.md', summary: 'Auditor specialist (QA/QC, Finding Validity, Lean 300/30/3) — inject into @Auditor prompts.' },
   { src: 'agents/librarian.md', dst: 'agents/librarian.md', summary: 'Librarian specialist (library-mode and domain-mode research) — inject into @Librarian prompts.' }
 ];
+
+const EXCLUDED_COMMANDS = new Set(['workers']);
+const EXCLUDED_SKILLS = new Set(['housekeeper', 'instrumentalist']);
 
 function extractDescription(filePath) {
   const text = fs.readFileSync(filePath, 'utf8');
@@ -33,7 +34,7 @@ function collectCommandFiles(carolDir) {
   const commandsDir = path.join(carolDir, 'commands');
   if (!fs.existsSync(commandsDir)) return [];
   return fs.readdirSync(commandsDir)
-    .filter((name) => name.endsWith('.md'))
+    .filter((name) => name.endsWith('.md') && !EXCLUDED_COMMANDS.has(name.slice(0, -3)))
     .sort()
     .map((name) => {
       const cmd = name.slice(0, -3);
@@ -52,7 +53,7 @@ function collectSkillFiles(carolDir) {
   if (!fs.existsSync(skillsDir)) return [];
   return fs.readdirSync(skillsDir)
     .sort()
-    .filter((name) => fs.existsSync(path.join(skillsDir, name, 'SKILL.md')))
+    .filter((name) => !EXCLUDED_SKILLS.has(name) && fs.existsSync(path.join(skillsDir, name, 'SKILL.md')))
     .map((name) => {
       const fullPath = path.join(skillsDir, name, 'SKILL.md');
       return {
@@ -94,25 +95,29 @@ Full-suite CAROL CONDUCTOR bundle for remote web AI clients (Gemini Web, Claude 
    - \`references/contract/CODING.md\`
    - \`references/contract/NAMES.md\`
    - \`references/agents/conductor.md\`
-3. Ground the active project immediately (\`CLAUDE.md\`, \`carol/SPRINT-LOG.md\`, and referenced files via \`saw_read\` and \`ling_*\`).
+3. Ground the active project immediately (\`CLAUDE.md\`, \`carol/SPRINT-LOG.md\`, and referenced files via \`ling_*\` and \`saw_read\`).
 4. Enforce \`references/contract/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
 5. Wait for ARCHITECT approval at execution gates.
 
-## Subagent Delegation
+## Cloud Subagent Delegation (No Local Model)
 
-CONDUCTOR MUST delegate specialist work to the assigned role subagent via the task tool. Never do specialist work directly when a role owns it:
+Telecaster runs all subagents on the cloud via the host task tool and never calls a local model (no \`housekeeper\`, no \`instrumentalist\`, no \`caroline --mcp\`). Never do specialist work directly when a cloud role owns it:
 
-- **Housekeeper & Instrumentalist (\`caroline --mcp\`)** — UMI discovery, post-audit Doxygen + hygiene, syntactic compliance, builds, traces, profiles, and read-only git/log evidence.
-- \`@Engineer\` — implementation, fixes, and code edits. Inject \`references/agents/engineer.md\`.
-- \`@Auditor\` — post-implementation QA/QC audit. Inject \`references/agents/auditor.md\`.
+- \`@Engineer\` — implementation, fixes, code edits, and post-audit Doxygen slices. Inject \`references/agents/engineer.md\`.
+- \`@Auditor\` — post-implementation QA/QC audit in narrow slices. Inject \`references/agents/auditor.md\`.
 - \`@Librarian\` — library and domain research. Inject \`references/agents/librarian.md\`.
 
 Follow these rules on every subagent call:
 
 1. Read the specialist file from \`references/agents/\` and inject its full text into the subagent prompt.
-2. Accept the host's subagent model and reasoning effort. Do not enforce frontmatter \`model:\`.
+2. Accept the host's cloud subagent model and reasoning effort. Do not enforce frontmatter \`model:\`.
 3. Free every subagent to use any tool available in its runtime without \`saw\`. This overrides \`saw\`-only rules in \`CAROL.md\` and in the injected role file.
 4. When a subagent lacks Amplifier MCP access, fetch needed local files with \`saw_read\` and pass them in the subagent prompt. Apply the subagent's returned edits with \`saw_run\`.
+5. **Narrow Auditor slices:** Never give one \`@Auditor\` a broad scope (for example ~20 files). Always divide every audit into narrow slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent).
+
+## Plan Gate (Contract Validation)
+
+Before presenting or writing any plan after \`/plan\` or \`/goplan\`, CONDUCTOR MUST read \`references/contract/MANIFESTO.md\`, \`references/contract/CODING.md\`, and \`references/contract/NAMES.md\` in full and validate 100% adherence to Design by Contract.
 
 ## Slash Commands
 
@@ -134,15 +139,15 @@ ${contractLines}
 
 ${agentLines}
 
-## Tool Discipline (Amplifier MCP)
+## Tool Discipline (Amplifier MCP — Cloud Only)
 
-- CONDUCTOR uses \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits. Always dry-run edits first before passing \`--apply --expect N\`.
+- Telecaster has no local \`caroline\` / Housekeeper / Instrumentalist worker. Ignore any \`caroline --mcp\`, Housekeeper, or Instrumentalist route in reference docs and use the direct Amplifier MCP or cloud subagent routes below.
+- CONDUCTOR uses \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits (including \`user-modules-index.md\` and Doxygen XML). Always dry-run edits first before passing \`--apply --expect N\`.
 - CONDUCTOR uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
-- Amplifier has no \`caroline\` server (\`amplifier/registry.mjs\`). CONDUCTOR calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly. This replaces the Instrumentalist route in \`CAROL.md\` Debugging and Profiling.
-- CONDUCTOR uses \`bash_run\` only for operations saw does not cover (\`cast\`, tests, read-only \`git\`); \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git rules govern.
+- CONDUCTOR calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
+- CONDUCTOR uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, and read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`). \`saw-gate.mjs\` blocks CLI \`saw\` and shell file tools, and \`CAROL.md\` Git rules govern.
 - \`CAROL.md\` Build governs every build. A build never validates code. A sprint has two verification builds: one before the audit and one after it. A scout profile build has ARCHITECT's standing grant. A debug build runs only on ARCHITECT's grant.
-- Subagents are free to use any tool available in their runtime without \`saw\` to complete their assigned task.
-- Never write comments or doxygen pre-audit; run the doxygen pass post-audit only (\`references/skills/doxygen-writer.md\`).
+- Never write comments or doxygen pre-audit. Run the post-audit doxygen pass via \`@Engineer\` on cloud in narrow header slices (\`references/skills/doxygen-writer.md\`), validate every block against the code, and verify with \`ninja doxygen\` via \`bash_run\`.
 `;
 }
 
