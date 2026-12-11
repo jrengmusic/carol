@@ -145,7 +145,7 @@ export default [
   { name: 'no-gate empty role file defaults to CONDUCTOR denied', prompts: ['no gate'], roleFile: '', tool: 'AskUserQuestion', expect: 'deny' },
   { name: 'no-gate CONDUCTOR Bash allowed', prompts: ['no gate'], role: 'CONDUCTOR', tool: 'Bash', command: 'echo hi', expect: 'allow' },
   { name: 'no-gate survives the next plain prompt', prompts: ['no gate', 'ok'], role: 'CONDUCTOR', tool: 'AskUserQuestion', expect: 'deny' },
-  { name: 'ExitPlanMode rejection with no gate arms the gate', prompts: ['hello'], role: 'CONDUCTOR', priorTools: ['ExitPlanMode'], toolOutcomes: { ExitPlanMode: { isError: true, result: 'rejected', text: "The user doesn't want to proceed with this tool use.\nthe user said:\nno gate until /log" } }, tool: 'AskUserQuestion', expect: 'deny' },
+  { name: 'ExitPlanMode rejection with no gate arms the gate', reads: CONTRACT, prompts: ['hello'], role: 'CONDUCTOR', priorTools: ['ExitPlanMode'], toolOutcomes: { ExitPlanMode: { isError: true, result: 'rejected', text: "The user doesn't want to proceed with this tool use.\nthe user said:\nno gate until /log" } }, tool: 'AskUserQuestion', expect: 'deny' },
   { name: 'ExitPlanMode approval quoting no gate in the plan does not arm', reads: CONTRACT, prompts: ['hello'], role: 'CONDUCTOR', priorTools: ['ExitPlanMode'], toolOutcomes: { ExitPlanMode: { result: { plan: 'no gate until /log', isAgent: false }, text: 'User has approved your plan.\nno gate until /log' } }, tool: 'AskUserQuestion', expect: 'allow' },
   { name: 'ExitPlanMode rejection without no gate does not arm', reads: CONTRACT, prompts: ['hello'], role: 'CONDUCTOR', priorTools: ['ExitPlanMode'], toolOutcomes: { ExitPlanMode: { isError: true, result: 'rejected', text: 'the user said:\nchange step 3' } }, tool: 'AskUserQuestion', expect: 'allow' },
   { name: 'AskUserQuestion answer no gate arms the gate', reads: CONTRACT, prompts: ['hello'], role: 'CONDUCTOR', priorTools: ['AskUserQuestion'], toolOutcomes: { AskUserQuestion: { result: { questions: [], answers: { which: 'no gate' } } } }, tool: 'EnterPlanMode', expect: 'deny' },
@@ -204,4 +204,8 @@ export default [
   { name: 'direct scout MCP denied in Librarian', prompts: ['hello'], subagent: true, subagentType: 'Librarian', tool: 'mcp__scout__run', expect: 'deny' },
   { name: 'direct whatdbg MCP denied in main session', prompts: ['hello'], tool: 'mcp__whatdbg__launch', expect: 'deny' },
   { name: 'direct whatdbg MCP denied in Librarian', prompts: ['hello'], subagent: true, subagentType: 'Librarian', tool: 'mcp__whatdbg__launch', expect: 'deny' },
+  { name: 'CAROL_WORKER_ROLE librarian denies read-only git', prompts: ['hello'], workerEnvRole: 'librarian', tool: 'Bash', command: 'git status', expect: 'deny' },
+  { name: 'CAROL_WORKER_ROLE librarian denies saw --apply', prompts: ['hello'], workerEnvRole: 'librarian', tool: 'mcp__saw__run', arguments: ['write', 'x.txt', '--apply', '--expect', '1'], expect: 'deny' },
+  { name: 'CAROL_WORKER_ROLE engineer allows saw --apply', prompts: ['hello'], workerEnvRole: 'engineer', tool: 'mcp__saw__run', arguments: ['write', 'x.txt', '--apply', '--expect', '1'], expect: 'allow' },
+  { name: 'CAROL_WORKER_ROLE engineer denies background Bash', prompts: ['hello'], workerEnvRole: 'engineer', tool: 'Bash', command: 'echo hi', background: true, expect: 'deny' },
 ]

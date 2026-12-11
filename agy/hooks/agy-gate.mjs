@@ -7,14 +7,19 @@ const DEFAULT_ROLE = 'CONDUCTOR'
 const MACHINIST_ROLE = 'MACHINIST'
 const ENGINEER_AGENT = 'engineer'
 const AUDITOR_AGENT = 'auditor'
+const SPECIALIST_AGENTS = ['engineer', 'librarian', 'auditor']
+const WORKER_BACKEND_NATIVE = 'native'
+const WORKER_BACKEND_CLAUDE = 'claude'
+const WORKER_BACKEND_OPENCODE = 'opencode'
+const HEADLESS_BACKENDS = [WORKER_BACKEND_CLAUDE, WORKER_BACKEND_OPENCODE]
 const ROLE_FILE = '.carol-role'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
-const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
+const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(claude|opencode|native)\b/i
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = path.join('commands', 'truth.md')
 const AGENTS_DIR = 'agents'
@@ -27,17 +32,21 @@ const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
 const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
 const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
 const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
 
 const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Instrumentalist (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the read_file tool, or report what you need."
 const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
 const CAROLINE_SERVER_PATTERN = /^(?:carol_)?caroline$/
+const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
+const WORKER_RUN_TOOL = 'run'
 const SAW_MCP_TOOL = 'carol_saw'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke caroline --mcp with traceProgram.'
 const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md Roles).'
+const getHeadlessWorkerGate = (backend) => `Subagent backend is ${backend} (/workers ${backend}). Delegate specialist roles via carol_worker run with backend "${backend}", not invoke_subagent. Run /workers native to switch back.`
+const getBackendMismatchGate = (active, passed) => `Subagent backend is ${active} (/workers ${active}). Pass backend "${active}" to carol_worker run, or run /workers ${passed} to switch.`
+const WORKERS_NATIVE_GATE = 'Subagent backend is native. Delegate specialist roles via invoke_subagent, or run /workers claude or /workers opencode to switch to headless workers.'
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
@@ -80,14 +89,15 @@ function makeState(sprintGate) {
     isGitInstructed: false,
     isBuildGranted: false,
     isAuditInstructed: false,
-    isMultiRepoAuditInstructed: false,
+    isPlanContractPending: false,
     lastUserInput: '',
     contractReads: [],
     isSprintLogInjected: false,
     sprint: sprintGate.EMPTY_SPRINT,
     unreadBriefPaths: [],
     briefStepIndex: -1,
-    isDiscoveryReady: false
+    isDiscoveryReady: false,
+    workerBackend: WORKER_BACKEND_NATIVE
   }
 }
 
@@ -260,8 +270,7 @@ function getDelegationDenial(sprintGate, payload, state, targetRole) {
   return sprintGate.getAuditDenial({
     events: readSprintEvents(sprintGate, payload, state),
     isNoGateArmed: isNoGateActive(payload, state),
-    isAuditInstructed: state.isAuditInstructed,
-    isMultiRepoAuditInstructed: state.isMultiRepoAuditInstructed
+    isAuditInstructed: state.isAuditInstructed
   })
 }
 
@@ -292,13 +301,21 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.armedAtMs = Date.now()
     }
     state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
-    if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) state.isNoGateArmed = false
+    if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
+      state.isNoGateArmed = false
+      state.isPlanContractPending = false
+    }
+    if (sprintGate.PLAN_COMMAND_PATTERN.test(userInput)) {
+      state.contractReads = []
+      state.isPlanContractPending = true
+    }
     if (GOPLAN_COMMAND_PATTERN.test(userInput)) state.isDiscoveryReady = false
     state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
     const isAudit = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
     state.isAuditInstructed = isAudit
-    state.isMultiRepoAuditInstructed = isAudit && sprintGate.MULTI_REPO_AUDIT_PATTERN.test(userInput)
     if (isAudit) clearAuditEvents(sprintGate, payload, state)
+    const workersMatch = userInput.match(WORKERS_COMMAND_PATTERN)
+    if (workersMatch) state.workerBackend = workersMatch[1].toLowerCase()
     isStateDirty = true
   }
   const injectSteps = []
@@ -380,7 +397,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     if (isNoGateActive(payload, state) && role === DEFAULT_ROLE) {
       return { decision: 'deny', reason: STEP_GATE }
     }
-    if (role === DEFAULT_ROLE && state.contractReads.length < CONTRACT_DOCUMENTS.length) {
+    if (role === DEFAULT_ROLE && state.contractReads.length < sprintGate.CONTRACT_DOCUMENTS.length) {
       return { decision: 'deny', reason: CONTRACT_GATE }
     }
     return { decision: 'allow' }
@@ -388,6 +405,9 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
 
   if (toolName === 'invoke_subagent') {
     const targetRole = String(args.TypeName || '').toLowerCase()
+    if (!meta.isSubagent && HEADLESS_BACKENDS.includes(state.workerBackend) && SPECIALIST_AGENTS.includes(targetRole)) {
+      return { decision: 'deny', reason: getHeadlessWorkerGate(state.workerBackend) }
+    }
     if (!meta.isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
       return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
     }
@@ -396,6 +416,10 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     if (!meta.isSubagent) {
       const reuseDenial = sprintGate.getSubagentReuseDenial({ role: targetRole, liveSubagents: await getLiveSubagents(payload), isResume: false })
       if (reuseDenial !== undefined) return { decision: 'deny', reason: reuseDenial }
+    }
+    if (targetRole === AUDITOR_AGENT) {
+      const scopeDenial = sprintGate.getAuditScopeDenial(args.Prompt)
+      if (scopeDenial !== undefined) return { decision: 'deny', reason: scopeDenial }
     }
     const isConductorMain = !meta.isSubagent && role === DEFAULT_ROLE
     const denial = isConductorMain ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
@@ -418,6 +442,30 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, !isSubagent && role === DEFAULT_ROLE)
       if (denial !== undefined) return { decision: 'deny', reason: denial }
     }
+    if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
+      if (!HEADLESS_BACKENDS.includes(state.workerBackend)) {
+        return { decision: 'deny', reason: WORKERS_NATIVE_GATE }
+      }
+      const passedBackend = String(args.Arguments?.backend ?? '').toLowerCase()
+      if (passedBackend !== state.workerBackend) {
+        return { decision: 'deny', reason: getBackendMismatchGate(state.workerBackend, passedBackend || 'default') }
+      }
+      const targetRole = String(args.Arguments?.role || '').toLowerCase()
+      if (!isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
+        return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
+      }
+      if (targetRole === AUDITOR_AGENT) {
+        const scopeDenial = sprintGate.getAuditScopeDenial(args.Arguments?.prompt)
+        if (scopeDenial !== undefined) return { decision: 'deny', reason: scopeDenial }
+      }
+      const isConductorMain = !isSubagent && role === DEFAULT_ROLE
+      const denial = isConductorMain ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
+      if (denial !== undefined) return { decision: 'deny', reason: denial }
+      if (isConductorMain && targetRole === AUDITOR_AGENT) {
+        addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+      }
+      return { decision: 'allow' }
+    }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
       const denial = gate.getRunDenial(runArguments, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
@@ -426,7 +474,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
         runArguments,
         isConductorSession: !isSubagent && role === DEFAULT_ROLE,
         isDiscoverySurface: isDiscoverySurface(gate, payload),
-        isDiscoveryReady: state.isDiscoveryReady
+        isDiscoveryReady: state.isDiscoveryReady,
+        contractReads: state.contractReads
       })
       if (planDenial !== undefined) return { decision: 'deny', reason: planDenial }
     }
@@ -442,10 +491,11 @@ function handlePostToolUse(sprintGate, payload, state) {
 
   if (toolName === 'read_file' && !payload.error) {
     removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')])
-    const match = String(args.Path || '').match(CONTRACT_DOCUMENT_PATTERN)
+    const match = String(args.Path || '').match(sprintGate.CONTRACT_DOCUMENT_PATTERN)
     const isFullRead = args.StartLine === undefined && args.EndLine === undefined
     if (match && isFullRead && !state.contractReads.includes(match[1])) {
       state.contractReads.push(match[1])
+      if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
       saveState(payload.conversationId, state)
     }
   } else if (toolName === 'ask_question') {
@@ -454,6 +504,13 @@ function handlePostToolUse(sprintGate, payload, state) {
   } else if (toolName === 'invoke_subagent' && payload.error) {
     if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
       removeLastAuditEvent(sprintGate, payload, state)
+    }
+  } else if (toolName === 'call_mcp_tool' && payload.error) {
+    const serverName = String(args.ServerName || '')
+    if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
+      if (isConductorSession() && String(args.Arguments?.role || '').toLowerCase() === AUDITOR_AGENT) {
+        removeLastAuditEvent(sprintGate, payload, state)
+      }
     }
   } else if (toolName === 'call_mcp_tool' && !payload.error) {
     const serverName = String(args.ServerName || '')
@@ -490,9 +547,19 @@ function getLastAssistantMessage(transcriptPath) {
   return entry?.content ?? ''
 }
 
-function handleStop(sprintGate, payload) {
+function handleStop(sprintGate, payload, state) {
   const isTurnComplete = payload.terminationReason === TURN_COMPLETE_REASON
-  const skippedReadBlock = isTurnComplete ? sprintGate.getSkippedReadBlock({ lastAssistantMessage: getLastAssistantMessage(payload.transcriptPath), isStopHookActive: payload.continuationActive === true }) : undefined
+  const isStopHookActive = payload.continuationActive === true
+  const planStopBlock = isTurnComplete
+    ? sprintGate.getPlanStopBlock({
+        isConductorSession: isConductorSession(),
+        isPlanContractPending: state.isPlanContractPending,
+        contractReads: state.contractReads,
+        isStopHookActive
+      })
+    : undefined
+  if (planStopBlock !== undefined) return { decision: 'continue', reason: planStopBlock }
+  const skippedReadBlock = isTurnComplete ? sprintGate.getSkippedReadBlock({ lastAssistantMessage: getLastAssistantMessage(payload.transcriptPath), isStopHookActive }) : undefined
   return skippedReadBlock === undefined ? {} : { decision: 'continue', reason: skippedReadBlock }
 }
 
@@ -512,7 +579,7 @@ process.stdin.on('end', async () => {
     if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, sprintGate, payload, state)
     else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state)
     else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state)
-    else if (event === 'Stop') output = handleStop(sprintGate, payload)
+    else if (event === 'Stop') output = handleStop(sprintGate, payload, state)
 
     process.stdout.write(JSON.stringify(output) + '\n')
   } catch (error) {

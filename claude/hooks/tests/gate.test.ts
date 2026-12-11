@@ -52,7 +52,7 @@ function getToolInput(testCase: any) {
 for (const testCase of cases as any[]) {
   test(testCase.name, async ($, on) => {
     mock.clock(on, { now: ARMED_AT_MS })
-    mock.env(on, { CAROL_ROOT: ROOT, ...(testCase.role ? { CAROL_ROLE: testCase.role } : {}) })
+    mock.env(on, { CAROL_ROOT: ROOT, ...(testCase.role ? { CAROL_ROLE: testCase.role } : {}), ...(testCase.workerEnvRole ? { CAROL_WORKER_ROLE: testCase.workerEnvRole } : {}) })
     const files = new Map(definitions)
     if (testCase.roleFile !== undefined) files.set(ROLE_FILE, testCase.roleFile)
     if (testCase.lingActive) files.set(ROOT + '/' + LING_MANIFEST, '')

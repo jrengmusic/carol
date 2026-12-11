@@ -119,8 +119,25 @@ test('/gobuild and grant stay active across prompts until /stop or /log, profile
 test('a rejection that holds the grant words grants the build', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { ExitPlanMode: REJECTED_WITH_GRANT })
   await submitPrompt($, 'hello')
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/MANIFESTO.md' })
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/CODING.md' })
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/NAMES.md' })
   await $.tool.call({ tool: 'ExitPlanMode', plan: 'x' })
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
+})
+
+test('ExitPlanMode requires full contract reads after /plan and broad Auditor scope is denied', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/plan')
+  expect(await getVerdict($, { tool: 'ExitPlanMode', plan: 'x' })).toBe('deny')
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/MANIFESTO.md' })
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/CODING.md' })
+  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/NAMES.md' })
+  expect(await getVerdict($, { tool: 'ExitPlanMode', plan: 'x' })).toBe('allow')
+  await submitPrompt($, '/audit')
+  const broadPrompt = Array.from({ length: 12 }, (_, i) => `Source/F${i}.cpp`).join(' ')
+  expect(await getVerdict($, { ...AUDITOR, prompt: broadPrompt })).toBe('deny')
+  expect(await getVerdict($, { ...AUDITOR, prompt: 'Audit Source/F0.cpp Source/F1.cpp' })).toBe('allow')
 })
 
 test('a run with no build is never gated', async ($, on) => {

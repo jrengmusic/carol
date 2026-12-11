@@ -6,16 +6,19 @@ import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claud
 import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
-  MULTI_REPO_AUDIT_PATTERN,
   BUILD_EVENT,
+  CONTRACT_DOCUMENTS,
   getNextBuildGrant,
   EMPTY_SPRINT,
+  PLAN_COMMAND_PATTERN,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
+  getAuditScopeDenial,
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
   getSkippedReadBlock,
@@ -76,7 +79,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isMultiRepoAuditInstructed: false, isStarted: false, isStopHookActive: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isAuditInstructed: false, isPlanContractPending: false, isStarted: false, isStopHookActive: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -243,7 +246,6 @@ export default {
         events: readSprintEvents(session),
         isNoGateArmed: state.isNoGateArmed,
         isAuditInstructed: state.isAuditInstructed,
-        isMultiRepoAuditInstructed: state.isMultiRepoAuditInstructed,
       })
       if (denial === undefined) addSprintEvent(session, AUDIT_EVENT)
       return denial
@@ -251,6 +253,10 @@ export default {
 
     async function getSubagentDenial(event) {
       const agentID = await getTargetAgent(event)
+      if (agentID === AUDITOR_AGENT) {
+        const scopeDenial = getAuditScopeDenial(event.input?.prompt)
+        if (scopeDenial !== undefined) return scopeDenial
+      }
       return (await getModelDenialFor(event, agentID)) ?? getDelegationDenial(event, agentID)
     }
 
@@ -275,6 +281,7 @@ export default {
         isConductorSession: session.parentID === undefined && getRole(session) === DEFAULT_ROLE,
         isDiscoverySurface: isDiscoverySurface(session),
         isDiscoveryReady: getState(session.id).isDiscoveryReady,
+        contractReads: getState(session.id).contractReads,
       })
     }
 
@@ -304,7 +311,11 @@ export default {
 
     async function onReadFinished(event) {
       const document = event.status === COMPLETED_STATUS ? getContractDocument(event.input) : undefined
-      if (document !== undefined) getState(event.sessionID).contractReads.add(document)
+      if (document !== undefined) {
+        const state = getState(event.sessionID)
+        state.contractReads.add(document)
+        if (state.contractReads.size >= CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
+      }
       if (event.status === COMPLETED_STATUS) getState(event.sessionID).unreadBriefPaths.delete(String(event.input?.path ?? ''))
     }
 
@@ -361,6 +372,17 @@ export default {
       const lastAssistantMessage = getLastAssistantText(await ctx.session.context({ sessionID }))
       const isStopHookActive = state.isStopHookActive
       state.isStopHookActive = false
+      const planStopBlock = getPlanStopBlock({
+        isConductorSession: getRole(session) === DEFAULT_ROLE,
+        isPlanContractPending: state.isPlanContractPending,
+        contractReads: state.contractReads,
+        isStopHookActive,
+      })
+      if (planStopBlock !== undefined) {
+        state.isStopHookActive = true
+        await ctx.session.synthetic({ sessionID, text: planStopBlock })
+        return
+      }
       const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
       if (skippedReadBlock !== undefined) {
         state.isStopHookActive = true
@@ -425,16 +447,22 @@ export default {
       }
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
+      if (PLAN_COMMAND_PATTERN.test(text)) {
+        state.contractReads.clear()
+        state.isPlanContractPending = true
+      }
       if (GOPLAN_COMMAND_PATTERN.test(text)) {
         state.isCompactArmed = true
         state.isDiscoveryReady = false
       }
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
-      if (STOP_COMMAND_PATTERN.test(text)) state.isNoGateArmed = false
+      if (STOP_COMMAND_PATTERN.test(text)) {
+        state.isNoGateArmed = false
+        state.isPlanContractPending = false
+      }
       state.isBuildGranted = getNextBuildGrant(state.isBuildGranted, text)
       const isAudit = AUDIT_COMMAND_PATTERN.test(text)
       state.isAuditInstructed = isAudit
-      state.isMultiRepoAuditInstructed = isAudit && MULTI_REPO_AUDIT_PATTERN.test(text)
       if (isAudit) clearAuditEvents(session)
     })
 

@@ -13,16 +13,21 @@ import { extractLatestSprintEntry, formatSprintLogContext } from './sprint-log.m
 import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
-  MULTI_REPO_AUDIT_PATTERN,
   BUILD_EVENT,
+  CONTRACT_DOCUMENTS,
+  CONTRACT_DOCUMENT_PATTERN,
   getNextBuildGrant,
   EMPTY_SPRINT,
+  PLAN_COMMAND_PATTERN,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
+  getAuditScopeDenial,
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getPlanContractDenial,
+  getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
   getSkippedReadBlock,
@@ -50,8 +55,9 @@ const SEND_MESSAGE_TOOL = 'SendMessage'
 const ROLE_FILE = '/.carol-role'
 const AGENTS_DIRECTORY = '/agents/'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
-const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 const QUESTION_TOOL = 'AskUserQuestion'
+const ENTER_PLAN_TOOL = 'EnterPlanMode'
+const EXIT_PLAN_TOOL = 'ExitPlanMode'
 const USER_SOURCE = 'user'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
@@ -66,7 +72,6 @@ const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
 const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
 const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
 const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
 
 const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Instrumentalist (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the Read tool, or report what you need."
 const SAW_MCP_TOOL = 'mcp__saw__run'
@@ -102,7 +107,7 @@ const isCompactArmed = atom({ plugin: 'carol', key: 'isCompactArmed' }, false)
 const isSprintLogInjected = atom({ plugin: 'carol', key: 'isSprintLogInjected' }, false)
 const isBuildGranted = atom({ plugin: 'carol', key: 'isBuildGranted' }, false)
 const isAuditInstructed = atom({ plugin: 'carol', key: 'isAuditInstructed' }, false)
-const isMultiRepoAuditInstructed = atom({ plugin: 'carol', key: 'isMultiRepoAuditInstructed' }, false)
+const isPlanContractPending = atom({ plugin: 'carol', key: 'isPlanContractPending' }, false)
 const sprint = atom({ plugin: 'carol', key: 'sprint' }, EMPTY_SPRINT)
 const unreadBriefPaths = atom({ plugin: 'carol', key: 'unreadBriefPaths' }, [])
 const liveSubagents = atom({ plugin: 'carol', key: 'liveSubagents' }, { logMs: 0, agents: [] })
@@ -158,7 +163,10 @@ async function isContractUnread($) {
 async function addContractRead($, e, outcome) {
   const document = String(e.file_path ?? '').match(CONTRACT_DOCUMENT_PATTERN)?.[1]
   const isFullRead = e.offset === undefined && e.limit === undefined && outcome.isError !== true
-  if (document !== undefined && isFullRead) await update($, contractReads, (reads) => (reads.includes(document) ? reads : [...reads, document]))
+  if (document !== undefined && isFullRead) {
+    await update($, contractReads, (reads) => (reads.includes(document) ? reads : [...reads, document]))
+    if ((await read($, contractReads)).length >= CONTRACT_DOCUMENTS.length) await update($, isPlanContractPending, () => false)
+  }
 }
 
 async function getExpectedModel($, agentType) {
@@ -178,22 +186,35 @@ async function getAgent($, agentId) {
   return { type, description }
 }
 
+async function getWorkerRole($) {
+  const role = await $.env.get('CAROL_WORKER_ROLE')
+  return role ? role.trim().toLowerCase() : ''
+}
+
+async function isSubagentCall($, agentId) {
+  return agentId !== undefined || (await getWorkerRole($)) !== ''
+}
+
 async function canApply($, agentId) {
-  if (agentId === undefined) return true
-  const { type } = await getAgent($, agentId)
-  return isApplyAgent(type)
+  if (agentId !== undefined) {
+    const { type } = await getAgent($, agentId)
+    return isApplyAgent(type)
+  }
+  const workerRole = await getWorkerRole($)
+  return workerRole === '' || isApplyAgent(workerRole)
 }
 
 async function getPermittedInvocations($, command, agentId) {
-  const isMainSession = agentId === undefined
+  const isMainSession = !(await isSubagentCall($, agentId))
   const isSyncPermitted = isMainSession && (await read($, sessionAgentType)) === MACHINIST_ROLE
   const readOnly = isMainSession ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
   return isSyncPermitted ? readOnly + countMatches(GIT_SYNC_PATTERN, command) : readOnly
 }
 
 async function getBashVerdict($, command, agentId, isBackground) {
-  if (agentId !== undefined && isBackground) return { deny: BACKGROUND_GATE }
-  const denial = getShellDenial(command, agentId !== undefined, await canApply($, agentId), SAW_MCP_TOOL)
+  const isSubagent = await isSubagentCall($, agentId)
+  if (isSubagent && isBackground) return { deny: BACKGROUND_GATE }
+  const denial = getShellDenial(command, isSubagent, await canApply($, agentId), SAW_MCP_TOOL)
   if (denial !== undefined) return { deny: denial }
   const invocations = countMatches(GIT_COMMAND_PATTERN, command)
   if (invocations === 0 || (await read($, isGitInstructed))) return undefined
@@ -206,7 +227,7 @@ async function failClosed($, e, next) {
 }
 
 async function getInitialSprintLogContext($, e) {
-  if (e.agent_id !== undefined || (await read($, isSprintLogInjected))) return undefined
+  if ((await isSubagentCall($, e.agent_id)) || (await read($, isSprintLogInjected))) return undefined
   await update($, isSprintLogInjected, () => true)
   if ((await getRole($)) !== DEFAULT_ROLE || !e.cwd) return undefined
   const sprintLog = e.cwd + '/' + SPRINT_LOG
@@ -276,7 +297,7 @@ async function getUnreadBriefPaths($) {
 }
 
 async function isConductorSession($, agentId) {
-  return agentId === undefined && (await getRole($)) === DEFAULT_ROLE
+  return !(await isSubagentCall($, agentId)) && (await getRole($)) === DEFAULT_ROLE
 }
 
 async function addEngineerBrief($, agentType, parentAgentId, text) {
@@ -292,7 +313,6 @@ async function getDelegationDenial($, agentType, agentId) {
     events,
     isNoGateArmed: await read($, isNoGateArmed),
     isAuditInstructed: await read($, isAuditInstructed),
-    isMultiRepoAuditInstructed: await read($, isMultiRepoAuditInstructed),
   })
 }
 
@@ -327,14 +347,20 @@ export function register(on) {
     if (USER_ORIGIN_KINDS.includes(e.origin.kind)) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
-      if (STOP_COMMAND_PATTERN.test(e.text)) await update($, isNoGateArmed, () => false)
+      if (STOP_COMMAND_PATTERN.test(e.text)) {
+        await update($, isNoGateArmed, () => false)
+        await update($, isPlanContractPending, () => false)
+      }
       await update($, isBuildGranted, (current) => getNextBuildGrant(current, e.text))
       const isAudit = AUDIT_COMMAND_PATTERN.test(e.text)
       await update($, isAuditInstructed, () => isAudit)
-      await update($, isMultiRepoAuditInstructed, () => isAudit && MULTI_REPO_AUDIT_PATTERN.test(e.text))
       if (isAudit) await clearAuditEvents($, await $.session.cwd())
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
+      if (PLAN_COMMAND_PATTERN.test(e.text)) {
+        await update($, contractReads, () => [])
+        await update($, isPlanContractPending, () => true)
+      }
       if (GOPLAN_COMMAND_PATTERN.test(e.text)) {
         await update($, isCompactArmed, () => true)
         await update($, isDiscoveryReady, () => false)
@@ -350,6 +376,13 @@ export function register(on) {
     if (wasNoGate && (await isSprintLogNewer($, sprintLog, await read($, armedAtMs)))) {
       await update($, isNoGateArmed, () => false)
     }
+    const planStopBlock = getPlanStopBlock({
+      isConductorSession: (await getRole($)) === DEFAULT_ROLE,
+      isPlanContractPending: await read($, isPlanContractPending),
+      contractReads: await read($, contractReads),
+      isStopHookActive: e.stop_hook_active,
+    })
+    if (planStopBlock !== undefined) return { block: planStopBlock }
     const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
     if (skippedReadBlock !== undefined) return { block: skippedReadBlock }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
@@ -376,8 +409,17 @@ export function register(on) {
   on('tool.call', { tool: ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'] }, async ($, e, next) => {
     if (await isNoGateRun($)) return { deny: STEP_GATE }
     if (e.tool === QUESTION_TOOL && (await isContractUnread($))) return { deny: CONTRACT_GATE }
+    if (e.tool === ENTER_PLAN_TOOL && (await getRole($)) === DEFAULT_ROLE) {
+      await update($, contractReads, () => [])
+      await update($, isPlanContractPending, () => true)
+    }
+    if (e.tool === EXIT_PLAN_TOOL && (await getRole($)) === DEFAULT_ROLE) {
+      const planDenial = getPlanContractDenial(await read($, contractReads))
+      if (planDenial !== undefined) return { deny: planDenial }
+    }
     const outcome = await next(e)
     if (e.tool === QUESTION_TOOL) await update($, contractReads, () => [])
+    if (e.tool === EXIT_PLAN_TOOL) await update($, isPlanContractPending, () => false)
     const feedback = getFeedbackText(outcome)
     if (NO_GATE_PATTERN.test(feedback)) await armNoGate($)
     await update($, isBuildGranted, (current) => getNextBuildGrant(current, feedback))
@@ -389,7 +431,7 @@ export function register(on) {
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
     await addContractRead($, e, outcome)
-    if (e.agentId === undefined && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
+    if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
     return outcome
   }).catch(failClosed)
 
@@ -407,6 +449,10 @@ export function register(on) {
     if (e.agentId === undefined) {
       const reuseDenial = getSubagentReuseDenial({ role: agentType, liveSubagents: await readLiveSubagents($), isResume: false })
       if (reuseDenial !== undefined) return { deny: reuseDenial }
+    }
+    if (agentType === AUDITOR_AGENT) {
+      const scopeDenial = getAuditScopeDenial(e.prompt)
+      if (scopeDenial !== undefined) return { deny: scopeDenial }
     }
     const denial = await getDelegationDenial($, agentType, e.agentId)
     if (denial !== undefined) return { deny: denial }
@@ -428,6 +474,10 @@ export function register(on) {
     const targetRole = String(e.role ?? '').toLowerCase()
     if ((await getRole($)) === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
       return { deny: MACHINIST_ENGINEER_GATE }
+    }
+    if (targetRole === AUDITOR_AGENT) {
+      const scopeDenial = getAuditScopeDenial(e.prompt)
+      if (scopeDenial !== undefined) return { deny: scopeDenial }
     }
     const denial = await getDelegationDenial($, targetRole, e.agentId)
     if (denial !== undefined) return { deny: denial }
@@ -475,11 +525,11 @@ export function register(on) {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const verdict = await getBashVerdict($, e.command, e.agentId, e.run_in_background === true)
     if (verdict !== undefined) return verdict
-    return next({ ...e, command: getGuardedCommand(e.command, e.agentId !== undefined) })
+    return next({ ...e, command: getGuardedCommand(e.command, await isSubagentCall($, e.agentId)) })
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Monitor' }, async ($, e, next) => {
-    if (e.agentId !== undefined) return { deny: BACKGROUND_GATE }
+    if (await isSubagentCall($, e.agentId)) return { deny: BACKGROUND_GATE }
     return (await getBashVerdict($, e.command ?? '', undefined, false)) ?? next(e)
   }).catch(failClosed)
 
@@ -493,17 +543,19 @@ export function register(on) {
   on('tool.call', { tool: 'Grep' }, async () => ({ deny: getToolDenial('grep', SAW_MCP_TOOL) })).catch(failClosed)
 
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
-    const denial = getRunDenial(e.arguments ?? [], e.agentId !== undefined, await canApply($, e.agentId), await isLingActive($))
+    const isSubagent = await isSubagentCall($, e.agentId)
+    const denial = getRunDenial(e.arguments ?? [], isSubagent, await canApply($, e.agentId), await isLingActive($))
     if (denial !== undefined) return { deny: denial }
     const planDenial = getPlanWriteDenial({
       runArguments: e.arguments ?? [],
       isConductorSession: await isConductorSession($, e.agentId),
       isDiscoverySurface: await isDiscoverySurface($),
       isDiscoveryReady: await read($, isDiscoveryReady),
+      contractReads: await read($, contractReads),
     })
     if (planDenial !== undefined) return { deny: planDenial }
     const outcome = await next(e)
-    if (e.agentId === undefined && outcome.isError !== true) await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
+    if (!isSubagent && outcome.isError !== true) await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
     return outcome
   }).catch(failClosed)
 }

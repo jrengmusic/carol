@@ -9,8 +9,8 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 - `/goplan` — consume RFC.md if present, otherwise use ARCHITECT's prompt
 - `/goplan no RFC` (or `no-rfc`, `skip rfc`) — explicit override: DO NOT read any RFC file, objective comes from ARCHITECT's prompt only
 
-1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, contract documents, SPEC.md, Housekeeper UMI shortlist + CONDUCTOR `ling`/`saw` inventory).
-2. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root, in the skill's format.
+1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, full reads of `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, and `~/.carol/NAMES.md`, SPEC.md, Housekeeper UMI shortlist + CONDUCTOR `ling`/`saw` inventory).
+2. Follow `plan-writer` step 5 exactly: validate 100% Design by Contract adherence against all three contract files, then write `PLAN-[objective].md` at the project root in the skill's format (hooks deny plan writes and plan presentation until all three contract files are read in full).
 3. **Present the plan for approval** — write the same plan to `<Artifact Directory>/PLAN-[objective].md` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "..." }`. Do not re-summarize the plan in chat. Stop and wait for ARCHITECT to approve (`Proceed`).
 4. **Delete the Artifact Directory file** at approval. This is a move, not a copy. The plan at the project root is the plan.
 

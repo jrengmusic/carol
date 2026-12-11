@@ -13,6 +13,8 @@ const AGENTS_DIR = path.join(CAROL_ROOT, 'agents')
 const OPENCODE_CONFIG_DIR = path.join(CAROL_ROOT, 'opencode')
 const AGY_BIN = 'agy'
 const OPENCODE_BIN = 'opencode'
+const CLAUDE_BIN = 'claude'
+const CLAUDE_PLUGIN_DIR = path.join(CAROL_ROOT, 'claude')
 const DEFAULT_BACKEND = 'agy'
 const DEFAULT_TIMEOUT_MS = 600_000
 const DEFAULT_WAIT_MS = 120_000
@@ -34,6 +36,11 @@ const BACKEND_MODELS = Object.freeze({
     librarian: 'google-ai-plan/gemini-4-neon#low',
     auditor: 'google-ai-plan/gemini-4-neon#high',
   }),
+  claude: Object.freeze({
+    engineer: 'haiku',
+    librarian: 'haiku',
+    auditor: 'opus',
+  }),
 })
 
 const VALID_BACKENDS = Object.keys(BACKEND_MODELS)
@@ -42,13 +49,13 @@ const VALID_ROLES = Object.keys(BACKEND_MODELS.agy)
 const TOOLS = [
   {
     name: 'run',
-    description: 'Run or resume a headless CAROL specialist worker (engineer, librarian, auditor) via agy or opencode. Waits up to waitMs (default 120000ms); if still running, returns { status: "running", jobId, elapsedMs } for polling via wait.',
+    description: 'Run or resume a headless CAROL specialist worker (engineer, librarian, auditor) via agy, opencode, or claude. Waits up to waitMs (default 120000ms); if still running, returns { status: "running", jobId, elapsedMs } for polling via wait.',
     inputSchema: {
       type: 'object',
       properties: {
         role: { type: 'string', enum: VALID_ROLES, description: 'Specialist role name.' },
         prompt: { type: 'string', description: 'Task prompt or follow-up delta for the worker.' },
-        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Worker backend: agy (default) or opencode.' },
+        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Worker backend: agy (default), opencode, or claude.' },
         cwd: { type: 'string', description: 'Working directory for the worker process.' },
         conversationId: { type: 'string', description: 'Existing conversationId/sessionID to resume a warm worker session.' },
         model: { type: 'string', description: 'Optional explicit model ID override for the active backend.' },
@@ -77,7 +84,7 @@ const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Optional backend filter (agy or opencode).' },
+        backend: { type: 'string', enum: VALID_BACKENDS, description: 'Optional backend filter (agy, opencode, or claude).' },
       },
       additionalProperties: false,
     },
@@ -184,6 +191,18 @@ function parseOpencodeJsonl(stdout) {
   }
 }
 
+function parseClaudeJson(stdout) {
+  const parsed = parseAgyJson(stdout)
+  if (!parsed) {
+    return null
+  }
+  return {
+    conversation_id: typeof parsed.session_id === 'string' ? parsed.session_id : '',
+    status: parsed.is_error === true || (parsed.subtype && parsed.subtype !== 'success') ? 'ERROR' : 'SUCCESS',
+    response: typeof parsed.result === 'string' ? parsed.result : '',
+  }
+}
+
 const BACKEND_DRIVERS = Object.freeze({
   agy: {
     bin: AGY_BIN,
@@ -246,6 +265,37 @@ const BACKEND_DRIVERS = Object.freeze({
       }
     },
     parseOutput: parseOpencodeJsonl,
+  },
+  claude: {
+    bin: CLAUDE_BIN,
+    buildArgs({ role, prompt, model, resumeId }) {
+      const args = [
+        '-p',
+        prompt,
+        '--model',
+        model,
+        '--output-format',
+        'json',
+        '--dangerously-skip-permissions',
+        '--plugin-dir',
+        CLAUDE_PLUGIN_DIR,
+        '--append-system-prompt',
+        readRolePrompt(role),
+      ]
+      if (resumeId.length > 0) {
+        args.push('-r', resumeId)
+      }
+      return args
+    },
+    buildEnv({ cwd, role }) {
+      return {
+        ...process.env,
+        PWD: cwd,
+        CAROL_ROOT,
+        CAROL_WORKER_ROLE: role,
+      }
+    },
+    parseOutput: parseClaudeJson,
   },
 })
 

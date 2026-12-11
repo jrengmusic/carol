@@ -8,16 +8,23 @@ import {
   AUDIT_EVENT,
   AUDIT_INSTRUCTION_GATE,
   AUDIT_ONCE_GATE,
-  MULTI_REPO_AUDIT_PATTERN,
+  AUDIT_SCOPE_GATE,
+  BUILD_EVENT,
+  PLAN_COMMAND_PATTERN,
+  PLAN_CONTRACT_GATE,
   SUBAGENT_CAP_GATE,
   SUBAGENT_MODEL_GATE,
   SUBAGENT_REUSE_GATE,
   getAuditDenial,
-  getAuditLimit,
+  getAuditScopeDenial,
+  getAuditScopeFiles,
+  getPlanContractDenial,
+  getPlanStopBlock,
   getSubagentModelDenial,
   getSubagentReuseDenial,
 } from '../../../../claude/hooks/sprint-gate.mjs'
 
+const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const GRANT = 'build permission granted'
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
@@ -26,6 +33,11 @@ const AUDITOR = { agent: 'auditor' }
 const ENGINEER = { agent: 'engineer' }
 const COMPLETED = 'completed'
 
+async function readContract(carol) {
+  for (const file of CONTRACT) {
+    await carol.finishTool('read', { input: { path: file }, status: COMPLETED })
+  }
+}
 function getBuild(carol) {
   return { directory: carol.work, preset: 'instrumentalist', slices: [{ slice: 'build', instruction: 'x', steps: [CAST_STEP] }] }
 }
@@ -263,7 +275,7 @@ test('user-modules-index.md direct read denied via read and saw_run', async () =
   await carol.close()
 })
 
-test('PLAN-*.md write requires succeeded Housekeeper discovery on discovery surface and resets on /goplan', async () => {
+test('PLAN-*.md write requires full contract reads and Housekeeper discovery, and resets on /goplan', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   writeFileSync(path.join(carol.work, 'user-modules-index.md'), '# index\n')
   const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
@@ -275,42 +287,97 @@ test('PLAN-*.md write requires succeeded Housekeeper discovery on discovery surf
   await carol.finishTool('caroline_run', { input: discovery, status: 'error' })
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.finishTool('caroline_run', { input: discovery, status: COMPLETED })
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await readContract(carol)
   expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
   await carol.prompt('/goplan')
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.close()
 })
 
-test('audit command and multi-repo patterns match checklist lines and phrases', () => {
+test('audit command and plan command patterns match expected forms', () => {
   expect(AUDIT_COMMAND_PATTERN.test('/audit')).toBe(true)
   expect(AUDIT_COMMAND_PATTERN.test('[] /audit use worker, individual auditor per repo')).toBe(true)
   expect(AUDIT_COMMAND_PATTERN.test('- [ ] /audit each repo')).toBe(true)
   expect(AUDIT_COMMAND_PATTERN.test('do not run /audit yet')).toBe(false)
-  expect(MULTI_REPO_AUDIT_PATTERN.test('individual auditor per repo')).toBe(true)
-  expect(MULTI_REPO_AUDIT_PATTERN.test('parallel auditors across multi-repo sprint')).toBe(true)
-  expect(MULTI_REPO_AUDIT_PATTERN.test('/audit 2')).toBe(false)
+  expect(PLAN_COMMAND_PATTERN.test('/plan')).toBe(true)
+  expect(PLAN_COMMAND_PATTERN.test('/goplan no RFC')).toBe(true)
+  expect(PLAN_COMMAND_PATTERN.test('validate contract @[NAMES.md]/plan')).toBe(true)
+  expect(PLAN_COMMAND_PATTERN.test('read skills/plan-writer/SKILL.md')).toBe(false)
 })
 
-test('getAuditLimit and getAuditDenial enforce default 1 and multi-repo 3 caps', () => {
-  expect(getAuditLimit({ isAuditInstructed: true, isMultiRepoAuditInstructed: false })).toBe(1)
-  expect(getAuditLimit({ isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBe(3)
+test('getAuditScopeFiles and getAuditScopeDenial enforce max 6 target files per slice', () => {
+  const narrowPrompt = 'Audit Source/A.h Source/A.cpp Source/B.h Source/B.cpp Source/C.h Source/C.cpp against ~/.carol/MANIFESTO.md ~/.carol/CODING.md ~/.carol/NAMES.md PLAN-codec.md SPEC.md ARCHITECTURE.md carol/SPRINT-LOG.md'
+  expect(getAuditScopeFiles(narrowPrompt).length).toBe(6)
+  expect(getAuditScopeDenial(narrowPrompt)).toBeUndefined()
+  const broadPrompt = Array.from({ length: 20 }, (_, i) => `Source/File${i}.cpp`).join(' ')
+  expect(getAuditScopeFiles(broadPrompt).length).toBe(20)
+  expect(getAuditScopeDenial(broadPrompt)).toStartWith(AUDIT_SCOPE_GATE)
+})
+
+test('getAuditDenial allows up to 6 narrow slices before post-audit build, denies after build or on 7th slice', () => {
   expect(getAuditDenial({ events: [], isNoGateArmed: false, isAuditInstructed: false })).toBe(AUDIT_INSTRUCTION_GATE)
-  expect(getAuditDenial({ events: [AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: false })).toBe(AUDIT_ONCE_GATE)
-  expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBeUndefined()
-  expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true, isMultiRepoAuditInstructed: true })).toBe(AUDIT_CAP_GATE)
+  expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true })).toBeUndefined()
+  expect(getAuditDenial({ events: [BUILD_EVENT, AUDIT_EVENT, BUILD_EVENT], isNoGateArmed: true, isAuditInstructed: false })).toBe(AUDIT_ONCE_GATE)
+  expect(getAuditDenial({ events: Array(6).fill(AUDIT_EVENT), isNoGateArmed: false, isAuditInstructed: true })).toBe(AUDIT_CAP_GATE)
 })
 
-test('multi-repo /audit allows up to 3 independent Auditors, denies 4th, and rolls back on error', async () => {
+test('sliced /audit allows up to 6 narrow slices, denies broad scope and 7th slice, and rolls back on error', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('/audit')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
-  await carol.prompt('[] /audit use worker, individual auditor per repo changed in this sprint')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
+  const broad = { agent: 'auditor', prompt: Array.from({ length: 10 }, (_, i) => `Source/F${i}.cpp`).join(', ') }
+  expect(await carol.callTool('subagent', broad)).toBe('deny')
+  for (let i = 0; i < 6; ++i) {
+    expect(await carol.callTool('subagent', { agent: 'auditor', prompt: `Audit Source/Slice${i}.cpp` })).toBe('allow')
+  }
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Audit Source/Slice6.cpp' })).toBe('deny')
   await carol.finishTool('subagent', { input: AUDITOR, status: 'error' })
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('allow')
-  expect(await carol.callTool('subagent', AUDITOR)).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Audit Source/Slice6.cpp' })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Audit Source/Slice7.cpp' })).toBe('deny')
   await carol.close()
+})
+
+test('MACHINIST Auditor also enforces max 6 files per slice', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist' })
+  await carol.prompt('audit hooks')
+  const broad = { agent: 'auditor', prompt: Array.from({ length: 8 }, (_, i) => `hooks/f${i}.mjs`).join(' ') }
+  expect(await carol.callTool('subagent', broad)).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Audit hooks/f1.mjs hooks/f2.mjs' })).toBe('allow')
+  await carol.close()
+})
+
+test('/plan forces CONDUCTOR to read all three contract docs in full before presenting plan on Stop', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Here is the plan.' })
+  await readContract(carol)
+  await carol.prompt('design codec /plan')
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(1)
+  expect(carol.synthetics[0].text).toStartWith(PLAN_CONTRACT_GATE)
+  await readContract(carol)
+  await carol.stop()
+  expect(carol.synthetics.length).toBe(1)
+  await carol.close()
+})
+
+test('/stop clears pending plan contract gate and MACHINIST is not blocked by /plan', async () => {
+  const conductor = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Stopped.' })
+  await conductor.prompt('/plan')
+  await conductor.prompt('/stop')
+  await conductor.stop()
+  expect(conductor.synthetics.length).toBe(0)
+  await conductor.close()
+
+  const machinist = await makeCarol({ rootAgent: 'machinist', lastAssistantMessage: 'Plan ready.' })
+  await machinist.prompt('/plan')
+  await machinist.stop()
+  expect(machinist.synthetics.length).toBe(0)
+  await machinist.close()
+})
+
+test('getPlanContractDenial and getPlanStopBlock report missing contract docs', () => {
+  expect(getPlanContractDenial([])).toContain('MANIFESTO.md, CODING.md, NAMES.md')
+  expect(getPlanContractDenial(['MANIFESTO', 'CODING'])).toContain('NAMES.md')
+  expect(getPlanContractDenial(['MANIFESTO', 'CODING', 'NAMES'])).toBeUndefined()
+  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, contractReads: ['MANIFESTO'], isStopHookActive: false })).toStartWith(PLAN_CONTRACT_GATE)
+  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, contractReads: ['MANIFESTO'], isStopHookActive: true })).toBeUndefined()
 })

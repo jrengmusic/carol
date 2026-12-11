@@ -63,7 +63,7 @@ async function sendPrompts(carol, prompts) {
   }
   return lastText
 }
-for (const testCase of cases.filter((candidate) => !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
+for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === undefined && !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
   test(testCase.name, async () => {
     const rootAgent = (testCase.role ?? testCase.roleFile ?? testCase.agentType ?? '').toLowerCase() || undefined
     const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription, lingActive: testCase.lingActive === true })
