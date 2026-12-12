@@ -189,7 +189,7 @@ async function main() {
   console.log(`\n${C.magenta}Connect any web AI client (Gemini Web, Claude Web/Duet, ChatGPT Web):${C.nc}`);
   console.log(`  1. Add custom remote MCP connector with: ${C.cyan}${mcpUrl}${C.nc}`);
   console.log('     (No sign-in / path token works directly; OAuth CIMD, OAuth DCR, and Bearer API key also work on /mcp)');
-  console.log('  2. Upload telecaster skill once (`amplifier --skill`), then send: CONDUCTOR rock n roll');
+  console.log('  2. Upload telecaster skill once (`amplifier --skill`), then send: conductor rock n roll, oracle rock n roll, or machinist rock n roll');
   console.log(`\n${C.dim}Press Ctrl+C to stop gateway and close Tailscale Funnel.${C.nc}`);
 
   let stopping = false;

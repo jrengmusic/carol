@@ -206,9 +206,9 @@ paragraph — risk, evidence, one alternative. PP-5 closes it.
 - NAMES.md is the naming contract. A name takes its shape from the established family
   (Rule 5), found by a read: the in-house codebase first, JUCE as the fallback. No name
   goes to ARCHITECT for ratification (Rule -1).
-- MANIFESTO.md (BLESSED) governs. `debug::Log` for diagnostics — each framework's own
-  namespace; DBG never. Objects stay dumb — communicate via API (Explicit
-  Encapsulation).
+- MANIFESTO.md (BLESSED) governs. `Logger::write` for persistent diagnostics (each
+  framework's own namespace), `LOG` for debug-only output, and `EXPECT` for assertions.
+  Objects stay dumb — communicate via API (Explicit Encapsulation).
 
 ## Refactor-Rewrite Discipline
 
@@ -476,7 +476,7 @@ A correction without the report is a second violation.
 
 ARCHITECT-only reframing when the problem framing is wrong. Elicit **O**bservation /
 **D**ivergence / **E**xpectation, synthesize the gap, confirm the real question before
-resuming. Then instrument implicated call sites with `debug::Log`, read the ephemeral
+resuming. Then instrument implicated call sites with `Logger::write`, read the ephemeral
 log, solve from runtime evidence; remove diagnostics same sprint. Full protocol:
 ODE.md §VI. Afterward only signal survives in context.
 

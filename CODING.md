@@ -1077,7 +1077,7 @@ treeValidators.insert_or_assign (propertyName, std::move (validator));
 - **Never manually manage RAII objects in destructors** — `.reset()`, `= nullptr`, `.clear()`, `.close()`, or any equivalent. RAII is not opt-in.
 - **No non-owning naked pointers as members.** Pass dependencies at the call site — never store them.
 - **No `friend` declarations.** Redesign the public API instead.
-- **No `DBG` for diagnostics** — use `debug::Log` exclusively. `DBG` is forbidden.
+- **Use `Logger::write` for structured diagnostics**, `LOG` for debug-only output, and `EXPECT` for assertions.
 - **No local struct definitions inside function bodies** — data structures are SSOT; define at class scope, file-local `static`, or a dedicated header — never inside a function.
 - **No near-duplicate struct proliferation** — identical or near-identical field layouts must be unified into one named type. DRY applies to type definitions.
 - **Consume the event payload.** A listener that receives WHICH child/property changed and re-derives it by walking/diffing state is forbidden — react to exactly what the event delivered.
@@ -1103,9 +1103,11 @@ The `doxygen-writer` skill is the only source of the doxygen rules.
 
 ## DIAGNOSTICS (MANDATORY)
 
-**`DBG` is forbidden** for diagnostic instrumentation — it is a JUCE macro that bypasses the structured log channel and leaves no file-based trace.
+**`Logger` is the diagnostics SSOT** — each framework provides it in its own namespace. `Logger::write` writes structured diagnostics.
 
-**Use `debug::Log` exclusively** — each framework provides it in its own namespace.
+**`LOG` writes debug-only output** — it routes through `Logger::outputDebugString`.
+
+**`EXPECT` asserts** — `EXPECT_FALSE` and `EXPECT_QUIET` complete the family.
 
 Diagnostic instrumentation is ephemeral — all log statements added during investigation are removed within the same sprint. See ODE.md §VI.
 
