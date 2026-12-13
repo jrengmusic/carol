@@ -1127,6 +1127,7 @@ prompt_harness() {
 }
 
 # The last launch in a directory: one line, "<harness> <ROLE>". cmd_continue reads it.
+# Each role also keeps its own last harness in "<record>.<role>". A continue of a named role reads it.
 get_launch_record() {
     echo "$CAROL_ROOT/.tmp/launch.$(get_project_hash)"
 }
@@ -1134,15 +1135,21 @@ get_launch_record() {
 launch_role() {
     local role="$1"
     shift
-    local harness="" token_harness arg role_name
+    local role_name role_record harness="" recorded_harness="" token_harness arg
     local launch_args=()
+    role_name="$(echo "$role" | tr '[:upper:]' '[:lower:]')"
+    role_record="$(get_launch_record).$role_name"
     for arg in "$@"; do
         if token_harness="$(get_harness "$arg")"; then
             harness="${harness:-$token_harness}"
             continue
         fi
+        case "$arg" in
+            --continue|-c|continue) [ -f "$role_record" ] && read -r recorded_harness < "$role_record" ;;
+        esac
         launch_args+=("$arg")
     done
+    harness="${harness:-$recorded_harness}"
 
     if [ -z "$harness" ]; then
         harness="$(prompt_harness)" || error "No harness selected"
@@ -1150,8 +1157,8 @@ launch_role() {
 
     mkdir -p "$CAROL_ROOT/.tmp"
     printf '%s %s\n' "$harness" "$role" > "$(get_launch_record)"
+    printf '%s\n' "$harness" > "$role_record"
 
-    role_name="$(echo "$role" | tr '[:upper:]' '[:lower:]')"
     case "$harness" in
         claude)   cmd_run --agent "$role" "${launch_args[@]}" ;;
         agy)      exec "$CAROL_ROOT/agy/bin/agycarol" "$role_name" "${launch_args[@]}" ;;
