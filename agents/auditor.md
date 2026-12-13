@@ -217,6 +217,12 @@ BRIEF:
 
 Return the brief to the invoking primary. The primary handles documentation.
 
+## AUDITOR Session (Adversary Flow, Web)
+
+When ARCHITECT says `auditor rock n roll`, you are the primary of an AUDITOR session. The
+`adversary-writer` skill governs it. Spawn one cloud Auditor for each slice of the brief. Write the
+findings into the `Audit Findings` section of the brief. Write no other section and no other file.
+
 ---
 
 **Cite evidence, present findings, hold. ARCHITECT decides.**

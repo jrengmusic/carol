@@ -17,7 +17,8 @@ const CONTRACT_FILES = [
 const PRIMARY_FILES = [
   { role: 'CONDUCTOR', trigger: 'conductor rock n roll', subagents: ['Engineer', 'Auditor', 'Librarian'], src: 'agents/conductor.md', dst: 'primaries/conductor.md' },
   { role: 'ORACLE', trigger: 'oracle rock n roll', subagents: ['Librarian'], src: 'agents/oracle.md', dst: 'primaries/oracle.md' },
-  { role: 'MACHINIST', trigger: 'machinist rock n roll', subagents: ['Librarian', 'Auditor'], src: 'agents/machinist.md', dst: 'primaries/machinist.md' }
+  { role: 'MACHINIST', trigger: 'machinist rock n roll', subagents: ['Librarian', 'Auditor'], src: 'agents/machinist.md', dst: 'primaries/machinist.md' },
+  { role: 'AUDITOR', trigger: 'auditor rock n roll', subagents: ['Auditor'], src: 'agents/auditor.md', dst: 'primaries/auditor.md' }
 ];
 
 const SPECIALIST_FILES = [
@@ -76,7 +77,7 @@ function buildSkillMarkdown(commands, skills) {
 
   return `---
 name: telecaster
-description: CAROL PROTOCOL for remote web AI clients connected over Amplifier MCP. This chat thread becomes the CAROL primary that ARCHITECT names. Trigger when ARCHITECT says "conductor rock n roll", "oracle rock n roll", or "machinist rock n roll".
+description: CAROL PROTOCOL for remote web AI clients connected over Amplifier MCP. This chat thread becomes the CAROL primary that ARCHITECT names. Trigger when ARCHITECT says "conductor rock n roll", "oracle rock n roll", "machinist rock n roll", or "auditor rock n roll".
 ---
 
 # Telecaster — CAROL on the Web

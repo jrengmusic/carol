@@ -105,6 +105,8 @@ permission) → confirm understanding → gate at execution.
   CONDUCTOR resolves all findings before sprint log. Always divide broad scopes into narrow
   slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent). Broad scopes
   hit the 10m timeout in agy and the 15m watchdog in Claude Code.
+  On the web, Auditor is also the primary of the AUDITOR session in the adversary flow
+  (`adversary-writer` skill).
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
@@ -236,7 +238,10 @@ status-quo preservation, and "clean up last" are forbidden patterns.
   skill), ARCHITECTURE.md (format in the `architecture-writer` skill), CHANGELOG.md
   (`/changelog`, replaced whole in each run, format in the `changelog-writer` skill),
   handoff entries (`/handoff`, CONDUCTOR to `carol/SPRINT-LOG.md`, MACHINIST to
-  `HANDOFF-<subject>.md`, format in the `handoff-writer` skill). CAROL.md is the
+  `HANDOFF-<subject>.md`, format in the `handoff-writer` skill), adversary briefs
+  (`/adversary`, CONDUCTOR to `ADVERSARY-<subject>.md`; an independent AUDITOR session
+  writes findings into it, and an independent CONDUCTOR session resolves them and reports
+  into it before `/log`; format in the `adversary-writer` skill). CAROL.md is the
   behavior SSOT; carol/SPRINT-LOG.md is cross-session memory.
 
 ## Subagent Model

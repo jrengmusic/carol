@@ -1,9 +1,11 @@
 ---
 description: Comprehensive audit of the last N sprints via @Auditor — code smells, contract violations, dead code, refactors, stale docs, clean sweep, Housekeeper doxygen pass, then /log
-argument-hint: [N sprints, default 1]
+argument-hint: [N sprints, default 1 | ADVERSARY-<subject>.md]
 ---
 
 Primary must be active (CONDUCTOR). Invoke `@Auditor` for a comprehensive audit of the **last $ARGUMENTS sprint(s)** recorded in `carol/SPRINT-LOG.md`. If `$ARGUMENTS` is empty, default to the **last 1 sprint**. Read the log, identify the sprint range (latest entries first), and hand Auditor the explicit file scope tracked for those sprints.
+
+**Adversary flow:** when ARCHITECT points to an `ADVERSARY-<subject>.md` brief, load the `adversary-writer` skill. The Audit Scope of the brief replaces the sprint range of `carol/SPRINT-LOG.md`. An AUDITOR session runs the audit and writes the findings into the brief. A CONDUCTOR session validates and resolves them, runs the post-audit build and the doxygen pass, and writes the Adversary Report. Neither session runs `/log`.
 
 **Audit rule:** the audit is independent and runs after ARCHITECT's runtime verification. `@Auditor` is the double check with no bias from the implementation work. Never give one `@Auditor` a broad scope (for example ~20 files). Always divide the tracked files into narrow slices of 6 files or fewer per worker (up to 6 slices per sprint, max 3 concurrent) so no worker hits the 10m agy timeout or 15m Claude Code watchdog. Never invoke `@Auditor` for one implementation step: each step is validated by CONDUCTOR's own read against CONTRACT and the PLAN.
 
@@ -23,4 +25,4 @@ Auditor reports findings to the active primary (CONDUCTOR), who processes and re
 
 Once every finding is resolved, CONDUCTOR invokes Housekeeper (`mcp__caroline__run`, `templateName: "doxygen"`, `applyPatch: true`, `hygieneCommand: "ninja doxygen"`) over the audited headers, one header per call in a patient loop — never Auditor or Engineer. CONDUCTOR reads every generated block against the code, fixes any 1–2 line prose inaccuracies directly via `saw`, and unloads Housekeeper before accepting the pass (`doxygen-writer` skill).
 
-Only after the doxygen pass is clean does the primary run `/log` to close the sprint.
+Only after the doxygen pass is clean does the primary run `/log` to close the sprint. In the adversary flow, the CONDUCTOR session writes the Adversary Report instead (`adversary-writer` skill).

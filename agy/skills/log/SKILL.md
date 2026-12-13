@@ -17,6 +17,10 @@ sprint entry does NOT contain the commit message. N = the latest logged sprint n
 read from the working-tree `carol/SPRINT-LOG.md`. A sprint ends when logged — work
 after logging is a new sprint.
 
+**Adversary report.** When `ADVERSARY-<subject>.md` exists at the root, read it first (`adversary-writer` skill).
+- **Status** is `Open` → do not log. Report that the adversary session has not reported.
+- **Status** is `Reported` → read the report. Delete the brief. Then write the entry from the report: put the adversary session in *Agents Participated*, its files in *Files Modified*, its resolved findings in *Problems Solved*, and its open items in *State for Continuation*.
+
 ~~~markdown
 ## Sprint [N]: [Objective] ✅
 
