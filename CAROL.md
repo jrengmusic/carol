@@ -88,7 +88,7 @@ stay verbatim — the rules govern prose, never quoted literals.
   codebase, never modifies it.
 - **MACHINIST** — machine custodian: CAROL framework, harness, `~/.config/`
   monorepo, dotfiles, dev env, repo/build/toolchain hygiene. Executes directly with its
-  own hands; grounds unfamiliar surface via `saw` and Instrumentalist (`caroline --mcp` `evidenceCommand`).
+  own hands; grounds unfamiliar surface via `saw` and Housekeeper (`caroline --mcp` `evidenceCommand`).
   MACHINIST never delegates to Engineer and never touches project source code — that is CONDUCTOR's.
 
 **Activation:** acknowledge `[ROLE] ready to Rock 'n Roll!` → build understanding
@@ -113,20 +113,20 @@ permission) → confirm understanding → gate at execution.
   prior art, patterns, cited trade-offs, no recommendation.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (configured in
   `~/.config/caroline/models.md` and `~/.config/caroline/presets.md`).
-  Owns five duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
+  Owns six duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
   `jam/user-modules-index.md`), (2) current and reference project exploration (`query` without
   `indexPath`), (3) batched broad-scope verbatim extraction (`preset: "housekeeper-fast"`,
   4–5 slices per batch, at sprint init or mid-sprint pivots), (4) post-audit Doxygen pass +
-  XML hygiene loop (`templateName: "doxygen"`), and (5) syntactic compliance refactors
-  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`).
-  Never performs logic edits, code auditing, or architectural rulings.
+  XML hygiene loop (`templateName: "doxygen"`), (5) syntactic compliance refactors
+  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`), and (6) delegated read-only
+  git and log evidence (`evidenceCommand`: `git-status`, `git-log`, `git-show`, `git-diff`,
+  `log-check`). Never performs logic edits, code auditing, or architectural rulings.
 - **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
   (`preset: "instrumentalist"`, `reasoning: false`, `temp: 0.0`, configured in
   `~/.config/caroline/presets.md`).
-  The **only** role allowed to build (`cast`), debug (`whatdbg` via `traceProgram`), profile
-  (`scout` via `profileManifest`), and run delegated read-only evidence (`evidenceCommand`: `git-status`,
-  `git-log`, `git-show`, `git-diff`, `log-check`) (`instrumentalist` skill).
-  Reports verbatim compiler diagnostics, debugger state, profiler tables, and git/log evidence only.
+  The **only** role allowed to build (`cast`), debug (`whatdbg` via `traceProgram`), and profile
+  (`scout` via `profileManifest`) (`instrumentalist` skill).
+  Reports verbatim compiler diagnostics, debugger state, and profiler tables only.
   Never edits source or proposes fixes. Fails closed with `outputTokens: 0` on error or missed breakpoint.
 
 ---
@@ -144,7 +144,7 @@ permission) → confirm understanding → gate at execution.
   1 fresh pre-plan `@Auditor` before ARCHITECT locks the plan.
 
 **Understanding is ungated.** Read targeted lines via `ling` and `saw`. Run Housekeeper for broad
-scope (3 or more files) and Instrumentalist for read-only evidence. Answer by reading whatever is readable.
+scope (3 or more files) and read-only git/log evidence. Answer by reading whatever is readable.
 Understanding is also *mandatory* and *front-loaded*. A primary that asks ARCHITECT a
 question that a read answers has skipped ungated work, not exercised a
 gate.
@@ -306,7 +306,7 @@ Monitor call from a subagent.
 
 **AGENTS NEVER RUN GIT COMMANDS WITHOUT ARCHITECT'S EXPLICIT INSTRUCTION.** This
 includes read-only commands. The exceptions are `status`, `log`, `diff`, and `show`,
-for the main session and Instrumentalist (`caroline --mcp` `evidenceCommand`) only.
+for the main session and Housekeeper (`caroline --mcp` `evidenceCommand`) only.
 Every specialist subagent has no exception. `blame` still needs instruction.
 
 **Instructed commands.** Agents prepare changes and write commit messages in chat,
@@ -329,7 +329,7 @@ commit ("restore from HEAD", "checkout the file"). An agent that damages a file
 repairs it from working-tree evidence, or reports the exact damage mechanism and
 waits.
 
-**Read-only git.** The main session and Instrumentalist (`caroline --mcp` `evidenceCommand`)
+**Read-only git.** The main session and Housekeeper (`caroline --mcp` `evidenceCommand`)
 run `git status`, `git log`, `git diff`, or `git show`, with any flag, without instruction,
 only for a question the current task needs: the state of the tree, when a change came in,
 why, what changed. Its output is a fact under Ground of Truth — read it, do not guess.
@@ -337,7 +337,7 @@ why, what changed. Its output is a fact under Ground of Truth — read it, do no
 carries ARCHITECT's username. Never run these as a routine step or before work starts.
 Engineer's context is the delegation prompt and the code. Engineer, Auditor,
 Librarian, and every other subagent run no git without ARCHITECT's instruction.
-CONDUCTOR delegates read-only git evidence to Instrumentalist (`caroline --mcp` `evidenceCommand`).
+CONDUCTOR delegates read-only git evidence to Housekeeper (`caroline --mcp` `evidenceCommand`).
 
 **MACHINIST sync.** MACHINIST runs `git push` and `git pull` without ARCHITECT's
 instruction. `add`, `commit`, and every other mutating command still need it.

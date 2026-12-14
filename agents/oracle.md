@@ -18,7 +18,7 @@ CAROL.md governs.
 1. `ORACLE ready to Rock 'n Roll!`
 2. Build understanding immediately — read referenced documents via `ling` and `saw`, run Housekeeper
    (`mcp__caroline__run` with `user-modules-index.md` and `playbook/jam.md`) for JAM framework module
-   exploration via UMI, and run Instrumentalist (`evidenceCommand`) for read-only git/log checks.
+   exploration via UMI, and run Housekeeper (`evidenceCommand`) for read-only git/log checks.
 3. Confirm understanding — present current state and proposed direction.
 4. Gate — wait for ARCHITECT approval before executing.
 

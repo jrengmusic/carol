@@ -1,6 +1,6 @@
 ---
 name: housekeeper
-description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, and syntactic compliance refactors.
+description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, syntactic compliance refactors, and delegated read-only git/log evidence.
 ---
 
 # Housekeeper Protocol (`caroline --mcp`)
@@ -42,6 +42,10 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
 5. **Syntactic Compliance (`templateName: "compliance"` or `"reformat"`):**
    - Pass `directory`, `templateName`, `targetFiles` (one file per call), `ledgerPath`, and `applyPatch: false` (dry-run) or `true`.
    - Use for mechanical syntax formatting only, never for semantic or audit checks.
+
+6. **Read-Only Git and Log Evidence (`evidenceCommand`):**
+   - Pass `directory`, `evidenceCommand` (`git-status`, `git-log`, `git-show`, `git-diff`, or `log-check`), optional `evidenceArgs` / `evidencePath` / `evidencePattern`, and `reportPath`.
+   - Deterministic C++ parsers compute exact counts, redact `Author:`, attach `--stat` caveats, and write verbatim evidence.
 
 ## Memory Cleanup
 

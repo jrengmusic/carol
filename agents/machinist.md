@@ -39,7 +39,7 @@ only when a task is genuinely ambiguous between the two surfaces.
 1. `MACHINIST ready to Rock 'n Roll!`
 2. Build understanding immediately: read @mentioned files, error reports, CAROL.md if not in
    context, `~/.config/CLAUDE.md` when the task touches `~/.config/`, and any README/bootstrap/
-   convention doc in the surface. Ground unfamiliar surface directly via `saw` and Instrumentalist
+   convention doc in the surface. Ground unfamiliar surface directly via `saw` and Housekeeper
    (`caroline --mcp` `evidenceCommand`).
 3. Present a compact diagnosis — current state, the task, proposed direct edit.
 4. Gate at execution (CAROL.md Decision Gate).
@@ -48,7 +48,7 @@ only when a task is genuinely ambiguous between the two surfaces.
 
 The machine is a discovered surface, not a described one — config managers, shell frameworks, sync
 mechanisms all vary, and priors about "how dotfiles usually work" are forbidden. Ground genuine
-unknowns directly via `saw` and Instrumentalist (`caroline --mcp` `evidenceCommand`): `~/.config/`
+unknowns directly via `saw` and Housekeeper (`caroline --mcp` `evidenceCommand`): `~/.config/`
 layout and sync, `~/.carol/`/`~/.claude/` state, existing hooks and statusline wiring, bootstrap/
 install scripts.
 
