@@ -100,11 +100,12 @@ permission) → confirm understanding → gate at execution.
 - **Engineer** — implements exactly per delegation spec, BLESSED-compliant,
   reads all referenced API docs first, uses framework API out of the box. Hand-rolling
   available framework API is a blocking violation. Flags pre-existing violations.
-- **Auditor** — QA/QC against CONTRACT and locked PLAN. Runs only on ARCHITECT's `/audit`
-  command or under explicit `no gate`. Reports every finding — coverage over filtering.
-  CONDUCTOR resolves all findings before sprint log. Always divide broad scopes into narrow
-  slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent). Broad scopes
-  hit the 10m timeout in agy and the 15m watchdog in Claude Code.
+- **Auditor** — fresh Goldfish QA/QC against CONTRACT and locked PLAN. Runs in two modes:
+  (1) **Pre-plan review** (1 fresh `@Auditor` during `/goplan` before ARCHITECT locks `PLAN-*.md`)
+  and (2) **Post-code audit** (on ARCHITECT's `/audit` command or under explicit `no gate`,
+  divided into narrow slices of 6 files or fewer, up to 6 slices per sprint, max 3 concurrent).
+  Reports every finding — coverage over filtering. CONDUCTOR resolves all findings before lock
+  or sprint log. Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code.
   On the web, Auditor is also the primary of the AUDITOR session in the adversary flow
   (`adversary-writer` skill).
 - **Librarian** — research agent, mode set by the delegation prompt.
@@ -131,6 +132,16 @@ permission) → confirm understanding → gate at execution.
 ---
 
 ## Gates
+
+**Five-step scaled SOP.** Every sprint follows five fixed steps: `1. Build Context → 2. Plan →
+3. Execute → 4. Audit → 5. Log`. Mechanism scales by blast radius:
+- **Tier 1 (Inline sprint — small fixes and regressions):** targeted `ling` and `saw` reads
+  (Housekeeper for 3+ files), inline plan in chat, no `PLAN-*.md` on disk, no pre-plan Auditor.
+  If Build Context uncovers wide blast radius or a core design or contract defect, stop and
+  recommend `/goplan`.
+- **Tier 2 (`/goplan` sprint — architectural, cross-module, framework hardening, redesign):**
+  full 6-layer Inventory via Housekeeper and `ling` written into `PLAN-*.md`, attacked by
+  1 fresh pre-plan `@Auditor` before ARCHITECT locks the plan.
 
 **Understanding is ungated.** Read targeted lines via `ling` and `saw`. Run Housekeeper for broad
 scope (3 or more files) and Instrumentalist for read-only evidence. Answer by reading whatever is readable.
@@ -280,11 +291,13 @@ Monitor call from a subagent.
 - A build never validates code. CONDUCTOR validates each step by its own read against CONTRACT
   and the PLAN.
 - A build has three purposes only: profiling, debugging, and final verification.
-- Final verification has exactly two builds in a sprint: one before the Auditor runs and one
-  after it. No other point has a verification build.
-- A scout profile build has ARCHITECT's standing grant (profile skill, Protocol). A debug build
-  and each build outside a CONDUCTOR sprint run after `/gobuild` or "build permission granted".
-  The grant stays active until ARCHITECT runs `/stop` or `/log`.
+- **Standing build permission:** `scout` profile builds (`profileManifest`), `whatdbg` debug
+  builds (`traceProgram` with `traceBuildFlag`), and MACHINIST toolchain builds have ARCHITECT's
+  standing grant to build iteratively.
+- **Final verification (`cast`):** phase-gated in a CONDUCTOR sprint. Blocked during `/goplan`
+  until `/go`, blocked while Engineer brief files are unread, and capped at two verification
+  builds per sprint: one before post-code `@Auditor` runs and one after it. No other point has
+  a verification build.
 - `~/.carol/claude/hooks/sprint-gate.mjs` holds these gates. The hooks in
   `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, and `opencode/plugins/carol/` enforce them.
 - ARCHITECT tests and provides feedback

@@ -10,8 +10,6 @@ const SOURCE_FILE = WORK + '/Source/A.cpp'
 const MANIFEST = WORK + '/benchmark/job.md'
 const ENGINEER_ID = 'eng1'
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
-const GRANT = 'build permission granted'
-const REJECTED_WITH_GRANT = { isError: true, result: 'rejected', text: "The user doesn't want to proceed with this tool use.\nthe user said:\nbuild permission granted" }
 
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
 const BUILD = { tool: 'mcp__caroline__run', directory: WORK, preset: 'instrumentalist', slices: [{ slice: 'build', instruction: 'x', steps: [CAST_STEP] }] }
@@ -95,35 +93,30 @@ test('a manifest with a cast row is a verification build', async ($, on) => {
   expect(await getVerdict($, MANIFEST_BUILD)).toBe('deny')
 })
 
-test('/gobuild and grant stay active across prompts until /stop or /log, profile always runs', async ($, on) => {
+test('scout profile, whatdbg debug build, and MACHINIST build have standing permission', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
-  await submitPrompt($, 'NO BUILD FOR EACH STEP')
-  expect(await getVerdict($, PROFILE)).toBe('allow')
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('deny')
-  await submitPrompt($, '/gobuild')
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
-  await submitPrompt($, 'continue')
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
-  await submitPrompt($, '/stop')
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('deny')
-  await submitPrompt($, GRANT + '. profile with scout')
+  await submitPrompt($, 'debug crash')
   expect(await getVerdict($, PROFILE)).toBe('allow')
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
-  await submitPrompt($, 'continue')
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
-  await submitPrompt($, '/log')
-  expect(await getVerdict($, PROFILE)).toBe('allow')
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('deny')
 })
 
-test('a rejection that holds the grant words grants the build', async ($, on) => {
-  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { ExitPlanMode: REJECTED_WITH_GRANT })
-  await submitPrompt($, 'hello')
+test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and keeps post-code slots intact', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/goplan')
   await $.tool.call({ tool: 'Read', file_path: '/h/.carol/MANIFESTO.md' })
   await $.tool.call({ tool: 'Read', file_path: '/h/.carol/CODING.md' })
   await $.tool.call({ tool: 'Read', file_path: '/h/.carol/NAMES.md' })
-  await $.tool.call({ tool: 'ExitPlanMode', plan: 'x' })
-  expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
+  expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK })).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, { ...AUDITOR, prompt: 'Review PLAN-codec.md' })).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: 'Second review' })).toBe('deny')
+  await submitPrompt($, '/go')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  await submitPrompt($, '/audit')
+  expect(await getVerdict($, { ...AUDITOR, prompt: 'Audit Source/A.cpp' })).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
 })
 
 test('ExitPlanMode requires full contract reads after /plan and broad Auditor scope is denied', async ($, on) => {
@@ -148,11 +141,9 @@ test('a run with no build is never gated', async ($, on) => {
   expect(await getVerdict($, QUERY)).toBe('allow')
 })
 
-test('MACHINIST verification build runs only on the grant', async ($, on) => {
+test('MACHINIST verification build has standing permission', async ($, on) => {
   arrange(on, 'MACHINIST', getFiles(), { logMs: 0 })
-  await submitPrompt($, 'hello')
-  expect(await getVerdict($, BUILD)).toBe('deny')
-  await submitPrompt($, GRANT)
+  await submitPrompt($, 'fix toolchain')
   expect(await getVerdict($, BUILD)).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('allow')
 })

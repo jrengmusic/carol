@@ -26,8 +26,9 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 1. **Read the RFC** at the project root (`RFC.md` or `RFC-[objective].md`). It is optional. Skip it when ARCHITECT says "no RFC". If it is present and ARCHITECT did not say "no RFC", consume it. If it is absent, take the objective from ARCHITECT's prompt. Never invent an RFC. Never block on a missing one.
 2. **Read all three CONTRACT documents in full:** `~/.carol/MANIFESTO.md` (BLESSED), `~/.carol/CODING.md` (coding standards), and `~/.carol/NAMES.md` (lexicon, identifiers). Validate 100% Design by Contract adherence before writing or presenting the plan. Hooks enforce full reads across all harnesses.
 3. **Read SPEC.md** if it exists. The plan must align with it.
-4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, run Housekeeper (`mcp__caroline__run` with `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its five layers: API, pattern usage, names, synthesis, absence. The plan commits to use the inventoried API and the established patterns to their fullest extent.
+4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, run Housekeeper (`mcp__caroline__run` with `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its six layers: API, pattern usage, names, synthesis, extend / extract, absence. The plan commits to use the inventoried API, extend existing framework owners where warranted, and follow established patterns to their fullest extent.
 5. **Write `PLAN-[objective].md`** at the project root, in the format below.
+6. **Run pre-plan Goldfish Audit (`/goplan`).** Invoke 1 fresh `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md` before presenting the plan to ARCHITECT.
 
 ## Format
 
@@ -42,7 +43,7 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 [1-3 sentences — what this plan achieves]
 
 ## Framework Inventory
-[The five tables of the inventory-protocol skill, in its order: API, Pattern usage, Names, Synthesis, Absence. Each row cites file:line or compound XML, and names the step that uses it.]
+[The six tables of the inventory-protocol skill, in its order: API, Pattern usage, Names, Synthesis, Extend / Extract, Absence. Each row cites file:line or compound XML, and names the step that uses it.]
 
 ## Validation Gate
 Each step is validated by CONDUCTOR before proceeding to the next — against
@@ -55,7 +56,7 @@ runtime report (or after the final code step and one verification build, under e
 ### Step 1: [Title]
 **Scope:** [files/modules affected]
 **Action:** [precise instruction for @Engineer]
-**Inventory:** [the Framework Inventory rows this step uses — API, pattern, name family, synthesis]
+**Inventory:** [the Framework Inventory rows this step uses — API, pattern, name family, synthesis, extend / extract]
 **Validation:** [what CONDUCTOR checks — must cover MANIFESTO.md, NAMES.md, ~/.carol/CODING.md, the Inventory rows of this step, and locked PLAN decisions]
 
 ### Step 2: [Title]
@@ -73,7 +74,7 @@ runtime report (or after the final code step and one verification build, under e
 - Steps are small and incremental. Never choke the engineer.
 - Each step has explicit validation criteria.
 - The objective name in the file name comes from the RFC title when an RFC exists. Otherwise it comes from ARCHITECT's stated objective. It is kebab-case, for example `PLAN-session-management.md`.
-- No hand-rolled method where the framework API already provides one. No manual arithmetic, no manual string parsing, no manual state tracking. Hand-rolled code for a need is valid only with an Absence row for that need.
+- No hand-rolled method where the framework API already provides one or an existing framework module owns the domain (Layer 5 Extend / Extract). No manual arithmetic, no manual string parsing, no manual state tracking. Hand-rolled project code for a need is valid only with a proven Layer 6 Absence row.
 - No magic numbers or variables. Define constants per NAMES.md and CODING.md.
 - No new semantics, no new pattern, no new foreign names. Follow the pattern the codebase already uses, exactly, with JUCE as the fallback family. Each name passes the four checks of NAMES.md Rule -1. A name is never an open question.
 - Every RFC point maps to a plan step or to an explicit ARCHITECT descope. Ambiguity goes to ARCHITECT.

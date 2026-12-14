@@ -16,7 +16,9 @@ import {
   BUILD_EVENT,
   CONTRACT_DOCUMENTS,
   CONTRACT_DOCUMENT_PATTERN,
-  getNextBuildGrant,
+  GO_COMMAND_PATTERN,
+  LOG_COMMAND_PATTERN,
+  PLAN_AUDIT_EVENT,
   EMPTY_SPRINT,
   PLAN_COMMAND_PATTERN,
   STOP_COMMAND_PATTERN,
@@ -37,6 +39,7 @@ import {
   getSprintWithoutLast,
   getSubagentReuseDenial,
   isDiscoveryCall,
+  isPlanWrite,
   isVerificationBuild,
 } from './sprint-gate.mjs'
 
@@ -105,7 +108,7 @@ const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BAC
 const isCompactPending = atom({ plugin: 'carol', key: 'isCompactPending' }, false)
 const isCompactArmed = atom({ plugin: 'carol', key: 'isCompactArmed' }, false)
 const isSprintLogInjected = atom({ plugin: 'carol', key: 'isSprintLogInjected' }, false)
-const isBuildGranted = atom({ plugin: 'carol', key: 'isBuildGranted' }, false)
+const isPlanAuditPending = atom({ plugin: 'carol', key: 'isPlanAuditPending' }, false)
 const isAuditInstructed = atom({ plugin: 'carol', key: 'isAuditInstructed' }, false)
 const isPlanContractPending = atom({ plugin: 'carol', key: 'isPlanContractPending' }, false)
 const sprint = atom({ plugin: 'carol', key: 'sprint' }, EMPTY_SPRINT)
@@ -272,11 +275,11 @@ async function clearAuditEvents($, directory) {
   await update($, sprint, (current) => getSprintWithout(current, sprintLogMs, AUDIT_EVENT))
 }
 
-async function removeLastAuditEvent($, agentType, agentId) {
+async function removeLastAuditEvent($, agentType, agentId, event = AUDIT_EVENT) {
   if (agentType === AUDITOR_AGENT && (await isConductorSession($, agentId))) {
     const directory = await $.session.cwd()
     const sprintLogMs = await getSprintLogMs($, directory)
-    await update($, sprint, (current) => getSprintWithoutLast(current, sprintLogMs, AUDIT_EVENT))
+    await update($, sprint, (current) => getSprintWithoutLast(current, sprintLogMs, event))
   }
 }
 
@@ -313,11 +316,12 @@ async function getDelegationDenial($, agentType, agentId) {
     events,
     isNoGateArmed: await read($, isNoGateArmed),
     isAuditInstructed: await read($, isAuditInstructed),
+    isPlanAuditPending: await read($, isPlanAuditPending),
   })
 }
 
-async function addAuditEvent($, agentType, agentId) {
-  if (agentType === AUDITOR_AGENT && (await isConductorSession($, agentId))) await addSprintEvent($, await $.session.cwd(), AUDIT_EVENT)
+async function addAuditEvent($, agentType, agentId, event = AUDIT_EVENT) {
+  if (agentType === AUDITOR_AGENT && (await isConductorSession($, agentId))) await addSprintEvent($, await $.session.cwd(), event)
 }
 
 async function getBuildVerdict($, e) {
@@ -325,7 +329,14 @@ async function getBuildVerdict($, e) {
   const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
   const manifestText = manifest !== '' && (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
   const isConductor = (await getRole($)) === DEFAULT_ROLE
-  const denial = getBuildDenial({ input: e, manifestText, events: await readSprintEvents($, directory), isBuildGranted: await read($, isBuildGranted), isConductorSession: isConductor })
+  const denial = getBuildDenial({
+    input: e,
+    manifestText,
+    events: await readSprintEvents($, directory),
+    isConductorSession: isConductor,
+    isPlanAuditPending: await read($, isPlanAuditPending),
+    unreadBriefPaths: isConductor ? await getUnreadBriefPaths($) : [],
+  })
   if (denial !== undefined) return { deny: denial }
   if (isConductor && isVerificationBuild(e, manifestText)) await addSprintEvent($, directory, BUILD_EVENT)
   return undefined
@@ -350,11 +361,17 @@ export function register(on) {
       if (STOP_COMMAND_PATTERN.test(e.text)) {
         await update($, isNoGateArmed, () => false)
         await update($, isPlanContractPending, () => false)
+        await update($, isPlanAuditPending, () => false)
       }
-      await update($, isBuildGranted, (current) => getNextBuildGrant(current, e.text))
+      if (LOG_COMMAND_PATTERN.test(e.text) || GO_COMMAND_PATTERN.test(e.text)) {
+        await update($, isPlanAuditPending, () => false)
+      }
       const isAudit = AUDIT_COMMAND_PATTERN.test(e.text)
       await update($, isAuditInstructed, () => isAudit)
-      if (isAudit) await clearAuditEvents($, await $.session.cwd())
+      if (isAudit) {
+        await update($, isPlanAuditPending, () => false)
+        await clearAuditEvents($, await $.session.cwd())
+      }
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
       if (PLAN_COMMAND_PATTERN.test(e.text)) {
@@ -364,6 +381,7 @@ export function register(on) {
       if (GOPLAN_COMMAND_PATTERN.test(e.text)) {
         await update($, isCompactArmed, () => true)
         await update($, isDiscoveryReady, () => false)
+        await update($, isPlanAuditPending, () => false)
       }
       await update($, isCompactPending, () => false)
     }
@@ -422,7 +440,6 @@ export function register(on) {
     if (e.tool === EXIT_PLAN_TOOL) await update($, isPlanContractPending, () => false)
     const feedback = getFeedbackText(outcome)
     if (NO_GATE_PATTERN.test(feedback)) await armNoGate($)
-    await update($, isBuildGranted, (current) => getNextBuildGrant(current, feedback))
     return outcome
   }).catch(failClosed)
 
@@ -456,9 +473,13 @@ export function register(on) {
     }
     const denial = await getDelegationDenial($, agentType, e.agentId)
     if (denial !== undefined) return { deny: denial }
-    await addAuditEvent($, agentType, e.agentId)
+    if (agentType === ENGINEER_AGENT && (await isConductorSession($, e.agentId))) {
+      await update($, isPlanAuditPending, () => false)
+    }
+    const auditEvent = (await read($, isPlanAuditPending)) ? PLAN_AUDIT_EVENT : AUDIT_EVENT
+    await addAuditEvent($, agentType, e.agentId, auditEvent)
     const outcome = await next(e)
-    if (outcome.isError === true) await removeLastAuditEvent($, agentType, e.agentId)
+    if (outcome.isError === true) await removeLastAuditEvent($, agentType, e.agentId, auditEvent)
     return outcome
   }).catch(failClosed)
 
@@ -481,9 +502,13 @@ export function register(on) {
     }
     const denial = await getDelegationDenial($, targetRole, e.agentId)
     if (denial !== undefined) return { deny: denial }
-    await addAuditEvent($, targetRole, e.agentId)
+    if (targetRole === ENGINEER_AGENT && (await isConductorSession($, e.agentId))) {
+      await update($, isPlanAuditPending, () => false)
+    }
+    const auditEvent = (await read($, isPlanAuditPending)) ? PLAN_AUDIT_EVENT : AUDIT_EVENT
+    await addAuditEvent($, targetRole, e.agentId, auditEvent)
     const outcome = await next(e)
-    if (outcome.isError === true) await removeLastAuditEvent($, targetRole, e.agentId)
+    if (outcome.isError === true) await removeLastAuditEvent($, targetRole, e.agentId, auditEvent)
     await addEngineerBrief($, targetRole, e.agentId, outcome.text ?? '')
     return outcome
   }).catch(failClosed)
@@ -555,7 +580,11 @@ export function register(on) {
     })
     if (planDenial !== undefined) return { deny: planDenial }
     const outcome = await next(e)
-    if (!isSubagent && outcome.isError !== true) await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
+    if (!isSubagent && outcome.isError !== true) {
+      await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
+      const runArguments = e.arguments ?? []
+      if ((await getRole($)) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) await update($, isPlanAuditPending, () => true)
+    }
     return outcome
   }).catch(failClosed)
 }

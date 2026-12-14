@@ -87,7 +87,7 @@ function makeState(sprintGate) {
     armedAtMs: 0,
     isNoGateArmed: false,
     isGitInstructed: false,
-    isBuildGranted: false,
+    isPlanAuditPending: false,
     isAuditInstructed: false,
     isPlanContractPending: false,
     lastUserInput: '',
@@ -219,8 +219,8 @@ function clearAuditEvents(sprintGate, payload, state) {
   state.sprint = sprintGate.getSprintWithout(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), sprintGate.AUDIT_EVENT)
 }
 
-function removeLastAuditEvent(sprintGate, payload, state) {
-  state.sprint = sprintGate.getSprintWithoutLast(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), sprintGate.AUDIT_EVENT)
+function removeLastAuditEvent(sprintGate, payload, state, event = sprintGate.AUDIT_EVENT) {
+  state.sprint = sprintGate.getSprintWithoutLast(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), event)
   saveState(payload.conversationId, state)
 }
 
@@ -270,14 +270,23 @@ function getDelegationDenial(sprintGate, payload, state, targetRole) {
   return sprintGate.getAuditDenial({
     events: readSprintEvents(sprintGate, payload, state),
     isNoGateArmed: isNoGateActive(payload, state),
-    isAuditInstructed: state.isAuditInstructed
+    isAuditInstructed: state.isAuditInstructed,
+    isPlanAuditPending: state.isPlanAuditPending
   })
 }
 
 function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
   const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
   const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
-  return sprintGate.getBuildDenial({ input, manifestText, events: readSprintEvents(sprintGate, payload, state), isBuildGranted: state.isBuildGranted, isConductorSession: isConductor })
+  if (isConductor) addBriefPaths(sprintGate, payload, state)
+  return sprintGate.getBuildDenial({
+    input,
+    manifestText,
+    events: readSprintEvents(sprintGate, payload, state),
+    isConductorSession: isConductor,
+    isPlanAuditPending: state.isPlanAuditPending,
+    unreadBriefPaths: isConductor ? state.unreadBriefPaths.filter((target) => fs.existsSync(target)) : []
+  })
 }
 
 function isLingActive(gate, payload) {
@@ -304,16 +313,25 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
+      state.isPlanAuditPending = false
+    }
+    if (sprintGate.LOG_COMMAND_PATTERN.test(userInput) || sprintGate.GO_COMMAND_PATTERN.test(userInput)) {
+      state.isPlanAuditPending = false
     }
     if (sprintGate.PLAN_COMMAND_PATTERN.test(userInput)) {
       state.contractReads = []
       state.isPlanContractPending = true
     }
-    if (GOPLAN_COMMAND_PATTERN.test(userInput)) state.isDiscoveryReady = false
-    state.isBuildGranted = sprintGate.getNextBuildGrant(state.isBuildGranted, userInput)
+    if (GOPLAN_COMMAND_PATTERN.test(userInput)) {
+      state.isDiscoveryReady = false
+      state.isPlanAuditPending = false
+    }
     const isAudit = sprintGate.AUDIT_COMMAND_PATTERN.test(userInput)
     state.isAuditInstructed = isAudit
-    if (isAudit) clearAuditEvents(sprintGate, payload, state)
+    if (isAudit) {
+      state.isPlanAuditPending = false
+      clearAuditEvents(sprintGate, payload, state)
+    }
     const workersMatch = userInput.match(WORKERS_COMMAND_PATTERN)
     if (workersMatch) state.workerBackend = workersMatch[1].toLowerCase()
     isStateDirty = true
@@ -424,8 +442,12 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     const isConductorMain = !meta.isSubagent && role === DEFAULT_ROLE
     const denial = isConductorMain ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
     if (denial !== undefined) return { decision: 'deny', reason: denial }
+    if (isConductorMain && targetRole === ENGINEER_AGENT && state.isPlanAuditPending) {
+      state.isPlanAuditPending = false
+      saveState(payload.conversationId, state)
+    }
     if (isConductorMain && targetRole === AUDITOR_AGENT) {
-      addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+      addSprintEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
     }
     return { decision: 'allow' }
   }
@@ -461,8 +483,12 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
       const denial = isConductorMain ? getDelegationDenial(sprintGate, payload, state, targetRole) : undefined
       if (denial !== undefined) return { decision: 'deny', reason: denial }
+      if (isConductorMain && targetRole === ENGINEER_AGENT && state.isPlanAuditPending) {
+        state.isPlanAuditPending = false
+        saveState(payload.conversationId, state)
+      }
       if (isConductorMain && targetRole === AUDITOR_AGENT) {
-        addSprintEvent(sprintGate, payload, state, sprintGate.AUDIT_EVENT)
+        addSprintEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
       }
       return { decision: 'allow' }
     }
@@ -503,20 +529,25 @@ function handlePostToolUse(sprintGate, payload, state) {
     saveState(payload.conversationId, state)
   } else if (toolName === 'invoke_subagent' && payload.error) {
     if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
-      removeLastAuditEvent(sprintGate, payload, state)
+      removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
     }
   } else if (toolName === 'call_mcp_tool' && payload.error) {
     const serverName = String(args.ServerName || '')
     if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
       if (isConductorSession() && String(args.Arguments?.role || '').toLowerCase() === AUDITOR_AGENT) {
-        removeLastAuditEvent(sprintGate, payload, state)
+        removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
       }
     }
   } else if (toolName === 'call_mcp_tool' && !payload.error) {
     const serverName = String(args.ServerName || '')
     if (SAW_SERVER_PATTERN.test(serverName)) {
-      const paths = sprintGate.getReadPaths(args.Arguments?.arguments ?? []).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
+      const runArguments = args.Arguments?.arguments ?? []
+      const paths = sprintGate.getReadPaths(runArguments).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
       removeBriefPaths(sprintGate, payload, state, paths)
+      if (isConductorSession() && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) {
+        state.isPlanAuditPending = true
+        saveState(payload.conversationId, state)
+      }
     } else if (isConductorSession() && CAROLINE_SERVER_PATTERN.test(serverName)) {
       const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)

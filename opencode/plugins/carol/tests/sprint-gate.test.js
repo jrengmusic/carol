@@ -10,6 +10,9 @@ import {
   AUDIT_ONCE_GATE,
   AUDIT_SCOPE_GATE,
   BUILD_EVENT,
+  PLAN_AUDIT_CAP_GATE,
+  PLAN_AUDIT_EVENT,
+  PLAN_BUILD_GATE,
   PLAN_COMMAND_PATTERN,
   PLAN_CONTRACT_GATE,
   SUBAGENT_CAP_GATE,
@@ -26,7 +29,6 @@ import {
 
 const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
-const GRANT = 'build permission granted'
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
 const BRIEF = 'BRIEF:\n- Files:\n  - Source/A.cpp (1-9)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none'
 const AUDITOR = { agent: 'auditor' }
@@ -65,26 +67,20 @@ test('CONDUCTOR verification build: one before the audit, one after, no third', 
   await carol.close()
 })
 
-test('/gobuild and grant stay active across prompts until /stop or /log, profile always runs', async () => {
-  const carol = await makeCarol({ rootAgent: 'conductor' })
-  const debug = { directory: carol.work, preset: 'instrumentalist', traceProgram: path.join(carol.work, 'app'), traceBuildFlag: '--debug' }
-  await carol.prompt('NO BUILD FOR EACH STEP')
-  expect(await carol.callTool('caroline_run', getProfile(carol))).toBe('allow')
-  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
-  await carol.prompt('/gobuild')
-  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
-  await carol.prompt('continue')
-  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
-  await carol.prompt('/stop')
-  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
-  await carol.prompt(GRANT)
-  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
-  await carol.prompt('continue')
-  expect(await carol.callTool('caroline_run', debug)).toBe('allow')
-  await carol.prompt('/log')
-  expect(await carol.callTool('caroline_run', getProfile(carol))).toBe('allow')
-  expect(await carol.callTool('caroline_run', debug)).toBe('deny')
-  await carol.close()
+test('scout profile, whatdbg debug build, and MACHINIST build have standing permission', async () => {
+  const conductor = await makeCarol({ rootAgent: 'conductor' })
+  const debug = { directory: conductor.work, preset: 'instrumentalist', traceProgram: path.join(conductor.work, 'app'), traceBuildFlag: '--debug' }
+  await conductor.prompt('debug crash')
+  expect(await conductor.callTool('caroline_run', getProfile(conductor))).toBe('allow')
+  expect(await conductor.callTool('caroline_run', debug)).toBe('allow')
+  expect(await conductor.callTool('caroline_run', debug)).toBe('allow')
+  await conductor.close()
+
+  const machinist = await makeCarol({ rootAgent: 'machinist' })
+  await machinist.prompt('fix toolchain')
+  expect(await machinist.callTool('caroline_run', getBuild(machinist))).toBe('allow')
+  expect(await machinist.callTool('caroline_run', getBuild(machinist))).toBe('allow')
+  await machinist.close()
 })
 
 test('a run with no build is never gated', async () => {
@@ -95,11 +91,33 @@ test('a run with no build is never gated', async () => {
   await carol.close()
 })
 
-test('MACHINIST verification build runs only on the grant', async () => {
-  const carol = await makeCarol({ rootAgent: 'machinist' })
-  await carol.prompt('hello')
+test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and keeps post-code slots intact', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
+  await carol.prompt('/goplan')
+  await readContract(carol)
+  expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
+  await carol.finishTool('saw_run', { input: writePlan, status: COMPLETED })
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
-  await carol.prompt(GRANT)
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Review PLAN-codec.md' })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Second review' })).toBe('deny')
+  await carol.prompt('/go')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.prompt('/audit')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Audit Source/A.cpp' })).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.close()
+})
+
+test('verification build waits for a read of each Engineer brief file', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
+  const source = writeSource(carol)
+  await carol.prompt('/go')
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.stop(CHILD_SESSION)
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.finishTool('read', { input: { path: source }, status: COMPLETED })
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   await carol.close()
 })
@@ -320,6 +338,8 @@ test('getAuditDenial allows up to 6 narrow slices before post-audit build, denie
   expect(getAuditDenial({ events: [AUDIT_EVENT, AUDIT_EVENT, AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: true })).toBeUndefined()
   expect(getAuditDenial({ events: [BUILD_EVENT, AUDIT_EVENT, BUILD_EVENT], isNoGateArmed: true, isAuditInstructed: false })).toBe(AUDIT_ONCE_GATE)
   expect(getAuditDenial({ events: Array(6).fill(AUDIT_EVENT), isNoGateArmed: false, isAuditInstructed: true })).toBe(AUDIT_CAP_GATE)
+  expect(getAuditDenial({ events: [], isNoGateArmed: false, isAuditInstructed: false, isPlanAuditPending: true })).toBeUndefined()
+  expect(getAuditDenial({ events: [PLAN_AUDIT_EVENT], isNoGateArmed: false, isAuditInstructed: false, isPlanAuditPending: true })).toBe(PLAN_AUDIT_CAP_GATE)
 })
 
 test('sliced /audit allows up to 6 narrow slices, denies broad scope and 7th slice, and rolls back on error', async () => {

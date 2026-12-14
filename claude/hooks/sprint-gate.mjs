@@ -27,14 +27,14 @@ export const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + 
 export const MAX_AUDIT_FILES_PER_SLICE = 6
 export const MAX_AUDIT_SLICES_PER_SPRINT = 6
 export const AUDIT_EVENT = 'audit'
+export const PLAN_AUDIT_EVENT = 'plan_audit'
 export const BUILD_EVENT = 'build'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
 
-export const BUILD_GRANT_PATTERN = /build permission granted/i
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
+export const GO_COMMAND_PATTERN = /^\s*\/go(?:\s|$)/i
 export const PLAN_COMMAND_PATTERN = /(?:^|\s|])\/(?:go)?plan(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/audit(?:\s|$)/i
-export const GOBUILD_COMMAND_PATTERN = /^\s*\/gobuild(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
 export const SKIPPED_READ_PATTERN = new RegExp([
   "\\bI (?:have not|haven['’]t|did not|didn['’]t) (?:yet )?(?:read|open(?:ed)?|check(?:ed)?|verif(?:y|ied)|confirm(?:ed)?)\\b",
@@ -46,13 +46,14 @@ export const SKIPPED_READ_PATTERN = new RegExp([
 ].join('|'), 'im')
 
 export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
-export const BUILD_GRANT_GATE = "This build needs ARCHITECT's grant. Run /gobuild or include \"build permission granted\" to unblock builds until /stop or /log (CAROL.md Build). Do not retry. Continue the work that needs no build."
+export const PLAN_BUILD_GATE = 'No verification build runs during PLAN phase (CAROL.md Build). Complete pre-plan review and execute code first. Do not retry.'
 export const AUDIT_ONCE_GATE = 'The post-audit build already ran for this sprint (CAROL.md Roles). Start a new /audit only when ARCHITECT instructs it. Do not retry.'
 export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint (CAROL.md Roles). Do not retry.'
+export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per /goplan (CAROL.md Roles). Present findings to ARCHITECT or lock the plan. Do not retry.'
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
-export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon Auditor by default (CAROL.md Roles). Only /audit or explicit no gate unlocks Auditor.'
+export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
 export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md, and ~/.carol/NAMES.md in full. Validate 100% adherence to Design by Contract against all three files. Missing reads:'
-export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
+export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation or verification build (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
 export const QUERY_BREADTH_GATE = 'Keep each Housekeeper query to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Split broad discovery into sequential single-concern calls. Be patient; accuracy is non-negotiable (housekeeper skill).'
@@ -89,6 +90,12 @@ function isBuildSlotOpen(events) {
 export function isVerificationBuild(input, manifestText) {
   const steps = (input.slices ?? []).flatMap((slice) => slice.steps ?? [])
   return steps.some((step) => step.tool === CAST_TOOL) || MANIFEST_CAST_PATTERN.test(manifestText)
+}
+
+export function isPlanWrite(runArguments) {
+  const list = Array.isArray(runArguments) ? runArguments.map(String) : []
+  if (list[0] !== 'write') return false
+  return list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && PLAN_WRITE_PATTERN.test(arg))
 }
 
 export function getSliceBatchDenial(input) {
@@ -131,32 +138,22 @@ export function getPlanStopBlock({ isConductorSession, isPlanContractPending, co
 }
 
 export function getPlanWriteDenial({ runArguments, isConductorSession, isDiscoverySurface, isDiscoveryReady, contractReads }) {
-  if (!isConductorSession) return undefined
-  const list = Array.isArray(runArguments) ? runArguments.map(String) : []
-  if (list[0] !== 'write') return undefined
-  const isPlanTarget = list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && PLAN_WRITE_PATTERN.test(arg))
-  if (!isPlanTarget) return undefined
+  if (!isConductorSession || !isPlanWrite(runArguments)) return undefined
   const contractDenial = getPlanContractDenial(contractReads)
   if (contractDenial !== undefined) return contractDenial
   return isDiscoverySurface && !isDiscoveryReady ? PLAN_DISCOVERY_GATE : undefined
 }
 
-export function getBuildDenial({ input, manifestText, events, isBuildGranted, isConductorSession }) {
+export function getBuildDenial({ input, manifestText, events, isConductorSession, isPlanAuditPending = false, unreadBriefPaths = [] }) {
   const sliceDenial = getSliceBatchDenial(input)
   if (sliceDenial !== undefined) return sliceDenial
   const queryDenial = getQueryBreadthDenial(input)
   if (queryDenial !== undefined) return queryDenial
-  const isDebugBuild = input.traceBuildFlag !== undefined
-  const isVerification = isVerificationBuild(input, manifestText)
-  if (isDebugBuild || (isVerification && !isConductorSession)) return isBuildGranted ? undefined : BUILD_GRANT_GATE
-  if (isVerification) return isBuildGranted || isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
-  return undefined
-}
-
-export function getNextBuildGrant(isCurrentlyGranted, text) {
-  if (STOP_COMMAND_PATTERN.test(text) || LOG_COMMAND_PATTERN.test(text)) return false
-  if (GOBUILD_COMMAND_PATTERN.test(text) || BUILD_GRANT_PATTERN.test(text)) return true
-  return isCurrentlyGranted
+  if (!isConductorSession || !isVerificationBuild(input, manifestText)) return undefined
+  if (isPlanAuditPending) return PLAN_BUILD_GATE
+  const briefDenial = getBriefReadDenial(unreadBriefPaths)
+  if (briefDenial !== undefined) return briefDenial
+  return isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
 }
 
 export function getAuditScopeFiles(prompt) {
@@ -178,7 +175,10 @@ export function getAuditScopeDenial(prompt) {
   return AUDIT_SCOPE_GATE + ' ' + files.length + ' (' + files.join(', ') + ')'
 }
 
-export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed }) {
+export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed, isPlanAuditPending = false }) {
+  if (isPlanAuditPending) {
+    return events.includes(PLAN_AUDIT_EVENT) ? PLAN_AUDIT_CAP_GATE : undefined
+  }
   if (!isAuditInstructed && !isNoGateArmed) return AUDIT_INSTRUCTION_GATE
   const firstAudit = events.indexOf(AUDIT_EVENT)
   if (firstAudit !== -1 && events.slice(firstAudit + 1).includes(BUILD_EVENT)) return AUDIT_ONCE_GATE

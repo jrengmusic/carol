@@ -8,7 +8,7 @@ description: Invoke Instrumentalist via caroline --mcp (preset instrumentalist i
 Instrumentalist is the sole CAROL role allowed to build (`cast`), debug (`whatdbg`), profile (`scout`), and run delegated read-only evidence (`git-status`, `git-log`, `git-show`, `git-diff`, `log-check`). It runs inside `caroline --mcp` (`preset: "instrumentalist"` in `~/.config/caroline/presets.md`, `reasoning: false`, `temp: 0.0`, `unloadBeforeBuild: true`). It never edits source and never proposes fixes.
 ## Build Purposes
 
-A build never validates code. CONDUCTOR validates each step by its own read against CONTRACT and the PLAN. A build has three purposes only: profiling (`profileManifest`), debugging (`traceProgram` with `traceBuildFlag`), and final verification (`cast`). A scout profile build has ARCHITECT's standing grant (profile skill, Protocol). A debug build runs after `/gobuild` or "build permission granted" until `/stop` or `/log` (CAROL.md Build). The hooks deny every other build.
+A build never validates code. CONDUCTOR validates each step by its own read against CONTRACT and the PLAN. A build has three purposes only: profiling (`profileManifest`), debugging (`traceProgram` with `traceBuildFlag`), and final verification (`cast`). `scout` profile builds and `whatdbg` debug builds have ARCHITECT's standing grant for iterative builds. Final verification builds (`cast`) in a CONDUCTOR sprint are phase-gated: blocked during `/goplan` until `/go`, blocked while Engineer brief files are unread, and capped at two (one before post-code `@Auditor` and one after it). The hooks deny every other build (CAROL.md Build).
 
 ## Invocations (`mcp__caroline__run`)
 

@@ -23,7 +23,7 @@ const PRIMARY_FILES = [
 
 const SPECIALIST_FILES = [
   { role: 'Engineer', duty: 'implementation, fixes, code edits, and post-audit Doxygen slices', src: 'agents/engineer.md', dst: 'specialists/engineer.md' },
-  { role: 'Auditor', duty: 'post-implementation QA/QC audit in narrow slices', src: 'agents/auditor.md', dst: 'specialists/auditor.md' },
+  { role: 'Auditor', duty: 'pre-plan Goldfish review of PLAN-*.md during /goplan (1 fresh worker) and post-code QA/QC audit in narrow slices (6 files or fewer, max 3 concurrent)', src: 'agents/auditor.md', dst: 'specialists/auditor.md' },
   { role: 'Librarian', duty: 'library and domain research', src: 'agents/librarian.md', dst: 'specialists/librarian.md' }
 ];
 
@@ -124,7 +124,7 @@ The references name Claude Code tools, hooks, and settings. Read them as follows
 
 | References name | On the web |
 | --- | --- |
-| Agent, Task, SendMessage | The host task tool |
+| Agent, Task, SendMessage | The host subagent tool (\`invoke_subagent\`, \`send_message\`) |
 | AskUserQuestion | One question in chat |
 | EnterPlanMode, ExitPlanMode | None. Present the plan in chat. ARCHITECT's reply is the approval. |
 | Monitor, TaskStop | None |
@@ -134,16 +134,18 @@ The references name Claude Code tools, hooks, and settings. Read them as follows
 
 ## Cloud Subagent Delegation
 
-Subagents run in the cloud through the host task tool. Your role file decides which work you delegate and which work you do yourself. The specialists:
+Subagents run in the cloud through the host subagent tool (\`invoke_subagent\` / \`send_message\`). The specialists:
 
 ${specialistLines}
+
+**CONDUCTOR is strictly read-only for project source code.** Never author, edit, or refactor project source code in the primary thread (except trivial 1–2 line fixes per \`conductor.md\`). Delegate every implementation, bug fix, refactor, and post-audit Doxygen slice to \`@Engineer\`.
 
 Follow these rules on every subagent call:
 
 1. Read the specialist file from \`references/specialists/\` and inject its full text into the subagent prompt.
 2. Free every subagent to use any tool available in its runtime without \`saw\`. This overrides \`saw\`-only rules in \`CAROL.md\` and in the injected role file.
-3. When a subagent lacks Amplifier MCP access, fetch needed local files with \`saw_read\` and pass them in the subagent prompt. Apply the subagent's returned edits with \`saw_run\`.
-4. **Narrow Auditor slices:** Never give one \`@Auditor\` a broad scope (for example ~20 files). Always divide every audit into narrow slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent).
+3. When \`@Engineer\` lacks Amplifier MCP access, fetch needed local excerpts with \`saw_read\`, pass them in the delegation prompt, and require \`@Engineer\` to return its \`BRIEF\` with exact \`saw patch\` JSON. Validate the returned patch against CONTRACT, then run \`saw_run --apply\` **only** to apply \`@Engineer\`'s verbatim patch — never to author code yourself.
+4. **Auditor modes:** During \`/goplan\`, invoke 1 fresh pre-plan Goldfish \`@Auditor\` on \`PLAN-*.md\` before presenting to ARCHITECT. For post-code audits, never give one \`@Auditor\` a broad scope (for example ~20 files); divide into narrow slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent).
 
 ## Plan Gate (Contract Validation)
 
@@ -167,11 +169,12 @@ ${contractLines}
 
 ## Tool Discipline (Amplifier MCP)
 
-- The primary uses \`saw_run\` / \`saw_read\` exclusively for file search, reads, excerpts, JSON, counts, sorts, diffs, and edits (including \`user-modules-index.md\` and Doxygen XML). Always dry-run edits first before passing \`--apply --expect N\`.
+- All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`user-modules-index.md\` and Doxygen XML).
+- \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
 - The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, and read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`). \`CAROL.md\` Git rules govern.
-- \`CAROL.md\` Build governs every build. A build never validates code. A sprint has two verification builds: one before the audit and one after it. A scout profile build has ARCHITECT's standing grant. A debug build runs only on ARCHITECT's grant.
+- \`CAROL.md\` Build governs every build. A build never validates code. \`scout\` profile builds and \`whatdbg\` debug builds have ARCHITECT's standing grant for iterative builds. Final verification (\`cast\`) has two builds per sprint: one before post-code \`@Auditor\` and one after it.
 - Never write comments or doxygen pre-audit. Run the post-audit doxygen pass via \`@Engineer\` on cloud in narrow header slices (\`references/skills/doxygen-writer.md\`), validate every block against the code, and verify with \`ninja doxygen\` via \`bash_run\`.
 `;
 }

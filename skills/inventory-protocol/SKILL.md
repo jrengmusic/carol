@@ -1,6 +1,6 @@
 ---
 name: inventory-protocol
-description: Builds the 5-layer Inventory of an objective across three targets — framework modules (JAM/KANJUT), the current working project, and any reference project — covering API, pattern usage, name families, synthesis per CODING.md rule, and proven absences. Load it before a PLAN is written (plan-writer step 4) and before an audit (Auditor). CONDUCTOR records the inventory in the PLAN. The same inventory is the checklist for each step and the reference that the Auditor checks again.
+description: Builds the 6-layer Inventory of an objective across three targets — framework modules (JAM/KANJUT), the current working project, and any reference project — covering API, pattern usage, name families, synthesis per CODING.md rule, extend/extract candidates, and proven absences. Load it before a PLAN is written (plan-writer step 4), during pre-plan Goldfish review (/goplan), and before a post-code audit (Auditor). CONDUCTOR records the inventory in the PLAN; once pre-reviewed and locked, it becomes the sprint Inventory SSOT.
 ---
 
 # Inventory Protocol
@@ -12,13 +12,14 @@ This skill is the only source of the inventory protocol.
 - Each row cites a read of this session. A row without a citation is not written.
 - The writing language follows the Writing Standard in CAROL.md. This skill does not restate it.
 
-## Why the inventory has five layers
+## Why the inventory has six layers
 
 The API tells what exists. The pattern usage tells how the codebase uses it. The names tell
 the mental model. A name is not a style preference. A name states intent (NAMES.md Rule 3).
 A name outside its family "is evidence of foreign semantics" (NAMES.md Rule -1). The
-synthesis tells the established form of each CODING.md rule in this codebase. The absence
-rows prove where no API exists.
+synthesis tells the established form of each CODING.md rule in this codebase. The extend /
+extract layer identifies existing framework modules to extend or extract into instead of
+hand-rolling project code. The absence rows prove where no API and no framework owner exist.
 
 MANIFESTO **E**: *"Find the established pattern. Extend it. A new pattern where one already
 exists is always wrong."* An inventory that lists the API only cannot find the established
@@ -45,12 +46,12 @@ The core module header includes it (`jam_core.h`, `kuassa_core.h`).
 
 ## Order
 
-Discovery follows Housekeeper's **Small-Slice Loop** and **Batched Scope Extraction** (`housekeeper` skill). Never stop after one thin read and fill gaps by inference. Run focused Housekeeper slices across every touched concern and file, validate returned citations against the code, and merge all cited facts into the 5-layer Inventory.
+Discovery follows Housekeeper's **Small-Slice Loop** and **Batched Scope Extraction** (`housekeeper` skill). Never stop after one thin read and fill gaps by inference. Run focused Housekeeper slices across every touched concern and file, validate returned citations against the code, and merge all cited facts into the 6-layer Inventory.
 
 1. Read the CONTRACT: `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, `~/.carol/NAMES.md`.
 2. **Framework modules (Housekeeper UMI loop):** For JAM objectives, call `mcp__caroline__run` (`housekeeper` skill, `preset: "housekeeper"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/user-modules-index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) in focused per-concern slices before reading `jam_core` or any JAM module headers.
    - Hooks deny direct reads of `user-modules-index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-index.md` exclusively.
-   - Read the core module header (`jam_core.h` / `kuassa_core.h`), core Identifier vocabulary (`cast/core.md`), and only the shortlisted module headers, Doxygen XML, and `ling` AST (`findReferences` / `impact`) for Layers 2-5.
+   - Read the core module header (`jam_core.h` / `kuassa_core.h`), core Identifier vocabulary (`cast/core.md`), and only the shortlisted module headers, Doxygen XML, and `ling` AST (`findReferences` / `impact`) for Layers 2-6.
 3. **Other touched framework modules & JUCE:** Read each shortlisted module and JUCE (the building block below the framework, CODING.md "Use the framework API fully").
 4. **Current working project (Housekeeper Project Explorer loop):** Call `mcp__caroline__run` (`housekeeper` skill, `directory: <current project>`, `preset: "housekeeper"`, `query` — omit `indexPath`) in focused per-concern slices to shortlist relevant symbols, files, and member lines from `{project_root}/docs/xml/index.xml` under closed-enum GBNF (`minItems: 1`) before reading project headers or running `ling`.
 5. **Reference project(s) (Housekeeper Project Explorer loop):** Call `mcp__caroline__run` (`housekeeper` skill, `directory: <reference project>`, `preset: "housekeeper"`, `query` — omit `indexPath`) in focused slices over each reference project, then read only shortlisted exemplar lines.
@@ -118,9 +119,21 @@ Examples:
   declaration at file:line.
 - "Consume the event payload" — the listener form at file:line.
 
-### 5. Absence
+### 5. Extend / Extract
 
-A need with no API.
+Existing framework modules (`JAM` or `KANJUT`) that own the domain when no exact Layer 1 API exists.
+
+| Need | Owner Module | Existing Abstraction | Proposed Extension / Extraction | Step |
+|---|---|---|---|---|
+
+- Check this layer before writing any Layer 6 Absence row.
+- **Owner Module:** the framework module that owns the concept.
+- **Existing Abstraction:** the nearest class, function, or template at file:line.
+- **Proposed Extension / Extraction:** the minimal API addition or shared extraction in the framework so project code does not hand-roll duplicate logic.
+
+### 6. Absence
+
+A need with no Layer 1 API and no Layer 5 framework owner to extend or extract into.
 
 | Need | Query | Result |
 |---|---|---|
@@ -129,12 +142,13 @@ A need with no API.
   call.
 - **Result:** the empty result, cited. The doxygen-protocol skill: *"An absence claim cites
   an empty `findReferences` or `workspaceSymbol` result, and the call that gave it."*
-- A need without an absence row and without an API row is not inventoried. Hand-rolled code
-  for that need has no justification.
+- A need without an Absence row, an Extend / Extract row, or an API row is not inventoried.
+  Hand-rolled project code for that need has no justification.
 
 ## Users
 
-- **CONDUCTOR** runs Housekeeper (`mcp__caroline__run`) per the `housekeeper` skill across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR consumes the returned JSON/report and validates shortlisted citations at exact `file:line`.
+- **CONDUCTOR** runs Housekeeper (`mcp__caroline__run`) per the `housekeeper` skill across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR consumes the returned JSON/report, validates shortlisted citations at exact `file:line`, and writes the 6-layer Inventory into `PLAN-*.md`.
 - **CONDUCTOR** quotes the rows of each step in its Engineer delegation. Step validation checks the code against those rows.
-- **Auditor** builds its own inventory with this protocol, before it reads the PLAN inventory or the code. Then it compares the two (auditor.md, Framework Inventory).
+- **Pre-plan Auditor (`/goplan`)** challenges `PLAN-*.md` Inventory independently with Housekeeper and `ling` (missed Layer 1 APIs, unexamined Layer 5 Extend / Extract candidates, false Layer 6 Absences). Once ARCHITECT resolves findings and locks the plan, the PLAN Inventory is the sprint's verified **Inventory SSOT**.
+- **Post-code Auditor (`/audit` / `/adversary`)** uses the locked PLAN Inventory as baseline SSOT and runs Housekeeper and `ling` on deltas (entangled files, new symbols, uninventoried patterns) instead of rebuilding the full framework map from scratch. When no locked PLAN exists, Auditor builds its own 6-layer inventory (auditor.md, Framework Inventory).
 - **Hook enforcement** denies direct reads of `user-modules-index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `user-modules-index.md` exclusively.
