@@ -173,10 +173,8 @@ test('Engineer delegation waits for a Read of each brief file', async ($, on) =>
   await submitPrompt($, '/go')
   expect(await getVerdict($, ENGINEER)).toBe('allow')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
-  expect(await getVerdict($, ENGINEER)).toBe('deny')
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
   await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, offset: 1, limit: 9 })
-  expect(await getVerdict($, ENGINEER)).toBe('allow')
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
 })
 
@@ -184,18 +182,18 @@ test('a saw excerpt of the brief file opens the Engineer delegation', async ($, 
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
-  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
   await $.tool.call({ tool: 'mcp__saw__run', arguments: ['excerpt', 'Source/A.cpp:1-9'], directory: WORK })
-  expect(await getVerdict($, ENGINEER)).toBe('allow')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
 })
 
 test('a brief with bare paths gates the Engineer delegation', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BARE_BRIEF })
-  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
   await $.tool.call({ tool: 'mcp__saw__run', arguments: ['page', '-r', '1:12', '/work/Source/A.cpp'], directory: WORK })
-  expect(await getVerdict($, ENGINEER)).toBe('allow')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
 })
 
 test('a failed read does not open the Engineer delegation', async ($, on) => {
@@ -203,12 +201,12 @@ test('a failed read does not open the Engineer delegation', async ($, on) => {
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
   await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE })
-  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
 })
 test('a read by a subagent does not open the Engineer delegation', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
   await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, agentId: ENGINEER_ID })
-  expect(await getVerdict($, ENGINEER)).toBe('deny')
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
 })

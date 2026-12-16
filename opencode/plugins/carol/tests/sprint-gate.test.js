@@ -313,6 +313,20 @@ test('PLAN-*.md write requires full contract reads and Housekeeper discovery, an
   await carol.close()
 })
 
+test('saw page --no-limit counts as a full contract read; a limited or ranged page does not', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
+  const page = (args) => carol.finishTool('saw_run', { input: { directory: '/h/.carol', arguments: ['page', ...args] }, status: COMPLETED })
+  await page(['MANIFESTO.md', 'CODING.md', 'NAMES.md'])
+  await page(['-r', '1:900', '--no-limit', 'MANIFESTO.md', 'CODING.md', 'NAMES.md'])
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await page(['--no-limit', 'MANIFESTO.md', '/h/.carol/CODING.md'])
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  await page(['/h/.carol/NAMES.md', '--no-limit'])
+  expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
+  await carol.close()
+})
+
 test('audit command and plan command patterns match expected forms', () => {
   expect(AUDIT_COMMAND_PATTERN.test('/audit')).toBe(true)
   expect(AUDIT_COMMAND_PATTERN.test('[] /audit use worker, individual auditor per repo')).toBe(true)

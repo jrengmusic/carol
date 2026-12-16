@@ -28,6 +28,7 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getContractPageDocuments,
   getPlanContractDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
@@ -83,7 +84,7 @@ const SCOUT_MCP_PATTERN = /^mcp__scout__/
 const WHATDBG_MCP_PATTERN = /^mcp__whatdbg__/
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke mcp__caroline__run with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke mcp__caroline__run with traceProgram.'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const getHeadlessWorkerGate = (backend) => `Subagent backend is set to ${backend} (/workers ${backend}). Delegate specialist roles via mcp__worker__run with backend "${backend}", not Agent/Task. Run /workers native to switch back.`
@@ -163,13 +164,16 @@ async function isContractUnread($) {
   return (await getRole($)) === DEFAULT_ROLE && (await read($, contractReads)).length < CONTRACT_DOCUMENTS.length
 }
 
+async function addContractDocuments($, documents) {
+  if (documents.length === 0) return
+  await update($, contractReads, (reads) => [...new Set([...reads, ...documents])])
+  if ((await read($, contractReads)).length >= CONTRACT_DOCUMENTS.length) await update($, isPlanContractPending, () => false)
+}
+
 async function addContractRead($, e, outcome) {
   const document = String(e.file_path ?? '').match(CONTRACT_DOCUMENT_PATTERN)?.[1]
   const isFullRead = e.offset === undefined && e.limit === undefined && outcome.isError !== true
-  if (document !== undefined && isFullRead) {
-    await update($, contractReads, (reads) => (reads.includes(document) ? reads : [...reads, document]))
-    if ((await read($, contractReads)).length >= CONTRACT_DOCUMENTS.length) await update($, isPlanContractPending, () => false)
-  }
+  if (document !== undefined && isFullRead) await addContractDocuments($, [document])
 }
 
 async function getExpectedModel($, agentType) {
@@ -583,6 +587,7 @@ export function register(on) {
     if (!isSubagent && outcome.isError !== true) {
       await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
       const runArguments = e.arguments ?? []
+      await addContractDocuments($, getContractPageDocuments(runArguments, e.directory))
       if ((await getRole($)) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) await update($, isPlanAuditPending, () => true)
     }
     return outcome

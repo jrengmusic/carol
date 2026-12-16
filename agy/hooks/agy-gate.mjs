@@ -47,7 +47,7 @@ const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md
 const getHeadlessWorkerGate = (backend) => `Subagent backend is ${backend} (/workers ${backend}). Delegate specialist roles via carol_worker run with backend "${backend}", not invoke_subagent. Run /workers native to switch back.`
 const getBackendMismatchGate = (active, passed) => `Subagent backend is ${active} (/workers ${active}). Pass backend "${active}" to carol_worker run, or run /workers ${passed} to switch.`
 const WORKERS_NATIVE_GATE = 'Subagent backend is native. Delegate specialist roles via invoke_subagent, or run /workers claude or /workers opencode to switch to headless workers.'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
 const TOOL_RESULT_TYPE = 'GENERIC'
@@ -511,6 +511,14 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
   return { decision: 'allow' }
 }
 
+function addContractDocuments(sprintGate, payload, state, documents) {
+  const unread = [...new Set(documents)].filter((document) => !state.contractReads.includes(document))
+  if (unread.length === 0) return
+  state.contractReads.push(...unread)
+  if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
+  saveState(payload.conversationId, state)
+}
+
 function handlePostToolUse(sprintGate, payload, state) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
@@ -519,11 +527,7 @@ function handlePostToolUse(sprintGate, payload, state) {
     removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')])
     const match = String(args.Path || '').match(sprintGate.CONTRACT_DOCUMENT_PATTERN)
     const isFullRead = args.StartLine === undefined && args.EndLine === undefined
-    if (match && isFullRead && !state.contractReads.includes(match[1])) {
-      state.contractReads.push(match[1])
-      if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
-      saveState(payload.conversationId, state)
-    }
+    if (match && isFullRead) addContractDocuments(sprintGate, payload, state, [match[1]])
   } else if (toolName === 'ask_question') {
     state.contractReads = []
     saveState(payload.conversationId, state)
@@ -544,6 +548,7 @@ function handlePostToolUse(sprintGate, payload, state) {
       const runArguments = args.Arguments?.arguments ?? []
       const paths = sprintGate.getReadPaths(runArguments).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
       removeBriefPaths(sprintGate, payload, state, paths)
+      addContractDocuments(sprintGate, payload, state, sprintGate.getContractPageDocuments(runArguments, args.Arguments?.directory))
       if (isConductorSession() && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) {
         state.isPlanAuditPending = true
         saveState(payload.conversationId, state)

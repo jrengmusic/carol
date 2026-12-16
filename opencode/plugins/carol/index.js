@@ -20,6 +20,7 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
+  getContractPageDocuments,
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
@@ -321,13 +322,14 @@ export default {
       if (NO_GATE_PATTERN.test(answer)) armNoGate(state)
     }
 
+    function addContractDocuments(state, documents) {
+      documents.forEach((document) => state.contractReads.add(document))
+      if (state.contractReads.size >= CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
+    }
+
     async function onReadFinished(event) {
       const document = event.status === COMPLETED_STATUS ? getContractDocument(event.input) : undefined
-      if (document !== undefined) {
-        const state = getState(event.sessionID)
-        state.contractReads.add(document)
-        if (state.contractReads.size >= CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
-      }
+      if (document !== undefined) addContractDocuments(getState(event.sessionID), [document])
       if (event.status === COMPLETED_STATUS) getState(event.sessionID).unreadBriefPaths.delete(String(event.input?.path ?? ''))
     }
 
@@ -336,6 +338,7 @@ export default {
         const runArguments = event.input?.arguments ?? []
         const paths = getReadPaths(runArguments).map((target) => getAbsolutePath(event.input?.directory, target))
         paths.forEach((target) => getState(event.sessionID).unreadBriefPaths.delete(target))
+        addContractDocuments(getState(event.sessionID), getContractPageDocuments(runArguments, event.input?.directory))
         const session = await ctx.session.get({ sessionID: event.sessionID })
         if (session.parentID === undefined && getRole(session) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) {
           getState(event.sessionID).isPlanAuditPending = true

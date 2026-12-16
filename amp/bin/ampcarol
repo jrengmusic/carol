@@ -40,7 +40,7 @@ fi
 args=()
 for arg in "$@"; do
     case "$arg" in
-        --continue|-c|continue) args+=(threads continue) ;;
+        --continue|-c|continue) args+=(threads continue --last) ;;
         *) args+=("$arg") ;;
     esac
 done

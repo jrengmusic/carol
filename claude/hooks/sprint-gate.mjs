@@ -10,6 +10,9 @@ const READ_VERBS = new Set(['page', 'excerpt'])
 const OPTION_PATTERN = /^-/
 const EXCERPT_LITERAL_SEPARATOR = ' ~ '
 const LINE_RANGE_PATTERN = /:\d+(?:-\d+)?$/
+const PAGE_VERB = 'page'
+const PAGE_RANGE_PATTERN = /^(?:-r|--line-range)/
+const PAGE_NO_LIMIT_OPTION = '--no-limit'
 const BRIEF_FILES_PATTERN = /-\s*Files:([\s\S]*?)(?=\n-\s*[A-Z][A-Za-z ]*:|$)/
 const BRIEF_SEPARATOR_PATTERN = /[\s`'"()[\],]+/
 const TRAILING_MARK_PATTERN = /[.:;]+$/
@@ -52,7 +55,7 @@ export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint
 export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per /goplan (CAROL.md Roles). Present findings to ARCHITECT or lock the plan. Do not retry.'
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
 export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
-export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md, and ~/.carol/NAMES.md in full. Validate 100% adherence to Design by Contract against all three files. Missing reads:'
+export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md, and ~/.carol/NAMES.md in full, with the Read tool or saw page --no-limit. Validate 100% adherence to Design by Contract against all three files. Missing reads:'
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation or verification build (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
@@ -120,6 +123,16 @@ export function getQueryBreadthDenial(input) {
 export function isDiscoveryCall(input, manifestText) {
   if (typeof input?.query === 'string' && input.query.trim() !== '') return true
   return Array.isArray(input?.slices) && input.slices.length > 0 && !isVerificationBuild(input, manifestText)
+}
+
+export function getContractPageDocuments(runArguments, directory) {
+  const [verb, ...rest] = runArguments.map(String)
+  const isFullPage = verb === PAGE_VERB && rest.includes(PAGE_NO_LIMIT_OPTION) && !rest.some((argument) => PAGE_RANGE_PATTERN.test(argument))
+  if (!isFullPage) return []
+  return rest
+    .filter((argument) => !OPTION_PATTERN.test(argument))
+    .map((argument) => getAbsolutePath(directory, argument).match(CONTRACT_DOCUMENT_PATTERN)?.[1])
+    .filter((document) => document !== undefined)
 }
 
 export function getMissingContractDocs(contractReads) {
