@@ -508,7 +508,7 @@ cmd_help() {
     echo ""
     echo -e "  ${MAGENTA}carol${NC} = CAROL plugin enforced. ${MAGENTA}claude${NC} = raw, no CAROL protocol."
     echo -e "  bare ${YELLOW}carol${NC} launches CONDUCTOR. ${YELLOW}machine${NC} launches MACHINIST. ${YELLOW}oracle${NC} launches ORACLE."
-    echo -e "  harness: ${YELLOW}1${NC}|${YELLOW}--claude${NC}  ${YELLOW}2${NC}|${YELLOW}--agy${NC}  ${YELLOW}3${NC}|${YELLOW}--opencode${NC}. No harness shows the menu."
+    echo -e "  harness: ${YELLOW}1${NC}|${YELLOW}--claude${NC}  ${YELLOW}2${NC}|${YELLOW}--agy${NC}  ${YELLOW}3${NC}|${YELLOW}--opencode${NC}  ${YELLOW}4${NC}|${YELLOW}--amp${NC}. No harness shows the menu."
     echo ""
     echo -e "${GREY}https://github.com/jrengmusic/carol${NC}"
     echo ""
@@ -1092,9 +1092,9 @@ cmd_provider() {
 
 # Harness menu number = index + 1; harness flag = --<id>.
 # A harness with a statusline shows its weekly usage in the menu (statusline --weekly).
-HARNESS_IDS=(claude agy opencode)
-HARNESS_LABELS=(Claude Agy OpenCode)
-HARNESS_STATUSLINES=(claude/bin/carol-statusline.sh agy/bin/agy-statusline.sh "")
+HARNESS_IDS=(claude agy opencode amp)
+HARNESS_LABELS=(Claude Agy OpenCode Amp)
+HARNESS_STATUSLINES=(claude/bin/carol-statusline.sh agy/bin/agy-statusline.sh "" "")
 
 get_harness() {
     local token="$1" index
@@ -1163,6 +1163,7 @@ launch_role() {
         claude)   cmd_run --agent "$role" "${launch_args[@]}" ;;
         agy)      exec "$CAROL_ROOT/agy/bin/agycarol" "$role_name" "${launch_args[@]}" ;;
         opencode) exec "$CAROL_ROOT/opencode/bin/opencarol" "$role_name" "${launch_args[@]}" ;;
+        amp)      exec "$CAROL_ROOT/amp/bin/ampcarol" "$role_name" "${launch_args[@]}" ;;
     esac
 }
 

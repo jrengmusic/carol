@@ -1,0 +1,4 @@
+{
+  "conductor": { "model": "google-vertex/gemini-4-neon", "effort": "medium" },
+  "machinist": { "model": "google-vertex/gemini-4-neon", "effort": "medium" }
+}

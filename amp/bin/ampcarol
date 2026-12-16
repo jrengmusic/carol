@@ -1,0 +1,48 @@
+#!/bin/bash
+# ampcarol - CAROL on Amp
+# Launched by carol, machine, oracle (bin/carol launch_role): ampcarol <conductor|oracle|machinist> [amp flags...]
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+    DIR="$( cd -P "$( dirname "$SOURCE" )" >/dev/null 2>&1 && pwd )"
+    SOURCE="$(readlink "$SOURCE")"
+    [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+CAROL_ROOT="$( cd -P "$( dirname "$SOURCE" )/../.." >/dev/null 2>&1 && pwd )"
+
+role="conductor"
+case "${1:-}" in
+    conductor|counsel)
+        shift
+        ;;
+    oracle)
+        role="oracle"
+        shift
+        ;;
+    machinist|machine)
+        role="machinist"
+        shift
+        ;;
+esac
+
+# Project roles need the project scaffold, as `carol` does it (bin/carol cmd_run).
+if [ "$role" != "machinist" ] && [ ! -d carol ] && [ ! -d .carol ]; then
+    case "$(pwd)" in
+        "$CAROL_ROOT"|"$CAROL_ROOT"/*)
+            ;;
+        *)
+            "$CAROL_ROOT/bin/carol" init --no-synth
+            ;;
+    esac
+fi
+
+# --continue/-c/continue map to Amp's own thread continuation.
+args=()
+for arg in "$@"; do
+    case "$arg" in
+        --continue|-c|continue) args+=(threads continue) ;;
+        *) args+=("$arg") ;;
+    esac
+done
+
+exec amp --mode "carol-$role" "${args[@]}"

@@ -1,0 +1,8 @@
+{
+  "saw": { "command": "saw", "args": ["--mcp"] },
+  "ling": { "command": "ling", "args": ["--mcp", "project-info.md"] },
+  "whatdbg": { "command": "whatdbg", "args": ["--mcp"] },
+  "scout": { "command": "scout", "args": ["--mcp"] },
+  "caroline": { "command": "caroline", "args": ["--mcp"] },
+  "worker": { "command": "node", "args": ["${HOME}/.carol/agy/mcp/worker-server.mjs"] }
+}
