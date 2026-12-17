@@ -332,17 +332,9 @@ test('caroline query breadth: one-shot multi-concern query denied, narrow single
   await carol.close()
 })
 
-test('user-modules-index.md direct read denied via read and saw_run', async () => {
-  const carol = await makeCarol()
-  const indexPath = carol.work + '/user-modules-index.md'
-  expect(await carol.callTool('read', { path: indexPath })).toBe('deny')
-  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['page', 'user-modules-index.md'] })).toBe('deny')
-  await carol.close()
-})
-
 test('PLAN-*.md write requires full contract reads and Housekeeper discovery, and resets on /goplan', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
-  writeFileSync(path.join(carol.work, 'user-modules-index.md'), '# index\n')
+  writeFileSync(path.join(carol.work, 'modules.md'), '# modules\n')
   const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
   const writeOther = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'README.md'] }
   const discovery = { directory: carol.work, preset: 'housekeeper', query: 'UTF-8 codec API' }

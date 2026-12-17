@@ -290,7 +290,7 @@ function isLingActive(gate, payload) {
 
 function isDiscoverySurface(gate, payload) {
   const cwd = getWorkspaceDirectory(payload)
-  return cwd !== '' && (fs.existsSync(path.join(cwd, gate.LING_MANIFEST)) || fs.existsSync(path.join(cwd, gate.USER_MODULES_INDEX_MANIFEST)))
+  return cwd !== '' && (fs.existsSync(path.join(cwd, gate.LING_MANIFEST)) || fs.existsSync(path.join(cwd, gate.FRAMEWORK_MODULES_MANIFEST)))
 }
 
 async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
@@ -479,7 +479,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
-      const denial = gate.getRunDenial(runArguments, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
+      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,

@@ -98,6 +98,13 @@ test('direct scout and whatdbg calls are denied', async () => {
   expect(await amp.callTool('mcp__whatdbg__launch', {})).toBe(REJECT)
 })
 
+test('framework manifest reads are denied, a file with the same name in another folder is allowed', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  expect(await amp.callTool(SAW_TOOL, { directory: '/h/dev/jam', arguments: ['page', 'index.md'] })).toBe(REJECT)
+  expect(await amp.callTool(READ_TOOL, { path: '/h/dev/jam/modules.md' })).toBe(REJECT)
+  expect(await amp.callTool(SAW_TOOL, { directory: '/h/lanes', arguments: ['page', 'index.md'] })).toBe(ALLOW)
+})
+
 test('a failed verification build gives its slot back', async () => {
   const amp = await makeAmp('CONDUCTOR')
   const build = { directory: '/tmp', preset: 'instrumentalist', slices: [{ slice: 'build', steps: [{ tool: 'cast', operation: 'cast/spell.md --debug' }] }] }

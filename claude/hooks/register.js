@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import {
   LING_MANIFEST,
-  USER_MODULES_INDEX_MANIFEST,
+  FRAMEWORK_MODULES_MANIFEST,
   getGuardedCommand,
   getReadDenial,
   getRunDenial,
@@ -235,7 +235,7 @@ async function isLingActive($) {
 
 async function isDiscoverySurface($) {
   const directory = await $.session.cwd()
-  return (await $.fs.exists(directory + '/' + LING_MANIFEST)) || (await $.fs.exists(directory + '/' + USER_MODULES_INDEX_MANIFEST))
+  return (await $.fs.exists(directory + '/' + LING_MANIFEST)) || (await $.fs.exists(directory + '/' + FRAMEWORK_MODULES_MANIFEST))
 }
 
 async function getSprintLogMs($, directory) {
@@ -577,7 +577,7 @@ export function register(on) {
 
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
     const isSubagent = await isSubagentCall($, e.agentId)
-    const denial = getRunDenial(e.arguments ?? [], isSubagent, await canApply($, e.agentId), await isLingActive($))
+    const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($))
     if (denial !== undefined) return { deny: denial }
     const planDenial = getPlanWriteDenial({
       runArguments: e.arguments ?? [],

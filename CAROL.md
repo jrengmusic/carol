@@ -113,7 +113,7 @@ permission) → confirm understanding → gate at execution.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (configured in
   `~/.config/caroline/models.md` and `~/.config/caroline/presets.md`).
   Owns seven duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
-  `jam/user-modules-index.md`), (2) current and reference project exploration (`query` without
+  `jam/index.md`), (2) current and reference project exploration (`query` without
   `indexPath`), (3) batched broad-scope verbatim extraction (`preset: "housekeeper-fast"`,
   4–5 slices per batch, at sprint init or mid-sprint pivots), (4) post-audit Doxygen pass +
   XML hygiene loop (`templateName: "doxygen"`), (5) syntactic compliance refactors

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { LING_MANIFEST, USER_MODULES_INDEX_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { FRAMEWORK_MODULES_MANIFEST, LING_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   AUDIT_COMMAND_PATTERN,
@@ -133,7 +133,7 @@ export default {
 
     function isDiscoverySurface(session) {
       const directory = getSessionDirectory(session)
-      return existsSync(path.join(directory, LING_MANIFEST)) || existsSync(path.join(directory, USER_MODULES_INDEX_MANIFEST))
+      return existsSync(path.join(directory, LING_MANIFEST)) || existsSync(path.join(directory, FRAMEWORK_MODULES_MANIFEST))
     }
 
     function getSprintLogMs(session) {
@@ -305,7 +305,7 @@ export default {
     async function getRunDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const runArguments = event.input?.arguments ?? []
-      const denial = getRunDenial(runArguments, session.parentID !== undefined, canApply(event, session), isLingActive(session))
+      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session))
       if (denial !== undefined) return denial
       return getPlanWriteDenial({
         runArguments,

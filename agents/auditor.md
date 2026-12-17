@@ -44,7 +44,7 @@ bias. An ORACLE adversary session in plan mode runs the same four checks (`adver
 1. **Comprehension:** verify every step aligns with ARCHITECT's prompt, RFC, and SPEC. Flag
    ambiguity, missing edge cases, or unstated assumptions.
 2. **Codebase and Inventory Fit:** run Housekeeper (`mcp__caroline__run` per `inventory-protocol`,
-   never raw `user-modules-index.md`) and `ling` to challenge the PLAN's 6-layer Inventory. Report
+   never raw `jam/index.md`) and `ling` to challenge the PLAN's 6-layer Inventory. Report
    missed Layer 1 APIs, wrong Layer 2/4 exemplars, or foreign Layer 3 names.
 3. **Contract and Extend / Extract Challenge:** validate BLESSED, CODING.md, and NAMES.md
    compliance. Challenge every Layer 6 Absence row — if an existing framework module (`JAM` or
@@ -58,7 +58,7 @@ bias. An ORACLE adversary session in plan mode runs the same four checks (`adver
 Read and verify the 6-layer Inventory before you audit code. Load the `inventory-protocol` skill
 and follow it exactly: API, pattern usage, names, synthesis, extend / extract, absence. For JAM
 UMI module exploration, run Housekeeper (`mcp__caroline__run` per `inventory-protocol`) and never
-read `user-modules-index.md` directly (hooks deny direct reads). The core module of the framework
+read `jam/index.md` directly (hooks deny direct reads). The core module of the framework
 comes first: `jam_core` or `kuassa_core`.
 
 Do these steps in this order:

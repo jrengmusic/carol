@@ -135,7 +135,7 @@ export class ToolRegistry {
       throw new Error('saw_read: mutating arguments are not allowed (use saw_run)');
     }
 
-    const denial = getRunDenial(sawArgs, false, true, this.clients.has('ling'), true);
+    const denial = getRunDenial(sawArgs, resolvedDir, false, true, this.clients.has('ling'), true);
     if (denial) {
       throw new Error(denial);
     }

@@ -168,7 +168,7 @@ ${contractLines}
 
 ## Tool Discipline (Amplifier MCP)
 
-- All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`user-modules-index.md\` and Doxygen XML).
+- All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`jam/index.md\` and Doxygen XML).
 - \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.

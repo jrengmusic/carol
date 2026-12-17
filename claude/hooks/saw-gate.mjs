@@ -47,14 +47,14 @@ const SAW_ROWS = [
 ]
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
-const USER_MODULES_INFO_PATTERN = /(?:^|[/\\=])user-modules-(?:info|index)\.md(?::\d+(?:-\d+)?)?$/
-const USER_MODULES_INFO_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
+const FRAMEWORK_MANIFEST_PATTERN = /[/\\](?:jam|user_modules)[/\\]+(?:\.[/\\]+)*(?:modules|index|user-modules-info)\.md(?::\d+(?:-\d+)?)?$/
+const FRAMEWORK_MANIFEST_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
-export const USER_MODULES_INFO_GATE = 'Direct reads of user-modules-info.md and user-modules-index.md are denied. Run Housekeeper (caroline --mcp with one focused query, indexPath: user-modules-index.md, playbookPath: ~/.carol/playbook/jam.md).'
+export const FRAMEWORK_MANIFEST_GATE = 'Direct reads of the framework manifests (jam/modules.md and jam/index.md) are denied. Run Housekeeper (caroline --mcp with one focused query, indexPath: ~/Documents/Poems/dev/jam/index.md, playbookPath: ~/.carol/playbook/jam.md).'
 const SPRINT_LOG_PATTERN = /(?:^|[/\\])carol[/\\]SPRINT-LOG\.md$/
 export const SPRINT_LOG_READ_GATE = 'Direct whole-file reads of carol/SPRINT-LOG.md are denied (housekeeper skill). Read a line range with saw excerpt or run a housekeeper-fast slice.'
 export const LING_MANIFEST = 'project-info.md'
-export const USER_MODULES_INDEX_MANIFEST = 'user-modules-index.md'
+export const FRAMEWORK_MODULES_MANIFEST = 'modules.md'
 const CPP_EXTENSION_PATTERN = /^(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
 const GLOB_BRACE_PATTERN = /[{},]/
 const FOLDER_PATH_PATTERN = /(?:^|[\\/])(?:\.{1,2}|[^\\/.]+)[\\/]?$/
@@ -202,16 +202,17 @@ const LING_DENIALS = new Map([['find', getFindDenial], ['page', getPageDenial], 
 
 export function getReadDenial(filePath, isFullRead, isLingActive) {
   const target = String(filePath ?? '')
-  if (USER_MODULES_INFO_PATTERN.test(target)) return USER_MODULES_INFO_GATE
+  if (FRAMEWORK_MANIFEST_PATTERN.test(target)) return FRAMEWORK_MANIFEST_GATE
   if (isFullRead && SPRINT_LOG_PATTERN.test(target)) return SPRINT_LOG_READ_GATE
   return isLingActive && isFullRead && isCppSource(target) ? LING_READ_GATE : undefined
 }
 
-export function getRunDenial(args, isSubagent, canApply, isLingActive, allowUserModulesIndex = false) {
+export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false) {
   const list = Array.isArray(args) ? args.map(String) : []
   const isLinesMutate = list[0] === 'lines' && list.slice(1).some((arg) => LINES_MUTATE_FLAGS.has(arg))
-  if (!allowUserModulesIndex && !isLinesMutate && USER_MODULES_INFO_VERBS.has(list[0]) && list.slice(1).some((arg) => USER_MODULES_INFO_PATTERN.test(arg))) {
-    return USER_MODULES_INFO_GATE
+  const isFrameworkManifest = (arg) => FRAMEWORK_MANIFEST_PATTERN.test(directory + '/' + arg.slice(arg.lastIndexOf('=') + 1))
+  if (!allowFrameworkManifest && !isLinesMutate && FRAMEWORK_MANIFEST_VERBS.has(list[0]) && list.slice(1).some(isFrameworkManifest)) {
+    return FRAMEWORK_MANIFEST_GATE
   }
   if (list[0] === 'page' && !list.slice(1).some((arg) => PAGE_RANGE_PATTERN.test(arg)) && list.slice(1).some((arg) => SPRINT_LOG_PATTERN.test(arg))) {
     return SPRINT_LOG_READ_GATE

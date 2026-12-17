@@ -189,7 +189,7 @@ export default async function (amp: PluginAPI) {
   const isConductor = (context: Context) => context.role === CONDUCTOR_ROLE && !context.isSubagent
   const canApply = (context: Context) => !context.isSubagent || sawGate.isApplyAgent(context.role)
   const isLingActive = () => existsSync(path.join(directory, sawGate.LING_MANIFEST))
-  const isDiscoverySurface = () => isLingActive() || existsSync(path.join(directory, sawGate.USER_MODULES_INDEX_MANIFEST))
+  const isDiscoverySurface = () => isLingActive() || existsSync(path.join(directory, sawGate.FRAMEWORK_MODULES_MANIFEST))
   const getSprintLogMs = () => (existsSync(path.join(directory, SPRINT_LOG)) ? statSync(path.join(directory, SPRINT_LOG)).mtimeMs : 0)
   const readSprintEvents = (state: ReturnType<typeof makeState>) => sprintGate.getSprintEvents(state.sprint, getSprintLogMs())
   const addSprintEvent = (state: ReturnType<typeof makeState>, event: string) => { state.sprint = sprintGate.getSprintWith(state.sprint, getSprintLogMs(), event) }
@@ -257,7 +257,7 @@ export default async function (amp: PluginAPI) {
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)
-      return sawGate.getRunDenial(runArguments, context.isSubagent, canApply(context), isLingActive()) ?? sprintGate.getPlanWriteDenial({
+      return sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive()) ?? sprintGate.getPlanWriteDenial({
         runArguments,
         isConductorSession: isConductor(context),
         isDiscoverySurface: isDiscoverySurface(),

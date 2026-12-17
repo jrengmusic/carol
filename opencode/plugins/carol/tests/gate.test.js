@@ -116,14 +116,32 @@ test('OpenCode config model overrides the frontmatter model in the gate', async 
   await carol.close()
 })
 
-test('direct scout, whatdbg, and user-modules-info.md reads are denied', async () => {
+test('direct scout and whatdbg calls are denied', async () => {
   const carol = await makeCarol()
   expect(await carol.callTool('scout_run', {})).toBe('deny')
   expect(await carol.callTool('whatdbg_launch', {})).toBe('deny')
-  expect(await carol.callTool('read', { path: '/Users/jreng/Documents/Poems/dev/jam/user-modules-info.md' })).toBe('deny')
-  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1:10', 'user-modules-info.md'] })).toBe('deny')
-  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1:10', '--replace', 'x', 'user-modules-info.md'] })).toBe('allow')
-  expect(await carol.callTool('saw_run', { directory: carol.work, arguments: ['lines', '1', '--insert-after', 'x', 'user-modules-info.md'] })).toBe('allow')
+  await carol.close()
+})
+
+test('framework manifest reads are denied, line edits and other files with the same name are allowed', async () => {
+  const carol = await makeCarol()
+  const jam = carol.work + '/jam'
+  const run = (directory, ...args) => carol.callTool('saw_run', { directory, arguments: args })
+  for (const file of ['modules.md', 'index.md']) {
+    expect(await carol.callTool('read', { path: jam + '/' + file })).toBe('deny')
+    expect(await run(jam, 'page', file)).toBe('deny')
+    expect(await run(jam, 'page', './' + file)).toBe('deny')
+    expect(await run(jam, 'excerpt', file + ':1-9')).toBe('deny')
+    expect(await run(jam, 'find', 'codec', '--include=' + file)).toBe('deny')
+    expect(await run(carol.work, 'page', 'jam/' + file)).toBe('deny')
+    expect(await run(carol.work, 'page', jam + '/' + file)).toBe('deny')
+    expect(await run(jam, 'lines', '1:10', file)).toBe('deny')
+    expect(await run(jam, 'lines', '1:10', '--replace', 'x', file)).toBe('allow')
+    expect(await run(jam, 'lines', '1', '--insert-after', 'x', file)).toBe('allow')
+    expect(await run(carol.work + '/lanes', 'page', file)).toBe('allow')
+    expect(await carol.callTool('read', { path: carol.work + '/lanes/' + file })).toBe('allow')
+  }
+  for (const file of ['user-modules-info.md', 'modules.md', 'index.md']) expect(await run('/h/kuassa/user_modules', 'page', file)).toBe('deny')
   await carol.close()
 })
 test('slash command body naming commit does not instruct git', async () => {
