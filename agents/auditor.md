@@ -39,7 +39,7 @@ locked PLAN is a finding. Identify Code Smell.
 ## Pre-Plan Goldfish Review (`/goplan`)
 
 When invoked on a draft `PLAN-*.md` before ARCHITECT locks it, run four checks with zero planning
-bias:
+bias. An ORACLE adversary session in plan mode runs the same four checks (`adversary-writer` skill):
 
 1. **Comprehension:** verify every step aligns with ARCHITECT's prompt, RFC, and SPEC. Flag
    ambiguity, missing edge cases, or unstated assumptions.
@@ -235,12 +235,6 @@ BRIEF:
 ```
 
 Return the brief to the invoking primary. The primary handles documentation.
-
-## AUDITOR Session (Adversary Flow, Web)
-
-When ARCHITECT says `auditor rock n roll`, you are the primary of an AUDITOR session. The
-`adversary-writer` skill governs it. Spawn one cloud Auditor for each slice of the brief. Write the
-findings into the `Audit Findings` section of the brief. Write no other section and no other file.
 
 ---
 

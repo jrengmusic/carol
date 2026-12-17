@@ -19,7 +19,7 @@ Put each rule in one canonical layer. Cite the owner instead of repeating text.
 | Role contract | `agents/*.md` | Role-specific behavior and boundaries. |
 | Procedure | `skills/*/SKILL.md` | Ordered workflows, tool schemas, and templates. |
 | Enforcement | `claude/hooks/saw-gate.mjs`, `claude/hooks/sprint-gate.mjs` | Shared deterministic gate logic for all harnesses. |
-| Harness glue | `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/` | Thin harness adapters only. |
+| Harness glue | `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, `amp/plugins/carol/` | Thin harness adapters only. |
 
 Never hardcode mutable model filenames or paths in `CAROL.md` or skills. Cite `~/.config/caroline/models.md` and `presets.md` as SSOT.
 
@@ -35,8 +35,10 @@ Before you write any edit, audit all touched clauses and hooks against existing 
 ## 3. Cross-Harness Parity
 
 1. Put shared gate logic in `claude/hooks/saw-gate.mjs` or `claude/hooks/sprint-gate.mjs`.
-2. Verify all three harnesses (`claude`, `agy`, `opencode`) invoke the shared function identically.
-3. Run `bash ~/.carol/agy/install.sh` after any edit to `CAROL.md`, `agents/*.md`, `skills/`, or `agy/`.
+2. Read `HARNESS_IDS` in `bin/carol`. It is the only harness list. Verify that every harness in it invokes the shared function identically.
+3. Check every role, command, or gate change against the glue of each harness in that list.
+4. Run `bash ~/.carol/agy/install.sh` after any edit to `CAROL.md`, `agents/*.md`, `skills/`, or `agy/`.
+5. Run `bash ~/.carol/amp/install.sh` after any edit to `amp/install.sh` or `amp/mcp.json`. Amp reads its plugin, `agents/`, and `commands/` from `~/.carol/` directly.
 
 ## 4. ASD-STE100 Writing Standard
 
@@ -54,7 +56,7 @@ Run all three checks before you report done:
 
 1. Syntax check all hook files:
    `node --check ~/.carol/claude/hooks/sprint-gate.mjs ~/.carol/claude/hooks/saw-gate.mjs ~/.carol/claude/hooks/register.js ~/.carol/agy/hooks/agy-gate.mjs ~/.carol/opencode/plugins/carol/gate.js ~/.carol/opencode/plugins/carol/index.js`
-2. Run the hook test suite and add tests for every new gate:
-   `bun test ~/.carol/opencode/plugins/carol/tests/`
+2. Run the hook test suites and add tests for every new gate:
+   `bun test ~/.carol/opencode/plugins/carol/tests/ ~/.carol/amp/plugins/carol/tests/`
 3. Sync and validate the Antigravity plugin:
    `bash ~/.carol/agy/install.sh`

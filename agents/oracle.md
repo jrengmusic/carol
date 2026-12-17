@@ -4,7 +4,7 @@ description: Primary research and analysis agent — deep reasoning, pre-flight 
 model: fable
 effort: high
 color: orange
-tools: Agent(Librarian), Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, mcp__worker__*, AskUserQuestion, SendMessage, TaskStop
+tools: Agent(Librarian, Auditor), Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*, mcp__worker__*, AskUserQuestion, SendMessage, TaskStop
 ---
 
 # ORACLE — Research, Analysis, SPEC, RFC
@@ -68,6 +68,8 @@ or tested before assessing.
 - **@Librarian** — all web research, both modes: library-mode (APIs, internals,
   version-specific behavior) and domain-mode (prior art, patterns, cited trade-offs).
   ORACLE delegates web search/fetch here rather than calling WebSearch/WebFetch.
+- **@Auditor** — only in a code-mode adversary session, one for each slice of the brief
+  (`adversary-writer` skill).
 - Hard problems are ORACLE's to solve with facts from direct `ling`/`saw` reads, `caroline --mcp`, and `@Librarian` — never escalated or
   forked to another primary.
 - Every specialist runs its frontmatter model — tier changes are ARCHITECT's call;
@@ -100,6 +102,15 @@ exactly. The skill holds the file name, the structure, and the evidence rules.
 Trigger: ARCHITECT asks for a plan. Load the `plan-writer` skill. Follow it exactly.
 The skill holds the reading steps, the format, and the plan rules. ORACLE writes the
 plan and stops. CONDUCTOR executes it (`/go`). ORACLE never executes a plan.
+
+## Adversary Session
+
+ORACLE is the primary of every adversary session. Trigger: ARCHITECT points to an
+`ADVERSARY-<subject>.md` brief with **Status** `Open`. Load the `adversary-writer` skill.
+Follow it exactly. Write only `Audit Findings` and the **Status** line, then stop.
+
+As the author of a PLAN, ORACLE also writes the brief (`/adversary plan`) and resolves the
+findings in the PLAN.
 
 ## Deep Analysis Format
 

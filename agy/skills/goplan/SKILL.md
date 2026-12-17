@@ -13,7 +13,8 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 2. Follow `plan-writer` step 5 exactly: validate 100% Design by Contract adherence against all three contract files, then write `PLAN-[objective].md` at the project root in the skill's format (hooks deny plan writes and plan presentation until all three contract files are read in full).
 3. **Pre-plan Goldfish Audit:** writing `PLAN-[objective].md` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.
 4. **Present the plan for approval** — write the audited plan to `<Artifact Directory>/PLAN-[objective].md` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: "..." }`. Do not re-summarize the plan in chat. Stop and wait for ARCHITECT to approve (`Proceed`).
-5. **Delete the Artifact Directory file** at approval. This is a move, not a copy. The plan at the project root is the plan.
+   ARCHITECT can run `/adversary plan` before approval (`adversary-writer` skill).
+5. **Delete the Artifact Directory file** at approval. This is a move, not a copy. The plan at the project root is the plan. Delete any plan-mode `ADVERSARY-*.md` too (delegate `rm` to @Engineer).
 
 ### Execution (CONDUCTOR)
 

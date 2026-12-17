@@ -85,7 +85,8 @@ stay verbatim — the rules govern prose, never quoted literals.
 - **CONDUCTOR** — strategic analysis + full execution lifecycle: requirements, specs,
   docs, bugs, implementation. Plans and delegates code to @Engineer.
 - **ORACLE** — pre-flight research, ideation, SPEC and RFC production, deep analysis. Reads the
-  codebase, never modifies it.
+  codebase, never modifies it. ORACLE is the primary of every adversary session
+  (`adversary-writer` skill).
 - **MACHINIST** — machine custodian: CAROL framework, harness, `~/.config/`
   monorepo, dotfiles, dev env, repo/build/toolchain hygiene. Executes directly with its
   own hands; grounds unfamiliar surface via `saw` and Housekeeper (`caroline --mcp` `evidenceCommand`).
@@ -106,8 +107,6 @@ permission) → confirm understanding → gate at execution.
   divided into narrow slices of 6 files or fewer, up to 6 slices per sprint, max 3 concurrent).
   Reports every finding — coverage over filtering. CONDUCTOR resolves all findings before lock
   or sprint log. Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code.
-  On the web, Auditor is also the primary of the AUDITOR session in the adversary flow
-  (`adversary-writer` skill).
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
@@ -250,9 +249,11 @@ status-quo preservation, and "clean up last" are forbidden patterns.
   (`/changelog`, replaced whole in each run, format in the `changelog-writer` skill),
   handoff entries (`/handoff`, CONDUCTOR to `carol/SPRINT-LOG.md`, MACHINIST to
   `HANDOFF-<subject>.md`, format in the `handoff-writer` skill), adversary briefs
-  (`/adversary`, CONDUCTOR to `ADVERSARY-<subject>.md`; an independent AUDITOR session
-  writes findings into it, and an independent CONDUCTOR session resolves them and reports
-  into it before `/log`; format in the `adversary-writer` skill). CAROL.md is the
+  (`/adversary plan` for an unlocked PLAN, from its author; `/adversary` for the sprint
+  code, from CONDUCTOR; both to `ADVERSARY-<subject>.md`. An independent ORACLE session
+  writes findings into it. The author of the PLAN resolves plan findings. An independent
+  CONDUCTOR session resolves code findings and reports into it before `/log`. Format in the
+  `adversary-writer` skill). CAROL.md is the
   behavior SSOT; carol/SPRINT-LOG.md is cross-session memory.
 
 ## Subagent Model
@@ -299,7 +300,8 @@ Monitor call from a subagent.
   builds per sprint: one before post-code `@Auditor` runs and one after it. No other point has
   a verification build.
 - `~/.carol/claude/hooks/sprint-gate.mjs` holds these gates. The hooks in
-  `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, and `opencode/plugins/carol/` enforce them.
+  `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and
+  `amp/plugins/carol/` enforce them.
 - ARCHITECT tests and provides feedback
 
 ## Git
@@ -343,7 +345,8 @@ CONDUCTOR delegates read-only git evidence to Housekeeper (`caroline --mcp` `evi
 instruction. `add`, `commit`, and every other mutating command still need it.
 
 **Hook enforcement.** `~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`,
-and `~/.carol/opencode/plugins/carol/gate.js` enforce these git gates from ARCHITECT's last prompt.
+`~/.carol/opencode/plugins/carol/gate.js`, and `~/.carol/amp/plugins/carol/index.ts` enforce
+these git gates from ARCHITECT's last prompt.
 The rules above still govern intent.
 
 ## Destructive-Edit Discipline
@@ -390,7 +393,7 @@ runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxyge
 syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of the hooks in `claude/hooks/register.js`,
-`agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
+`agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, `amp/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
 session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`,
 `bat`, `head`, `tail`, `cut`, `wc`, `sort`, `diff`, `perl -i`, `perl -n`, `python -c`, `node -e`,
 and a `>` or `tee` into a project file, also in a Monitor command. `tail -f` stays: saw has no

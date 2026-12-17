@@ -12,7 +12,7 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 ## Access
 
 - Only **Instrumentalist** (`caroline --mcp` with `traceProgram`) executes `whatdbg` sessions.
-- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`, `~/.carol/opencode/plugins/carol/index.js`) deny direct `whatdbg` MCP calls from all roles and subagents.
+- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`, `~/.carol/opencode/plugins/carol/index.js`, `~/.carol/amp/plugins/carol/index.ts`) deny direct `whatdbg` MCP calls from all roles and subagents.
 
 ## Tools (`whatdbg` MCP server)
 

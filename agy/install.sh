@@ -53,7 +53,7 @@ const AGENTS = [
     mainAgent: true,
     subagent: false,
     inheritMcp: true,
-    agents: ["librarian.md"],
+    agents: ["librarian.md", "auditor.md"],
     tools: ["read_file", "run_command", "manage_task", "invoke_subagent", "manage_subagents", "send_message", "ask_question"],
   },
   {

@@ -2,8 +2,9 @@
 AGENTS.md
 .carol/
 carol/
-# The OpenCode plugin has the same folder name as the project state folder
+# The OpenCode and Amp plugins have the same folder name as the project state folder
 !/opencode/plugins/carol/
+!/amp/plugins/carol/
 
 # OS files
 .DS_Store

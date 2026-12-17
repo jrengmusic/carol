@@ -16,9 +16,8 @@ const CONTRACT_FILES = [
 
 const PRIMARY_FILES = [
   { role: 'CONDUCTOR', trigger: 'conductor rock n roll', subagents: ['Engineer', 'Auditor', 'Librarian'], src: 'agents/conductor.md', dst: 'primaries/conductor.md' },
-  { role: 'ORACLE', trigger: 'oracle rock n roll', subagents: ['Librarian'], src: 'agents/oracle.md', dst: 'primaries/oracle.md' },
-  { role: 'MACHINIST', trigger: 'machinist rock n roll', subagents: ['Librarian', 'Auditor'], src: 'agents/machinist.md', dst: 'primaries/machinist.md' },
-  { role: 'AUDITOR', trigger: 'auditor rock n roll', subagents: ['Auditor'], src: 'agents/auditor.md', dst: 'primaries/auditor.md' }
+  { role: 'ORACLE', trigger: 'oracle rock n roll', subagents: ['Librarian', 'Auditor'], src: 'agents/oracle.md', dst: 'primaries/oracle.md' },
+  { role: 'MACHINIST', trigger: 'machinist rock n roll', subagents: ['Librarian', 'Auditor'], src: 'agents/machinist.md', dst: 'primaries/machinist.md' }
 ];
 
 const SPECIALIST_FILES = [
@@ -77,7 +76,7 @@ function buildSkillMarkdown(commands, skills) {
 
   return `---
 name: telecaster
-description: CAROL PROTOCOL for remote web AI clients connected over Amplifier MCP. This chat thread becomes the CAROL primary that ARCHITECT names. Trigger when ARCHITECT says "conductor rock n roll", "oracle rock n roll", "machinist rock n roll", or "auditor rock n roll".
+description: CAROL PROTOCOL for remote web AI clients connected over Amplifier MCP. This chat thread becomes the CAROL primary that ARCHITECT names. Trigger when ARCHITECT says "conductor rock n roll", "oracle rock n roll", or "machinist rock n roll".
 ---
 
 # Telecaster — CAROL on the Web
@@ -170,7 +169,7 @@ ${contractLines}
 ## Tool Discipline (Amplifier MCP)
 
 - All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`user-modules-index.md\` and Doxygen XML).
-- \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
+- \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
 - The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, and read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`). \`CAROL.md\` Git rules govern.

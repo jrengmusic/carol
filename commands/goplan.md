@@ -12,7 +12,7 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 2. **Enter plan mode** — invoke `EnterPlanMode` before writing.
 3. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root in the skill's format. Validate 100% Design by Contract adherence against all three contract files (hooks deny `ExitPlanMode`, plan writes, and plan presentation until all three are read in full).
 4. **Pre-plan Goldfish Audit:** writing `PLAN-[objective].md` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.
-5. **Present the plan** to ARCHITECT for approval — do not begin execution. At approval, delete any harness plan file (delegate `rm` to @Engineer). The plan at the project root is the plan.
+5. **Present the plan** to ARCHITECT for approval — do not begin execution. ARCHITECT can run `/adversary plan` before approval (`adversary-writer` skill). At approval, delete any harness plan file and any plan-mode `ADVERSARY-*.md` (delegate `rm` to @Engineer). The plan at the project root is the plan.
 
 ### Execution (CONDUCTOR)
 
