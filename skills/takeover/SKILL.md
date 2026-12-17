@@ -1,6 +1,6 @@
 ---
 name: takeover
-description: Recover and continue an interrupted session across any CLI harness (agy, Claude Code, OpenCode) without a clean handoff. Reads the newest prior session transcript for the current repo, reconciles it with the working tree and repo docs, and reports the exact resume state. Load when /takeover runs or ARCHITECT switches harnesses mid-sprint.
+description: Recover and continue an interrupted session across any CLI harness (agy, Claude Code, OpenCode, Amp) without a clean handoff. Reads the newest prior session transcript for the current repo, reconciles it with the working tree and repo docs, and reports the exact resume state. Load when /takeover runs or ARCHITECT switches harnesses mid-sprint.
 ---
 
 # takeover
@@ -11,19 +11,20 @@ Recover an interrupted session on the current repository across any CLI harness.
 
 | Command | Target |
 |---|---|
-| `/takeover` | Newest prior primary session for `pwd` across all harnesses (default) |
+| `/takeover` | Newest prior primary session for `pwd` across all four harnesses (default) |
 | `/takeover agy` | Newest prior agy primary session for `pwd` |
 | `/takeover claude` | Newest prior Claude Code session for `pwd` |
-| `/takeover opencode` | Newest prior OpenCode session for `pwd` |
-| `/takeover <id>` | Exact session UUID in any harness |
+| `/takeover opencode` | Newest prior OpenCode primary session for `pwd` |
+| `/takeover amp` | Newest prior Amp thread for `pwd` |
+| `/takeover <id>` | Exact session UUID or Amp thread ID (`T-...`) in any harness |
 
 ## Tool Rules
 
 - Read transcript files with `saw` (`page`, `excerpt`, `find`) or the harness `Read` tool.
 - Never run `cat`, `head`, `tail`, `jq`, `grep`, or `rg` (`saw-gate.mjs` denies them).
-- Query SQLite databases with `sqlite3 -readonly`.
+- Query SQLite databases with read-only immutable URIs: `sqlite3 "file:<path>?mode=ro&immutable=1"`.
 - Collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: "git-status"` and `evidenceCommand: "git-diff"`, per `CAROL.md` Git).
-- CONDUCTOR, MACHINIST, and ORACLE read transcripts directly via `saw`.
+- CONDUCTOR, MACHINIST, and ORACLE read transcripts directly via `saw` (or `read_thread` inside Amp).
 
 ## Harness Session Stores
 
@@ -38,6 +39,7 @@ Recover an interrupted session on the current repository across any CLI harness.
   ORDER BY last_modified_time DESC
   LIMIT 5;
   ```
+- Command: `sqlite3 "file:$HOME/.gemini/antigravity-cli/conversation_summaries.db?mode=ro&immutable=1" "<query>"`
 - Transcript: `~/.gemini/antigravity-cli/brain/<conversation_id>/.system_generated/logs/transcript.jsonl`
 - Skip the active `conversation_id` when running inside agy.
 
@@ -55,26 +57,41 @@ Recover an interrupted session on the current repository across any CLI harness.
   SELECT id, time_updated, title
   FROM session
   WHERE directory = '<cwd>'
+    AND parent_id IS NULL
   ORDER BY time_updated DESC
   LIMIT 5;
   ```
+- Command: `sqlite3 "file:$HOME/.local/share/opencode/opencode.db?mode=ro&immutable=1" "<query>"`
 - Tail query: read the last 20 rows from `message` and `part` for the chosen `session_id`, ordered by `time_created DESC`.
 - Skip the active session when running inside OpenCode.
+
+### Amp
+- From any harness (CLI):
+  - List recent threads: `amp threads list --limit 30 --json`.
+  - Match entries whose `"tree"` equals `"file://<cwd>"`.
+  - If `<id>` (`T-...`) was passed, target that ID directly.
+  - Export the chosen thread to a temporary file: `amp threads markdown <thread-id> > /tmp/amp-takeover-<thread-id>.md`.
+  - Read the tail of `/tmp/amp-takeover-<thread-id>.md` with `saw` (`page -r` or `excerpt`), then delete `/tmp/amp-takeover-<thread-id>.md`.
+- Inside Amp (native tools):
+  - Use `find_thread` (`author:me archived:false` scoped by `repo:<owner/repo>`) or `amp threads list --limit 30 --json` when `<cwd>` has no git remote.
+  - Read the chosen thread with `read_thread` (`context: "full"`).
+- Skip the active thread ID (`Amp Thread URL` in the environment) when running inside Amp.
+- Skip child subagent threads (`origin.kind === "thread"` in `find_thread`).
 
 ## Protocol
 
 1. **Resolve `<cwd>`:** Run `pwd` to get the exact absolute repository path.
 2. **Locate candidates:**
-   - If ARCHITECT passed a harness keyword (`agy`, `claude`, `opencode`), query only that store.
-   - If ARCHITECT passed `<id>`, locate that UUID across all three stores.
-   - With no argument, query all three stores for `<cwd>` and sort candidates by last modified timestamp (newest first).
+   - If ARCHITECT passed a harness keyword (`agy`, `claude`, `opencode`, `amp`), query only that store.
+   - If ARCHITECT passed `<id>`, locate that session UUID or `T-...` thread ID across all four stores.
+   - With no argument, query all four stores for `<cwd>` and sort candidates by last modified timestamp (newest first).
    - Exclude the active session and all subagent sessions.
 3. **Resolve ambiguity:**
    - If no prior session exists for `<cwd>`, report that fact and stop.
    - If the top two prior sessions belong to different tasks or have unclear continuity, list the top 3 candidates (harness, timestamp, ID, title or preview) and ask ARCHITECT to pick one.
    - Otherwise, select the single newest prior primary session.
 4. **Read the transcript tail:**
-   - Read the last 80 to 150 lines of the transcript (or the last 15 to 20 messages in OpenCode).
+   - Read the last 80 to 150 lines of the transcript (last 15 to 20 messages in OpenCode, or `read_thread` inside Amp).
    - Read further back only if the tail lacks the active role, plan step, or last ARCHITECT instruction.
    - Extract: active role, current objective, last ARCHITECT instruction, last completed step, exact interruption point, and any pending build or subagent result.
 5. **Reconcile against ground truth:**

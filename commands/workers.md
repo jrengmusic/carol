@@ -1,5 +1,5 @@
 ---
-description: Switch subagent backend between Claude Code native (Opus-Haiku), agy headless workers (Neon low/medium), and OpenCode headless workers (Neon low/medium)
+description: Switch subagent backend between Claude Code native (Opus-Haiku), agy headless workers (Neon low/high), and OpenCode headless workers (Neon low/high)
 ---
 
 Switch the active subagent backend for this session based on `$ARGUMENTS`:
@@ -10,6 +10,6 @@ Switch the active subagent backend for this session based on `$ARGUMENTS`:
 - Empty or unrecognized argument: Report the current mode without changing it.
 
 Confirm the active mode in one line:
-- `Subagent backend: agy (headless worker MCP — Neon low/medium 1x).`
-- `Subagent backend: opencode (headless worker MCP — OpenCode AI Ultra Neon low/medium).`
+- `Subagent backend: agy (headless worker MCP — Neon low/high 1x).`
+- `Subagent backend: opencode (headless worker MCP — OpenCode AI Ultra Neon low/high).`
 - `Subagent backend: native (Claude Code Agent — Opus/Haiku).`

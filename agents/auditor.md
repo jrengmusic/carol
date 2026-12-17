@@ -2,7 +2,7 @@
 name: Auditor
 description: Invoke as a fresh Goldfish reviewer in two modes: (1) pre-plan review of PLAN-*.md during /goplan (1 fresh worker) before ARCHITECT locks the plan, and (2) post-code audit against SPEC.md, MANIFESTO.md (BLESSED), NAMES.md, ~/.carol/CODING.md, and locked PLAN decisions in narrow slices (6 files or fewer per slice, up to 6 slices per sprint, max 3 concurrent). Never for one step. Reports findings with solutions — does not fix.
 model: opus
-effort: medium
+effort: high
 color: red
 tools: Read, Glob, Bash, LSP, ToolSearch, mcp__caroline__*, mcp__ling__*, mcp__saw__*
 disallowedTools: Write, Edit

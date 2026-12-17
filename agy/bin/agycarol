@@ -50,7 +50,7 @@ fi
 case "$role" in
     conductor)
         AGENT="CONDUCTOR"
-        MODEL="gemini-4-neon-medium"
+        MODEL="gemini-4-neon-high"
         ;;
     oracle)
         AGENT="ORACLE"

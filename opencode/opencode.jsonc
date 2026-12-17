@@ -23,7 +23,7 @@
   },
   // The carol plugin fills each agent from ~/.carol/agents/<id>.md. A model here overrides that file for OpenCode only.
   "agents": {
-    "conductor": { "mode": "primary", "model": "google-ai-plan/gemini-4-neon#medium" },
+    "conductor": { "mode": "primary", "model": "google-ai-plan/gemini-4-neon#high" },
     "machinist": { "mode": "primary", "model": "google-ai-plan/gemini-4-neon#medium" },
     "oracle": { "mode": "primary" },
     "engineer": { "mode": "subagent", "model": "google-ai-plan/gemini-4-neon#low" },

@@ -29,7 +29,7 @@ const BACKEND_MODELS = Object.freeze({
   agy: Object.freeze({
     engineer: 'gemini-4-neon-low',
     librarian: 'gemini-4-neon-low',
-    auditor: 'gemini-4-neon-medium',
+    auditor: 'gemini-4-neon-high',
   }),
   opencode: Object.freeze({
     engineer: 'google-ai-plan/gemini-4-neon#low',
