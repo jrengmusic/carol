@@ -93,3 +93,21 @@ test('direct scout and whatdbg calls are denied', async () => {
   expect(await amp.callTool('mcp__scout__run', {})).toBe(REJECT)
   expect(await amp.callTool('mcp__whatdbg__launch', {})).toBe(REJECT)
 })
+
+test('shell git is denied and caroline git lane gates by role and instruction', async () => {
+  const conductor = await makeAmp('CONDUCTOR')
+  const gitWrite = { directory: '/tmp', lane: 'git', fields: { operation: 'commit-push', message: 'x' } }
+  await conductor.prompt('hello')
+  expect(await conductor.callTool('shell_command', { command: 'git status' })).toBe(REJECT)
+  expect(await conductor.callTool('mcp__caroline__run', gitWrite)).toBe(REJECT)
+  expect(await conductor.callTool('mcp__caroline__run', { directory: '/tmp', evidenceCommand: 'git-status' })).toBe(ALLOW)
+  await conductor.prompt('discuss git')
+  expect(await conductor.callTool('mcp__caroline__run', gitWrite)).toBe(REJECT)
+  await conductor.prompt('commit and push')
+  expect(await conductor.callTool('mcp__caroline__run', gitWrite)).toBe(ALLOW)
+
+  const machinist = await makeAmp('MACHINIST')
+  await machinist.prompt('hello')
+  expect(await machinist.callTool('shell_command', { command: 'git push' })).toBe(REJECT)
+  expect(await machinist.callTool('mcp__caroline__run', gitWrite)).toBe(ALLOW)
+})

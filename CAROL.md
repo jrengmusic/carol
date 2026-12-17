@@ -112,14 +112,15 @@ permission) → confirm understanding → gate at execution.
   prior art, patterns, cited trade-offs, no recommendation.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (configured in
   `~/.config/caroline/models.md` and `~/.config/caroline/presets.md`).
-  Owns six duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
+  Owns seven duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
   `jam/user-modules-index.md`), (2) current and reference project exploration (`query` without
   `indexPath`), (3) batched broad-scope verbatim extraction (`preset: "housekeeper-fast"`,
   4–5 slices per batch, at sprint init or mid-sprint pivots), (4) post-audit Doxygen pass +
   XML hygiene loop (`templateName: "doxygen"`), (5) syntactic compliance refactors
-  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`), and (6) delegated read-only
-  git and log evidence (`evidenceCommand`: `git-status`, `git-log`, `git-show`, `git-diff`,
-  `log-check`). Never performs logic edits, code auditing, or architectural rulings.
+  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`), (6) read-only git and log
+  evidence (`evidenceCommand`: `git-status`, `git-log`, `git-show`, `git-diff`, `log-check`),
+  and (7) all git write and branch operations (`lane: "git"`). Never performs logic edits, code
+  auditing, or architectural rulings.
 - **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
   (`preset: "instrumentalist"`, `reasoning: false`, `temp: 0.0`, configured in
   `~/.config/caroline/presets.md`).
@@ -306,49 +307,36 @@ Monitor call from a subagent.
 
 ## Git
 
-**AGENTS NEVER RUN GIT COMMANDS WITHOUT ARCHITECT'S EXPLICIT INSTRUCTION.** This
-includes read-only commands. The exceptions are `status`, `log`, `diff`, and `show`,
-for the main session and Housekeeper (`caroline --mcp` `evidenceCommand`) only.
-Every specialist subagent has no exception. `blame` still needs instruction.
+**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied across all
+harnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, `git-show`,
+`git-diff`) for read-only git and `lane: "git"` for all other git operations.
 
-**Instructed commands.** Agents prepare changes and write commit messages in chat,
-per the `commit-writer` skill. ARCHITECT commits, or instructs the command. The
-instruction names git; infer nothing. Run exactly the command instructed, `restore`
-included. A primary that delegates the command quotes ARCHITECT's instruction verbatim
-in the delegation prompt. Staging is `git add -A`. No AI attribution, no
-Co-Authored-By. "push", "commit", or "commit and push" tells MACHINIST to run
-`git add -A`, commit, and push at once. No scope check, no staging question, no
-confirmation round-trip.
+**Instruction gate.** Non-MACHINIST primaries run `lane: "git"` only on ARCHITECT's explicit
+instruction. ARCHITECT's last prompt must name the git action (`commit`, `push`, `amend`, `pull`,
+`restore`, `reset`, `checkout`, `switch`, `stash`, `clean`, `blame`, `revert`, `rm --cached`, or
+`branch -D`). Specialist subagents never run git, read-only or mutating.
 
-**Gated commands.** `checkout`, `switch`, `reset`, `stash`, `clean`, `branch -D`, and
-`restore` rewrite the tree, the index, or the refs. An agent runs one only on
-ARCHITECT's explicit instruction. The settings ask list prompts ARCHITECT on each one.
+**Instructed commands.** Agents prepare changes and write commit messages in chat, per the
+`commit-writer` skill. ARCHITECT commits, or instructs the command. Run exactly the operation
+instructed. Staging is `git add -A`. No AI attribution, no Co-Authored-By.
 
-**Working tree.** The working tree, read with the Read tool, is the only evidence of
-current state. An old HEAD misleads. Uncommitted work can live for a long time. An
-untracked or modified file is not corruption. Never reason or propose recovery from a
-commit ("restore from HEAD", "checkout the file"). An agent that damages a file
-repairs it from working-tree evidence, or reports the exact damage mechanism and
-waits.
+**Working tree.** The working tree, read with the Read tool, is the only evidence of current
+state. An old HEAD misleads. Uncommitted work can live for a long time. An untracked or modified
+file is not corruption. Never propose recovery from a commit ("restore from HEAD", "checkout the
+file"). Repair damaged files from working-tree evidence, or report the damage and wait.
 
-**Read-only git.** The main session and Housekeeper (`caroline --mcp` `evidenceCommand`)
-run `git status`, `git log`, `git diff`, or `git show`, with any flag, without instruction,
-only for a question the current task needs: the state of the tree, when a change came in,
-why, what changed. Its output is a fact under Ground of Truth — read it, do not guess.
-`git log` describes the past, never the present. The author field is not evidence: every commit
-carries ARCHITECT's username. Never run these as a routine step or before work starts.
-Engineer's context is the delegation prompt and the code. Engineer, Auditor,
-Librarian, and every other subagent run no git without ARCHITECT's instruction.
-CONDUCTOR delegates read-only git evidence to Housekeeper (`caroline --mcp` `evidenceCommand`).
+**Read-only git.** Main sessions run `evidenceCommand` (`git-status`, `git-log`, `git-show`,
+`git-diff`) without instruction only for a question the current task needs. Read its output as a
+fact under Ground of Truth. `git log` describes the past, never the present. The author field is
+not evidence: every commit carries ARCHITECT's username. Never run read-only git as a routine step.
 
-**MACHINIST sync.** MACHINIST runs `git push` and `git pull` without ARCHITECT's
-instruction. `add`, `commit`, and every other mutating command still need it.
+**MACHINIST.** MACHINIST main sessions run `lane: "git"` freely without ARCHITECT's instruction.
+"push", "commit", or "commit and push" tells MACHINIST to run `commit-push` via Housekeeper at
+once. No scope check, no staging question, no confirmation round-trip.
 
-**Hook enforcement.** `~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`,
-`~/.carol/opencode/plugins/carol/gate.js`, and `~/.carol/amp/plugins/carol/index.ts` enforce
-these git gates from ARCHITECT's last prompt.
-The rules above still govern intent.
-
+**Hook enforcement.** `~/.carol/claude/hooks/sprint-gate.mjs` holds the shared git gate. The
+hooks in `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and
+`amp/plugins/carol/index.ts` deny all shell git and gate `caroline` git calls.
 ## Destructive-Edit Discipline
 
 saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,

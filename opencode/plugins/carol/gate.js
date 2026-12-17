@@ -4,6 +4,7 @@ import {
   getShellDenial as getSawShellDenial,
   getToolDenial,
 } from '../../../claude/hooks/saw-gate.mjs'
+import { GIT_INSTRUCTION_PATTERN, getShellGitDenial } from '../../../claude/hooks/sprint-gate.mjs'
 export const DEFAULT_ROLE = 'CONDUCTOR'
 export const MACHINIST_ROLE = 'MACHINIST'
 export const SPRINT_LOG = 'carol/SPRINT-LOG.md'
@@ -11,20 +12,10 @@ const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
 
 export const NO_GATE_PATTERN = /no[ -]?gate/i
-export const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
+export { GIT_INSTRUCTION_PATTERN }
 export const RUNTIME_REPORT_PATTERN = /Implementation complete\.\s*Waiting for ARCHITECT runtime report/i
 export const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 
-const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
-const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
-const COMMAND_HEAD = COMMAND_START + COMMAND_PREFIX + '(?:\\S*/)?'
-const GIT_OPTIONS = '(?:\\s+(?:-C\\s+\\S+|-c\\s+\\S+|--[a-z-]+(?:=\\S+)?))*\\s+'
-const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
-const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
-const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
-const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-
-const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Housekeeper (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the read tool, or report what you need."
 export const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the read tool or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
 export const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline_run with profileManifest.'
@@ -39,23 +30,9 @@ const DENIED_TOOL_ROWS = { edit: 'Edit', patch: 'Edit', grep: 'grep', write: 'Wr
 export const DENIED_TOOLS = Object.fromEntries(Object.entries(DENIED_TOOL_ROWS).map(([tool, row]) => [tool, getToolDenial(row, SAW_TOOL)]))
 export const SAW_TOOLS = Object.keys(DENIED_TOOLS)
 
-function countMatches(pattern, text) {
-  return (text.match(pattern) ?? []).length
-}
-
-function getPermittedInvocations(command, isSubagent, isMachinistSession) {
-  const isSyncPermitted = !isSubagent && isMachinistSession
-  const readOnly = !isSubagent ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
-  return isSyncPermitted ? readOnly + countMatches(GIT_SYNC_PATTERN, command) : readOnly
-}
-
-export function getShellDenial({ command, isSubagent, isBackground, canApply, isGitInstructed, isMachinistSession }) {
+export function getShellDenial({ command, isSubagent, isBackground, canApply }) {
   if (isSubagent && isBackground) return BACKGROUND_GATE
-  const denial = getSawShellDenial(command, isSubagent, canApply, SAW_TOOL)
-  if (denial !== undefined) return denial
-  const invocations = countMatches(GIT_COMMAND_PATTERN, command)
-  if (invocations === 0 || isGitInstructed) return undefined
-  return invocations === getPermittedInvocations(command, isSubagent, isMachinistSession) ? undefined : GIT_GATE
+  return getSawShellDenial(command, isSubagent, canApply, SAW_TOOL) ?? getShellGitDenial(command)
 }
 
 export { getReadDenial, getRunDenial }

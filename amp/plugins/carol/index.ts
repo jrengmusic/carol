@@ -48,20 +48,9 @@ const ARGUMENTS_PLACEHOLDER = '$ARGUMENTS'
 const SCOUT_PATTERN = /^mcp__scout__/
 const WHATDBG_PATTERN = /^mcp__whatdbg__/
 const NO_GATE_PATTERN = /no[ -]?gate/i
-const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
 const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|opencode|native)\b/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 
-const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
-const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
-const COMMAND_HEAD = COMMAND_START + COMMAND_PREFIX + '(?:\\S*/)?'
-const GIT_OPTIONS = '(?:\\s+(?:-C\\s+\\S+|-c\\s+\\S+|--[a-z-]+(?:=\\S+)?))*\\s+'
-const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
-const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
-const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
-const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-
-const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Housekeeper (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the Read tool, or report what you need."
 const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke mcp__caroline__run with profileManifest.'
@@ -200,7 +189,6 @@ export default async function (amp: PluginAPI) {
   const readSprintEvents = (state: ReturnType<typeof makeState>) => sprintGate.getSprintEvents(state.sprint, getSprintLogMs())
   const addSprintEvent = (state: ReturnType<typeof makeState>, event: string) => { state.sprint = sprintGate.getSprintWith(state.sprint, getSprintLogMs(), event) }
   const getUnreadBriefPaths = (state: ReturnType<typeof makeState>) => [...state.unreadBriefPaths].filter((target) => existsSync(target) && sawGate.getReadDenial(target, true, false) === undefined)
-  const countMatches = (pattern: RegExp, text: string) => (text.match(pattern) ?? []).length
 
   function readLiveSubagents(state: ReturnType<typeof makeState>) {
     return state.liveSubagents.logMs === getSprintLogMs() ? state.liveSubagents.agents : []
@@ -221,13 +209,6 @@ export default async function (amp: PluginAPI) {
     return manifest !== '' && existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
   }
 
-  function getGitDenial(command: string, context: Context, state: ReturnType<typeof makeState>) {
-    const invocations = countMatches(GIT_COMMAND_PATTERN, command)
-    if (invocations === 0 || state.isGitInstructed) return undefined
-    const readOnly = context.isSubagent ? 0 : countMatches(GIT_READ_ONLY_PATTERN, command)
-    const sync = !context.isSubagent && context.role === MACHINIST_ROLE ? countMatches(GIT_SYNC_PATTERN, command) : 0
-    return invocations === readOnly + sync ? undefined : GIT_GATE
-  }
 
   function getDelegationDenial(toolUseID: string, role: string, prompt: unknown, context: Context, isResume: boolean) {
     const state = getState(context.rootID)
@@ -264,7 +245,7 @@ export default async function (amp: PluginAPI) {
   const checks: Record<string, Check> = {
     [SHELL_TOOL]: (input, context) => {
       const command = String(input.command ?? '')
-      const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? getGitDenial(command, context, getState(context.rootID))
+      const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent) } }
     },
     [READ_TOOL]: (input) => sawGate.getReadDenial(input.path, input.read_range === undefined, isLingActive()),
@@ -282,6 +263,14 @@ export default async function (amp: PluginAPI) {
     [CAROLINE_TOOL]: (input, context) => {
       const state = getState(context.rootID)
       const manifestText = readManifestText(input)
+      const gitDenial = sprintGate.getGitCallDenial({
+        input,
+        manifestText,
+        isGitInstructed: state.isGitInstructed,
+        isSubagent: context.isSubagent,
+        isMachinistSession: !context.isSubagent && context.role === MACHINIST_ROLE,
+      })
+      if (gitDenial !== undefined) return gitDenial
       const denial = sprintGate.getBuildDenial({
         input,
         manifestText,
@@ -438,7 +427,7 @@ export default async function (amp: PluginAPI) {
 
   function applyPrompt(state: ReturnType<typeof makeState>, text: string) {
     if (NO_GATE_PATTERN.test(text)) armNoGate(state)
-    state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
+    state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(text)
     if (sprintGate.STOP_COMMAND_PATTERN.test(text)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false

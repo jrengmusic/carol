@@ -33,8 +33,8 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 The changelog covers committed work only. The sprint log is a continuation journal. It is not a source. Work that is not committed is not in the changelog.
 
 1. Find the boundary: the last commit that changed `CHANGELOG.md`. If no commit changed it, ask ARCHITECT for the start point.
-2. Read the commits after the boundary: `git log <boundary>..HEAD`. Each message lists the changes by module, class, or object, with the rationale.
-3. For detail that a message does not give, read `git show` for that commit.
+2. Read the commits after the boundary via Housekeeper (`caroline --mcp` `evidenceCommand: "git-log"`, `evidenceArgs: "<boundary>..HEAD"`). Each message lists the changes by module, class, or object, with the rationale.
+3. For detail that a message does not give, read the commit via Housekeeper (`evidenceCommand: "git-show"`, `evidenceArgs: "<hash>"`).
 4. Compare the result with the existing changelog. Write what is new for the reader since then.
 
 ## Structure

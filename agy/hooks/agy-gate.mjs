@@ -16,7 +16,6 @@ const ROLE_FILE = '.carol-role'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
-const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
 const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(claude|opencode|native)\b/i
@@ -24,16 +23,6 @@ const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = path.join('commands', 'truth.md')
 const AGENTS_DIR = 'agents'
 
-const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
-const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
-const COMMAND_HEAD = COMMAND_START + COMMAND_PREFIX + '(?:\\S*/)?'
-const GIT_OPTIONS = '(?:\\s+(?:-C\\s+\\S+|-c\\s+\\S+|--[a-z-]+(?:=\\S+)?))*\\s+'
-const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
-const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
-const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
-const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-
-const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Housekeeper (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the read_file tool, or report what you need."
 const SCOUT_SERVER_PATTERN = /^(?:carol_)?scout$/
 const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
@@ -62,10 +51,6 @@ const SQLITE_TIMEOUT_MS = 1000
 const READ_RANGE_FIELDS = ['StartLine', 'EndLine', 'offset', 'limit']
 const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol', 'agents')
 const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
-
-function countMatches(pattern, text) {
-  return (text.match(pattern) ?? []).length
-}
 
 function getRole() {
   if (process.env.CAROL_ROLE) return process.env.CAROL_ROLE.toUpperCase()
@@ -275,9 +260,18 @@ function getDelegationDenial(sprintGate, payload, state, targetRole) {
   })
 }
 
-function getBuildDenialFor(sprintGate, payload, state, input, isConductor) {
+function getBuildDenialFor(sprintGate, payload, state, input, isSubagent, role, isGitInstructed) {
   const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
   const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
+  const gitDenial = sprintGate.getGitCallDenial({
+    input,
+    manifestText,
+    isGitInstructed,
+    isSubagent,
+    isMachinistSession: !isSubagent && role === MACHINIST_ROLE,
+  })
+  if (gitDenial !== undefined) return gitDenial
+  const isConductor = !isSubagent && role === DEFAULT_ROLE
   if (isConductor) addBriefPaths(sprintGate, payload, state)
   return sprintGate.getBuildDenial({
     input,
@@ -309,7 +303,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.isNoGateArmed = true
       state.armedAtMs = Date.now()
     }
-    state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(userInput)
+    state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(userInput)
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
@@ -384,19 +378,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
 
   if (toolName === 'run_command') {
     const command = String(args.CommandLine || '')
-    const denial = gate.getShellDenial(command, meta.isSubagent, canApply(gate, meta), SAW_MCP_TOOL)
+    const denial = gate.getShellDenial(command, meta.isSubagent, canApply(gate, meta), SAW_MCP_TOOL) ?? sprintGate.getShellGitDenial(command)
     if (denial !== undefined) return { decision: 'deny', reason: denial }
-    const invocations = countMatches(GIT_COMMAND_PATTERN, command)
-    const isGitInstructed = state.isGitInstructed || (meta.parentId !== '' && loadState(sprintGate, meta.parentId).isGitInstructed)
-    if (invocations > 0 && !isGitInstructed) {
-      const isReadOnlyPermitted = !meta.isSubagent
-      const isSyncPermitted = !meta.isSubagent && role === MACHINIST_ROLE
-      const readOnly = isReadOnlyPermitted ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
-      const sync = isSyncPermitted ? countMatches(GIT_SYNC_PATTERN, command) : 0
-      if (invocations !== readOnly + sync) {
-        return { decision: 'deny', reason: GIT_GATE }
-      }
-    }
     if (gate.isScriptRun(command)) return { decision: 'force_ask', reason: gate.getScriptDenial(SAW_MCP_TOOL) }
     return getCommandOutput(gate, command, meta)
   }
@@ -461,7 +444,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
     if (CAROLINE_SERVER_PATTERN.test(serverName)) {
-      const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, !isSubagent && role === DEFAULT_ROLE)
+      const isGitInstructed = state.isGitInstructed || (meta.parentId !== '' && loadState(sprintGate, meta.parentId).isGitInstructed)
+      const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, isSubagent, role, isGitInstructed)
       if (denial !== undefined) return { decision: 'deny', reason: denial }
     }
     if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {

@@ -1,6 +1,6 @@
 ---
 name: housekeeper
-description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, syntactic compliance refactors, and delegated read-only git/log evidence.
+description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, syntactic compliance refactors, read-only git/log evidence, and all git operations.
 ---
 
 # Housekeeper Protocol (`caroline --mcp`)
@@ -47,6 +47,10 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
    - Pass `directory`, `evidenceCommand` (`git-status`, `git-log`, `git-show`, `git-diff`, or `log-check`), optional `evidenceArgs` / `evidencePath` / `evidencePattern`, and `reportPath`.
    - Deterministic C++ parsers compute exact counts, redact `Author:`, attach `--stat` caveats, and write verbatim evidence.
 
+7. **Git Operations (`lane: "git"`):**
+   - Pass `directory`, `lane: "git"`, and `fields` (`operation`, plus `message`, `remote`, `paths`, `edits`, `expect`, or `args`).
+   - Supported operations (`~/.config/caroline/lanes/git.md`): `commit-push`, `commit`, `amend`, `push`, `pull`, `force-push-lease`, `rm-cached`, `blame`, `checkout`, `switch`, `reset`, `stash`, `clean`, `branch-delete`, `restore`, `revert`, and `gitignore`.
+   - Shell git is denied. MACHINIST runs `lane: "git"` freely. CONDUCTOR and ORACLE require ARCHITECT's explicit instruction in the last prompt. Specialist subagents cannot run git.
 ## Memory Cleanup
 
 `caroline` unloads GGUF weights automatically before `cast`/`scout` (`unloadBeforeBuild: true`) and after 30 s idle (`idleUnloadMs = 30000`). Do not call `unload` between sequential batches.
@@ -55,7 +59,7 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
 
 | Tool | Purpose |
 | :--- | :--- |
-| `mcp__caroline__run` | Execute a route (`query`+`indexPath`, `query`, `slices`, `templateName`, or `manifest`). |
+| `mcp__caroline__run` | Execute a route (`query`+`indexPath`, `query`, `slices`, `templateName`, `evidenceCommand`, `lane`, or `manifest`). |
 | `mcp__caroline__status` | Inspect daemon PID, active model, VRAM bytes, upstream readiness, and active job. |
 | `mcp__caroline__cancel` | Abort active generation and cancel in-flight upstream MCP calls. |
 | `mcp__caroline__unload` | Unload GGUF weights immediately if RAM is needed before the 30 s idle timer. |

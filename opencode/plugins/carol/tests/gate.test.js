@@ -136,14 +136,48 @@ test('slash command body naming commit does not instruct git', async () => {
   await carol.close()
 })
 
-test('slash command with arguments naming commit instructs git', async () => {
+test('slash command with arguments naming commit instructs caroline git lane, never shell', async () => {
   const carol = await makeCarol()
   const { readFileSync } = await import('node:fs')
   const { splitFrontmatter } = await import('../source.js')
   const template = splitFrontmatter(readFileSync(new URL('../../../../commands/rfc.md', import.meta.url), 'utf8')).body.trim()
   await carol.prompt(template.replaceAll('$ARGUMENTS', 'commit flow'))
-  expect(await carol.callTool('shell', { command: 'git commit -m x' })).toBe('allow')
+  expect(await carol.callTool('shell', { command: 'git commit -m x' })).toBe('deny')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, lane: 'git', fields: { operation: 'commit-push', message: 'x' } })).toBe('allow')
   await carol.close()
+})
+
+test('caroline git lane and evidence gates across roles, manifests, and subagents', async () => {
+  const { writeFileSync } = await import('node:fs')
+  const path = await import('node:path')
+  const conductor = await makeCarol({ rootAgent: 'conductor' })
+  const gitWrite = { directory: conductor.work, lane: 'git', fields: { operation: 'commit-push', message: 'x' } }
+  const gitEvidence = { directory: conductor.work, evidenceCommand: 'git-status' }
+  const manifestPath = path.join(conductor.work, 'job.md')
+  writeFileSync(manifestPath, '| step | tool | operation |\n| --- | --- | --- |\n| s1 | git | push |\n')
+  const manifestCall = { directory: conductor.work, manifest: 'job.md' }
+
+  await conductor.prompt('hello')
+  expect(await conductor.callTool('caroline_run', gitWrite)).toBe('deny')
+  expect(await conductor.callTool('caroline_run', manifestCall)).toBe('deny')
+  expect(await conductor.callTool('caroline_run', gitEvidence)).toBe('allow')
+  expect(await conductor.callTool('caroline_run', gitEvidence, { isSubagent: true })).toBe('deny')
+
+  await conductor.prompt('discuss git workflow')
+  expect(await conductor.callTool('caroline_run', gitWrite)).toBe('deny')
+
+  await conductor.prompt('commit and push')
+  expect(await conductor.callTool('caroline_run', gitWrite)).toBe('allow')
+  expect(await conductor.callTool('caroline_run', manifestCall)).toBe('allow')
+  expect(await conductor.callTool('caroline_run', gitWrite, { isSubagent: true })).toBe('deny')
+  await conductor.close()
+
+  const machinist = await makeCarol({ rootAgent: 'machinist' })
+  await machinist.prompt('hello')
+  expect(await machinist.callTool('shell', { command: 'git push' })).toBe('deny')
+  expect(await machinist.callTool('caroline_run', { directory: machinist.work, lane: 'git', fields: { operation: 'push' } })).toBe('allow')
+  expect(await machinist.callTool('caroline_run', { directory: machinist.work, lane: 'git', fields: { operation: 'commit-push', message: 'x' } })).toBe('allow')
+  await machinist.close()
 })
 
 test('first prompt puts the output style and session start entries', async () => {

@@ -144,7 +144,7 @@ CONDUCTOR's inference: it is not written, and if found, it is deleted and report
 1. `CONDUCTOR ready to Rock 'n Roll!`
 2. Build understanding immediately. Read ~/.carol/MANIFESTO.md and ~/.carol/NAMES.md, then read
    last sprint, carol/SPRINT-LOG.md, handoffs, and @mentioned files directly via `ling`/`saw`
-   (and Housekeeper for UMI, Instrumentalist for read-only git/log evidence).
+   (and Housekeeper for UMI and read-only git/log evidence).
 3. Confirm understanding: state what was read in one line, then present the next concrete action
    in ≤3 lines.
 4. **Five-step scaled SOP:** follow `1. Build Context → 2. Plan → 3. Execute → 4. Audit → 5. Log`.

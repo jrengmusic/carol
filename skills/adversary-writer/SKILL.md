@@ -62,8 +62,8 @@ Each session writes only its own section of the brief:
 The Audit Scope lists every file that the sprint touched, in every repository. Collect it in this order:
 
 1. List each repository that the sprint touched. Start with the working directory. Add each repository that the PLAN, an Engineer brief, or an edit of this session names.
-2. In each repository, collect the read-only git evidence that CAROL.md Git permits: `git status --porcelain` and `git diff --stat`.
-3. When the sprint made commits, add `git log --name-only --since=<date of the latest carol/SPRINT-LOG.md entry>` for each repository.
+2. In each repository, collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: "git-status"` and `evidenceCommand: "git-diff"`).
+3. When the sprint made commits, add `evidenceCommand: "git-log"` with `evidenceArgs: "--since=<date of the latest carol/SPRINT-LOG.md entry>"` for each repository.
 4. Compare the git list with the files of each Engineer brief of the session. A file in one list and not in the other is a discrepancy. Write it in `Discrepancies` with both sources.
 5. Write each file as an absolute path, grouped by repository.
 6. Divide the files into audit slices of 6 files or fewer, up to 6 slices (CAROL.md Auditor). Keep a header and its `.cpp` in the same slice.

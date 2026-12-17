@@ -22,6 +22,13 @@ const AUDIT_META_FILE_PATTERN = /^(?:MANIFESTO|CODING|NAMES|CAROL|SPEC|ARCHITECT
 const URL_PATTERN = /^https?:\/\//i
 const ABSOLUTE_PATTERN = /^(?:[\\/]|[A-Za-z]:)/
 const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
+const GIT_LANE = 'git'
+const MANIFEST_GIT_PATTERN = /^\|[^|\n]*\|\s*git\s*\|/m
+const EVIDENCE_GIT_COMMANDS = new Set(['git-status', 'git-log', 'git-show', 'git-diff'])
+const SHELL_COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
+const SHELL_COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
+const SHELL_COMMAND_HEAD = SHELL_COMMAND_START + SHELL_COMMAND_PREFIX + '(?:\\S*/)?'
+const GIT_COMMAND_PATTERN = new RegExp(SHELL_COMMAND_HEAD + 'git(?:\\s|$)')
 const MULTI_CONCERN_PATTERN = /[;\n]/
 const PLAN_WRITE_PATTERN = /(?:^|[/\\])(?:PLAN(?:-[^/\\]+)?|implementation_plan)\.md$/i
 
@@ -39,6 +46,7 @@ export const GO_COMMAND_PATTERN = /^\s*\/go(?:\s|$)/i
 export const PLAN_COMMAND_PATTERN = /(?:^|\s|])\/(?:go)?plan(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/audit(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
+export const GIT_INSTRUCTION_PATTERN = /\b(commit|push|amend|pull|restore|reset|checkout|switch|stash|clean|blame|revert)\b|rm\s+--cached|branch\s+-[dD]/i
 export const SKIPPED_READ_PATTERN = new RegExp([
   "\\bI (?:have not|haven['’]t|did not|didn['’]t) (?:yet )?(?:read|open(?:ed)?|check(?:ed)?|verif(?:y|ied)|confirm(?:ed)?)\\b",
   '\\bnot yet (?:read|opened|checked|verified)\\b',
@@ -65,6 +73,8 @@ export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt c
 export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
 export const SKIPPED_READ_GATE = 'Your reply names a read that you did not do (CAROL.md Ground of Truth: "Unknown → say so, then research"). Do that read now. Then answer with its file:line.'
+export const GIT_SHELL_GATE = 'Run all git commands through Housekeeper (caroline --mcp), never in the shell (CAROL.md Git). Use evidenceCommand (git-status, git-log, git-show, git-diff) for read-only git, or lane "git" for git operations. Do not retry.'
+export const GIT_WRITE_GATE = "This git operation needs ARCHITECT's explicit instruction (CAROL.md Git). ARCHITECT's last prompt names no git action, or this call comes from a specialist subagent. Do not retry. Report what you need."
 
 export function getSprintEvents(sprint, sprintLogMs) {
   return sprint.logMs === sprintLogMs ? sprint.events : []
@@ -93,6 +103,26 @@ function isBuildSlotOpen(events) {
 export function isVerificationBuild(input, manifestText) {
   const steps = (input.slices ?? []).flatMap((slice) => slice.steps ?? [])
   return steps.some((step) => step.tool === CAST_TOOL) || MANIFEST_CAST_PATTERN.test(manifestText)
+}
+
+export function isGitWrite(input, manifestText) {
+  return input?.lane === GIT_LANE || MANIFEST_GIT_PATTERN.test(manifestText)
+}
+
+export function isGitEvidence(input) {
+  return EVIDENCE_GIT_COMMANDS.has(input?.evidenceCommand)
+}
+
+export function getShellGitDenial(command) {
+  return GIT_COMMAND_PATTERN.test(String(command ?? '')) ? GIT_SHELL_GATE : undefined
+}
+
+export function getGitCallDenial({ input, manifestText, isGitInstructed, isSubagent, isMachinistSession }) {
+  if (isGitEvidence(input)) return isSubagent ? GIT_WRITE_GATE : undefined
+  if (!isGitWrite(input, manifestText)) return undefined
+  if (isSubagent) return GIT_WRITE_GATE
+  if (isMachinistSession || isGitInstructed) return undefined
+  return GIT_WRITE_GATE
 }
 
 export function isPlanWrite(runArguments) {

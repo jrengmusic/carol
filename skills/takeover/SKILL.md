@@ -22,7 +22,7 @@ Recover an interrupted session on the current repository across any CLI harness.
 - Read transcript files with `saw` (`page`, `excerpt`, `find`) or the harness `Read` tool.
 - Never run `cat`, `head`, `tail`, `jq`, `grep`, or `rg` (`saw-gate.mjs` denies them).
 - Query SQLite databases with `sqlite3 -readonly`.
-- Run `git status --short` and `git diff --stat` (permitted read-only git per `CAROL.md` Git).
+- Collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: "git-status"` and `evidenceCommand: "git-diff"`, per `CAROL.md` Git).
 - CONDUCTOR, MACHINIST, and ORACLE read transcripts directly via `saw`.
 
 ## Harness Session Stores
@@ -78,7 +78,7 @@ Recover an interrupted session on the current repository across any CLI harness.
    - Read further back only if the tail lacks the active role, plan step, or last ARCHITECT instruction.
    - Extract: active role, current objective, last ARCHITECT instruction, last completed step, exact interruption point, and any pending build or subagent result.
 5. **Reconcile against ground truth:**
-   - Run `git status --short` and `git diff --stat`.
+   - Run Housekeeper (`caroline --mcp`) with `evidenceCommand: "git-status"` and `evidenceCommand: "git-diff"`.
    - Read active state files that exist at the repo root or in `carol/`: `PLAN*.md`, `HANDOFF*.md`, `carol/SPRINT-LOG.md` (tail), `DEBT.md`, `CLEAN-UP-*.md`.
    - Treat the working tree as ground truth (`CAROL.md` Git). Never trust a transcript claim that contradicts the working tree or docs. Flag every mismatch with `file:line` or git output.
 6. **Present the Takeover Brief:**

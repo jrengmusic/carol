@@ -21,6 +21,7 @@ import {
   getBriefReadDenial,
   getBuildDenial,
   getContractPageDocuments,
+  getGitCallDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
@@ -267,12 +268,22 @@ export default {
     }
 
     async function getBuildDenialFor(event) {
-      const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
+      const session = await ctx.session.get({ sessionID: event.sessionID })
+      const isSubagent = session.parentID !== undefined
+      const rootSession = await getRootSession(session)
       const input = event.input ?? {}
       const manifest = input.manifest === undefined ? '' : getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
-      const isConductorSession = getRole(rootSession) === DEFAULT_ROLE
       const state = getState(rootSession.id)
+      const gitDenial = getGitCallDenial({
+        input,
+        manifestText,
+        isGitInstructed: state.isGitInstructed,
+        isSubagent,
+        isMachinistSession: !isSubagent && getRole(rootSession) === MACHINIST_ROLE,
+      })
+      if (gitDenial !== undefined) return gitDenial
+      const isConductorSession = !isSubagent && getRole(rootSession) === DEFAULT_ROLE
       const denial = getBuildDenial({
         input,
         manifestText,

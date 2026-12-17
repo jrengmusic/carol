@@ -17,6 +17,7 @@ import {
   CONTRACT_DOCUMENTS,
   CONTRACT_DOCUMENT_PATTERN,
   GO_COMMAND_PATTERN,
+  GIT_INSTRUCTION_PATTERN,
   LOG_COMMAND_PATTERN,
   PLAN_AUDIT_EVENT,
   EMPTY_SPRINT,
@@ -29,6 +30,8 @@ import {
   getBriefReadDenial,
   getBuildDenial,
   getContractPageDocuments,
+  getGitCallDenial,
+  getShellGitDenial,
   getPlanContractDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
@@ -65,19 +68,7 @@ const EXIT_PLAN_TOOL = 'ExitPlanMode'
 const USER_SOURCE = 'user'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
-const GIT_INSTRUCTION_PATTERN = /\b(git|commit|push)\b/i
 const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|opencode|native)\b/i
-
-const COMMAND_START = '(?:^|(?<=[;&|\\n(`]|\\$\\(|-exec(?:dir)?))\\s*'
-const COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|xargs(?:\\s+-\\S+)*)\\s+)*'
-const COMMAND_HEAD = COMMAND_START + COMMAND_PREFIX + '(?:\\S*/)?'
-const GIT_OPTIONS = '(?:\\s+(?:-C\\s+\\S+|-c\\s+\\S+|--[a-z-]+(?:=\\S+)?))*\\s+'
-const GIT_SUFFIX = '(?:[\\s;&|)]|$)'
-const GIT_COMMAND_PATTERN = new RegExp(COMMAND_HEAD + 'git(?:\\s|$)', 'g')
-const GIT_READ_ONLY_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:status|log|diff|show)' + GIT_SUFFIX, 'g')
-const GIT_SYNC_PATTERN = new RegExp(COMMAND_HEAD + 'git' + GIT_OPTIONS + '(?:push|pull)' + GIT_SUFFIX, 'g')
-
-const GIT_GATE = "This git command needs ARCHITECT's instruction, and ARCHITECT's last prompt names no git command (CAROL.md Git). Read-only git is allowed in the main session and via Housekeeper (caroline --mcp evidenceCommand), never in specialist subagents, and the MACHINIST main session also runs push and pull. Do not retry. Read the working tree with the Read tool, or report what you need."
 const SAW_MCP_TOOL = 'mcp__saw__run'
 const SAW_MCP_TOOLS = [SAW_MCP_TOOL]
 const SCOUT_MCP_PATTERN = /^mcp__scout__/
@@ -132,10 +123,6 @@ async function upsertLiveSubagent($, id, role, busy) {
     return { logMs, agents: [...rest, { id, role, busy }] }
   })
 }
-function countMatches(pattern, text) {
-  return (text.match(pattern) ?? []).length
-}
-
 async function getRole($) {
   const role = await $.env.get('CAROL_ROLE')
   if (role) return role
@@ -211,21 +198,11 @@ async function canApply($, agentId) {
   return workerRole === '' || isApplyAgent(workerRole)
 }
 
-async function getPermittedInvocations($, command, agentId) {
-  const isMainSession = !(await isSubagentCall($, agentId))
-  const isSyncPermitted = isMainSession && (await read($, sessionAgentType)) === MACHINIST_ROLE
-  const readOnly = isMainSession ? countMatches(GIT_READ_ONLY_PATTERN, command) : 0
-  return isSyncPermitted ? readOnly + countMatches(GIT_SYNC_PATTERN, command) : readOnly
-}
-
 async function getBashVerdict($, command, agentId, isBackground) {
   const isSubagent = await isSubagentCall($, agentId)
   if (isSubagent && isBackground) return { deny: BACKGROUND_GATE }
-  const denial = getShellDenial(command, isSubagent, await canApply($, agentId), SAW_MCP_TOOL)
-  if (denial !== undefined) return { deny: denial }
-  const invocations = countMatches(GIT_COMMAND_PATTERN, command)
-  if (invocations === 0 || (await read($, isGitInstructed))) return undefined
-  return invocations === (await getPermittedInvocations($, command, agentId)) ? undefined : { deny: GIT_GATE }
+  const denial = getShellDenial(command, isSubagent, await canApply($, agentId), SAW_MCP_TOOL) ?? getShellGitDenial(command)
+  return denial === undefined ? undefined : { deny: denial }
 }
 
 async function failClosed($, e, next) {
@@ -332,7 +309,18 @@ async function getBuildVerdict($, e) {
   const directory = await $.session.cwd()
   const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
   const manifestText = manifest !== '' && (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
-  const isConductor = (await getRole($)) === DEFAULT_ROLE
+  const isSubagent = await isSubagentCall($, e.agentId)
+  const role = await getRole($)
+  const isMachinistSession = !isSubagent && (role === MACHINIST_ROLE || (await read($, sessionAgentType)) === MACHINIST_ROLE)
+  const gitDenial = getGitCallDenial({
+    input: e,
+    manifestText,
+    isGitInstructed: await read($, isGitInstructed),
+    isSubagent,
+    isMachinistSession,
+  })
+  if (gitDenial !== undefined) return { deny: gitDenial }
+  const isConductor = !isSubagent && role === DEFAULT_ROLE
   const denial = getBuildDenial({
     input: e,
     manifestText,

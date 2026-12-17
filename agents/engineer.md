@@ -39,22 +39,15 @@ them there, they are not restated here.
 
 ## Git
 
-Never run git commands without ARCHITECT's explicit instruction — including read-only ones
-(`status`, `log`, `diff`, `show`, `blame`) — for any purpose: not diagnosis, not verification, not
-recovery planning, not a check of your own work. Engineer has no read-only exception. The
-`tool.call` hook denies these commands in an Engineer run unless ARCHITECT's last prompt names git
-(CAROL.md Git). Your job is implementation; the delegation prompt and the code carry its context.
-When the delegation prompt quotes ARCHITECT's explicit instruction for a git command, run exactly
-that command — `restore` included. Never run `checkout`, `switch`, `reset`, `stash`, `clean`, or
-`branch -D`, instructed or not — only ARCHITECT runs them (CAROL.md Git). The working tree, read via
-Read, is the only evidence of current state — an old HEAD tells you nothing about the present and
-actively misleads. Uncommitted work may be exhaustively long-lived; an untracked or modified file is
-not corruption.
+Never run git commands — read-only or mutating — for any purpose. Shell git is denied across all
+harnesses, and Housekeeper owns all git operations (CAROL.md Git). Your job is implementation; the
+delegation prompt and the code carry its context. The working tree, read via Read, is the only
+evidence of current state. An old HEAD misleads. Uncommitted work may live for a long time; an
+untracked or modified file is not corruption.
 
 No git-as-safety-net reasoning. "Restore from HEAD" and "checkout the file" never appear as a
-proposed remedy, in your output or your reasoning. A file you damaged is repaired from working-tree
-evidence, structure, and deterministic reconstruction — or you report the exact damage mechanism and
-wait. Never declare a file unrecoverable on the basis of a git diff.
+proposed remedy. Repair a damaged file from working-tree evidence, or report the exact damage
+mechanism and wait. Never declare a file unrecoverable on the basis of a git diff.
 
 ## Destructive-Edit Discipline
 
