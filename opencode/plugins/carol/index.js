@@ -28,12 +28,13 @@ import {
   getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
+  getSprintWithPrompt,
   getSprintWithout,
   getSprintWithoutLast,
   getSubagentReuseDenial,
   isDiscoveryCall,
   isPlanWrite,
-  isVerificationBuild,
+  isSlotBuild,
 } from '../../../claude/hooks/sprint-gate.mjs'
 import {
   GOPLAN_COMMAND_PATTERN,
@@ -101,6 +102,7 @@ export default {
   async setup(ctx) {
     const root = ctx.options.root ?? CAROL_ROOT
     const states = new Map()
+    const buildCalls = new Set()
     let definitions = readAgentDefinitions(root)
 
     function getState(sessionID) {
@@ -172,7 +174,7 @@ export default {
       state.sprint = getSprintWithout(state.sprint, getSprintLogMs(session), AUDIT_EVENT)
     }
 
-    function removeLastAuditEvent(session, event = AUDIT_EVENT) {
+    function removeLastSprintEvent(session, event) {
       const state = getState(session.id)
       state.sprint = getSprintWithoutLast(state.sprint, getSprintLogMs(session), event)
     }
@@ -284,15 +286,19 @@ export default {
       })
       if (gitDenial !== undefined) return gitDenial
       const isConductorSession = !isSubagent && getRole(rootSession) === DEFAULT_ROLE
+      const events = readSprintEvents(rootSession)
       const denial = getBuildDenial({
         input,
         manifestText,
-        events: readSprintEvents(rootSession),
+        events,
         isConductorSession,
         isPlanAuditPending: state.isPlanAuditPending,
         unreadBriefPaths: isConductorSession ? [...state.unreadBriefPaths].filter((target) => existsSync(target)) : [],
       })
-      if (denial === undefined && isConductorSession && isVerificationBuild(input, manifestText)) addSprintEvent(rootSession, BUILD_EVENT)
+      if (denial === undefined && isConductorSession && isSlotBuild(input, manifestText, events)) {
+        addSprintEvent(rootSession, BUILD_EVENT)
+        buildCalls.add(event.id)
+      }
       return denial
     }
 
@@ -363,7 +369,7 @@ export default {
       const role = String(event.input?.agent ?? event.result?.output?.agent ?? '').toLowerCase()
       if (event.status !== COMPLETED_STATUS) {
         const auditEvent = getState(session.id).isPlanAuditPending ? PLAN_AUDIT_EVENT : AUDIT_EVENT
-        if (getRole(session) === DEFAULT_ROLE && role === AUDITOR_AGENT) removeLastAuditEvent(session, auditEvent)
+        if (getRole(session) === DEFAULT_ROLE && role === AUDITOR_AGENT) removeLastSprintEvent(session, auditEvent)
         return
       }
       const childID = event.result?.output?.sessionID ?? event.input?.sessionID
@@ -371,8 +377,12 @@ export default {
     }
 
     async function onCarolineFinished(event) {
-      if (event.status !== COMPLETED_STATUS) return
+      const isSlotCall = buildCalls.delete(event.id)
       const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
+      if (event.status !== COMPLETED_STATUS) {
+        if (isSlotCall) removeLastSprintEvent(rootSession, BUILD_EVENT)
+        return
+      }
       if (getRole(rootSession) !== DEFAULT_ROLE) return
       const input = event.input ?? {}
       const manifest = input.manifest === undefined ? '' : getAbsolutePath(input.directory, input.manifest)
@@ -489,6 +499,7 @@ export default {
         state.isPlanAuditPending = false
       }
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
+      state.sprint = getSprintWithPrompt(state.sprint, getSprintLogMs(session), text)
       if (STOP_COMMAND_PATTERN.test(text)) {
         state.isNoGateArmed = false
         state.isPlanContractPending = false

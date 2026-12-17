@@ -39,6 +39,7 @@ export const MAX_AUDIT_SLICES_PER_SPRINT = 6
 export const AUDIT_EVENT = 'audit'
 export const PLAN_AUDIT_EVENT = 'plan_audit'
 export const BUILD_EVENT = 'build'
+export const BUILD_GRANT_EVENT = 'build_grant'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
 
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
@@ -46,6 +47,7 @@ export const GO_COMMAND_PATTERN = /^\s*\/go(?:\s|$)/i
 export const PLAN_COMMAND_PATTERN = /(?:^|\s|])\/(?:go)?plan(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/audit(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
+export const BUILD_GRANT_PATTERN = /\bbuild permission (?:is )?granted\b/i
 export const GIT_INSTRUCTION_PATTERN = /\b(commit|push|amend|pull|restore|reset|checkout|switch|stash|clean|blame|revert)\b|rm\s+--cached|branch\s+-[dD]/i
 export const SKIPPED_READ_PATTERN = new RegExp([
   "\\bI (?:have not|haven['’]t|did not|didn['’]t) (?:yet )?(?:read|open(?:ed)?|check(?:ed)?|verif(?:y|ied)|confirm(?:ed)?)\\b",
@@ -56,7 +58,7 @@ export const SKIPPED_READ_PATTERN = new RegExp([
   '\\bnext read:',
 ].join('|'), 'im')
 
-export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. Do not retry.'
+export const BUILD_SLOT_GATE = 'A verification build has exactly two points in a sprint: one before the Auditor spawn and one after it (CAROL.md Build). The build for this point is already used. A build never validates code: validate each step by your own read of the files against CONTRACT and the PLAN. To debug, use traceProgram with traceBuildFlag. To profile, use profileManifest. Both build iteratively. Only the words "build permission granted" in the prompt of ARCHITECT open more cast builds. Do not retry.'
 export const PLAN_BUILD_GATE = 'No verification build runs during PLAN phase (CAROL.md Build). Complete pre-plan review and execute code first. Do not retry.'
 export const AUDIT_ONCE_GATE = 'The post-audit build already ran for this sprint (CAROL.md Roles). Start a new /audit only when ARCHITECT instructs it. Do not retry.'
 export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint (CAROL.md Roles). Do not retry.'
@@ -95,14 +97,27 @@ export function getSprintWithoutLast(sprint, sprintLogMs, event) {
   return { logMs: sprintLogMs, events: [...events.slice(0, index), ...events.slice(index + 1)] }
 }
 
+export function getSprintWithPrompt(sprint, sprintLogMs, text) {
+  const current = STOP_COMMAND_PATTERN.test(text) ? getSprintWithout(sprint, sprintLogMs, BUILD_GRANT_EVENT) : sprint
+  return BUILD_GRANT_PATTERN.test(text) ? getSprintWith(current, sprintLogMs, BUILD_GRANT_EVENT) : current
+}
+
 function isBuildSlotOpen(events) {
   const firstAudit = events.indexOf(AUDIT_EVENT)
   return !events.slice(firstAudit + 1).includes(BUILD_EVENT)
 }
 
+function isBuildGranted(events) {
+  return events.includes(BUILD_GRANT_EVENT)
+}
+
 export function isVerificationBuild(input, manifestText) {
   const steps = (input.slices ?? []).flatMap((slice) => slice.steps ?? [])
   return steps.some((step) => step.tool === CAST_TOOL) || MANIFEST_CAST_PATTERN.test(manifestText)
+}
+
+export function isSlotBuild(input, manifestText, events) {
+  return isVerificationBuild(input, manifestText) && !isBuildGranted(events)
 }
 
 export function isGitWrite(input, manifestText) {
@@ -193,9 +208,10 @@ export function getBuildDenial({ input, manifestText, events, isConductorSession
   const queryDenial = getQueryBreadthDenial(input)
   if (queryDenial !== undefined) return queryDenial
   if (!isConductorSession || !isVerificationBuild(input, manifestText)) return undefined
-  if (isPlanAuditPending) return PLAN_BUILD_GATE
   const briefDenial = getBriefReadDenial(unreadBriefPaths)
   if (briefDenial !== undefined) return briefDenial
+  if (isBuildGranted(events)) return undefined
+  if (isPlanAuditPending) return PLAN_BUILD_GATE
   return isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
 }
 

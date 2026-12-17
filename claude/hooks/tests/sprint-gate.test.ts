@@ -24,6 +24,7 @@ const ENGINEER_MESSAGE = { tool: 'SendMessage', to: ENGINEER_ID, message: 'next 
 const BRIEF = 'BRIEF:\n- Files: `Source/A.cpp` lines 1-9, `Source/Missing.cpp`\n- Changes: `outcome.isError` is read.\n- Needs: none'
 const BARE_BRIEF = '```\nBRIEF:\n- Files:\n  - /work/Source/A.cpp (1-9, 12)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none\n```'
 const FAILED_READ = { isError: true, result: 'error', text: 'File does not exist.' }
+const FAILED_BUILD = { isError: true, result: 'error', text: '{"status":"failed"}' }
 
 function getFiles() {
   return new Map<string, string>([
@@ -74,6 +75,19 @@ test('CONDUCTOR verification build: one before the audit, one after, no third', 
   expect(await getVerdict($, AUDITOR)).toBe('deny')
 })
 
+test('a failed verification build gives its slot back, a denied build does not', async ($, on) => {
+  const toolOutcomes: Record<string, any> = { [BUILD.tool]: FAILED_BUILD }
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, toolOutcomes)
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, MANIFEST_BUILD)).toBe('allow')
+  delete toolOutcomes[BUILD.tool]
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  toolOutcomes[BUILD.tool] = FAILED_BUILD
+  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+})
+
 test('a new sprint log opens the build point again', async ($, on) => {
   const files = getFiles()
   files.set(SPRINT_LOG, '')
@@ -99,6 +113,29 @@ test('scout profile, whatdbg debug build, and MACHINIST build have standing perm
   expect(await getVerdict($, PROFILE)).toBe('allow')
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
+})
+
+test('ARCHITECT build grant opens iterative builds, uses no slot, and ends at /stop', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'build permission granted')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  await submitPrompt($, '/stop')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
+})
+
+test('a new sprint log ends the build grant', async ($, on) => {
+  const files = getFiles()
+  files.set(SPRINT_LOG, '')
+  const clock = { logMs: OLD_LOG_MS }
+  arrange(on, 'CONDUCTOR', files, clock)
+  await submitPrompt($, 'build permission granted')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  clock.logMs = NEW_LOG_MS
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('deny')
 })
 
 test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and keeps post-code slots intact', async ($, on) => {

@@ -39,12 +39,13 @@ import {
   getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
+  getSprintWithPrompt,
   getSprintWithout,
   getSprintWithoutLast,
   getSubagentReuseDenial,
   isDiscoveryCall,
   isPlanWrite,
-  isVerificationBuild,
+  isSlotBuild,
 } from './sprint-gate.mjs'
 
 const DEFAULT_ROLE = 'CONDUCTOR'
@@ -264,6 +265,20 @@ async function removeLastAuditEvent($, agentType, agentId, event = AUDIT_EVENT) 
   }
 }
 
+async function getManifestText($, e) {
+  const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
+  return manifest !== '' && (await $.fs.exists(manifest)) ? $.fs.read(manifest) : ''
+}
+
+async function removeFailedBuild($, e) {
+  const directory = await $.session.cwd()
+  const events = await readSprintEvents($, directory)
+  if (isSlotBuild(e, await getManifestText($, e), events)) {
+    const sprintLogMs = await getSprintLogMs($, directory)
+    await update($, sprint, (current) => getSprintWithoutLast(current, sprintLogMs, BUILD_EVENT))
+  }
+}
+
 async function addBriefPaths($, text) {
   const directory = await $.session.cwd()
   const paths = getBriefPaths(text).map((target) => getAbsolutePath(directory, target))
@@ -307,8 +322,7 @@ async function addAuditEvent($, agentType, agentId, event = AUDIT_EVENT) {
 
 async function getBuildVerdict($, e) {
   const directory = await $.session.cwd()
-  const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
-  const manifestText = manifest !== '' && (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
+  const manifestText = await getManifestText($, e)
   const isSubagent = await isSubagentCall($, e.agentId)
   const role = await getRole($)
   const isMachinistSession = !isSubagent && (role === MACHINIST_ROLE || (await read($, sessionAgentType)) === MACHINIST_ROLE)
@@ -321,16 +335,17 @@ async function getBuildVerdict($, e) {
   })
   if (gitDenial !== undefined) return { deny: gitDenial }
   const isConductor = !isSubagent && role === DEFAULT_ROLE
+  const events = await readSprintEvents($, directory)
   const denial = getBuildDenial({
     input: e,
     manifestText,
-    events: await readSprintEvents($, directory),
+    events,
     isConductorSession: isConductor,
     isPlanAuditPending: await read($, isPlanAuditPending),
     unreadBriefPaths: isConductor ? await getUnreadBriefPaths($) : [],
   })
   if (denial !== undefined) return { deny: denial }
-  if (isConductor && isVerificationBuild(e, manifestText)) await addSprintEvent($, directory, BUILD_EVENT)
+  if (isConductor && isSlotBuild(e, manifestText, events)) await addSprintEvent($, directory, BUILD_EVENT)
   return undefined
 }
 
@@ -350,6 +365,8 @@ export function register(on) {
     if (USER_ORIGIN_KINDS.includes(e.origin.kind)) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
+      const sprintLogMs = await getSprintLogMs($, await $.session.cwd())
+      await update($, sprint, (current) => getSprintWithPrompt(current, sprintLogMs, e.text))
       if (STOP_COMMAND_PATTERN.test(e.text)) {
         await update($, isNoGateArmed, () => false)
         await update($, isPlanContractPending, () => false)
@@ -518,10 +535,9 @@ export function register(on) {
     const verdict = await getBuildVerdict($, e)
     if (verdict !== undefined) return verdict
     const outcome = await next(e)
-    if (outcome.isError !== true && (await isConductorSession($, e.agentId))) {
-      const manifest = e.manifest === undefined ? '' : getAbsolutePath(e.directory, e.manifest)
-      const manifestText = manifest !== '' && (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
-      if (isDiscoveryCall(e, manifestText)) await update($, isDiscoveryReady, () => true)
+    if (await isConductorSession($, e.agentId)) {
+      if (outcome.isError === true) await removeFailedBuild($, e)
+      else if (isDiscoveryCall(e, await getManifestText($, e))) await update($, isDiscoveryReady, () => true)
     }
     return outcome
   }).catch(failClosed)

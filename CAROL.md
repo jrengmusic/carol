@@ -296,10 +296,14 @@ Monitor call from a subagent.
 - **Standing build permission:** `scout` profile builds (`profileManifest`), `whatdbg` debug
   builds (`traceProgram` with `traceBuildFlag`), and MACHINIST toolchain builds have ARCHITECT's
   standing grant to build iteratively.
-- **Final verification (`cast`):** phase-gated in a CONDUCTOR sprint. Blocked during `/goplan`
-  until `/go`, blocked while Engineer brief files are unread, and capped at two verification
-  builds per sprint: one before post-code `@Auditor` runs and one after it. No other point has
-  a verification build.
+- **Build grant (`cast`):** the words `build permission granted` in ARCHITECT's prompt open
+  iterative `cast` builds for debugging and profiling. These builds have no cap and use no
+  verification slot. The grant ends at `/log` or `/stop`. It never permits a build to validate
+  code implementation. Read all Engineer brief files before each build.
+- **Final verification (`cast`):** without a build grant, phase-gated in a CONDUCTOR sprint.
+  Blocked during `/goplan` until `/go`, blocked while Engineer brief files are unread, and capped
+  at two verification builds per sprint: one before post-code `@Auditor` runs and one after it.
+  A failed build gives its slot back. No other point has a verification build.
 - `~/.carol/claude/hooks/sprint-gate.mjs` holds these gates. The hooks in
   `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and
   `amp/plugins/carol/` enforce them.

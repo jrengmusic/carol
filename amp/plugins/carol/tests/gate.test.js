@@ -34,7 +34,7 @@ async function makeAmp(role) {
     parentThreadID: async () => null,
   }
   const callTool = async (tool, input) => (await events['tool.call']({ tool, toolUseID: tool, input }, { thread })).action
-  const finishTool = (tool, input) => events['tool.result']({ tool, toolUseID: tool, input, status: COMPLETED, output: '' }, { thread })
+  const finishTool = (tool, input, status = COMPLETED) => events['tool.result']({ tool, toolUseID: tool, input, status, output: '' }, { thread })
   return {
     modes,
     commands,
@@ -96,6 +96,30 @@ test('direct scout and whatdbg calls are denied', async () => {
   const amp = await makeAmp('CONDUCTOR')
   expect(await amp.callTool('mcp__scout__run', {})).toBe(REJECT)
   expect(await amp.callTool('mcp__whatdbg__launch', {})).toBe(REJECT)
+})
+
+test('a failed verification build gives its slot back', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  const build = { directory: '/tmp', preset: 'instrumentalist', slices: [{ slice: 'build', steps: [{ tool: 'cast', operation: 'cast/spell.md --debug' }] }] }
+  await amp.prompt('hello')
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  await amp.finishTool('mcp__caroline__run', build, 'error')
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  await amp.finishTool('mcp__caroline__run', build)
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(REJECT)
+  await amp.finishTool('mcp__caroline__run', build, 'error')
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(REJECT)
+})
+
+test('ARCHITECT build grant opens iterative builds and ends at /stop', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  const build = { directory: '/tmp', preset: 'instrumentalist', slices: [{ slice: 'build', steps: [{ tool: 'cast', operation: 'cast/spell.md --debug' }] }] }
+  await amp.prompt('build permission granted')
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  await amp.prompt('/stop')
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(REJECT)
 })
 
 test('shell git is denied and caroline git lane gates by role and instruction', async () => {

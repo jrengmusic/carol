@@ -28,7 +28,7 @@ Profiling and stack sampling belong exclusively to `scout` (`profile` skill). Ne
 ## Protocol
 
 1. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` (`traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `reportPath`, `unloadBeforeBuild: true`).
-2. With `traceBuildFlag`, Instrumentalist builds the target first. This is a debug build: it runs only on ARCHITECT's grant (CAROL.md Build). Without `traceBuildFlag`, the target binary is already built.
+2. With `traceBuildFlag`, Instrumentalist builds the target first. This is a debug build: it has ARCHITECT's standing grant (CAROL.md Build). Without `traceBuildFlag`, the target binary is already built.
 3. Instrumentalist calls `launch`, then `setBreakpoints` with absolute source paths, then `configurationDone`.
 4. Instrumentalist polls `events` with a bounded `timeoutMs` (up to `60000`) for a `stopped` or `exited` event.
 5. On a stop, Instrumentalist reads `stackTrace`, `scopes`, `variables`, and `evaluate`.

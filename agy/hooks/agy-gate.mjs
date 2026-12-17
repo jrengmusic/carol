@@ -304,6 +304,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.armedAtMs = Date.now()
     }
     state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(userInput)
+    state.sprint = sprintGate.getSprintWithPrompt(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), userInput)
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
@@ -541,7 +542,7 @@ function handlePostToolUse(sprintGate, payload, state) {
       const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
-      if (sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
+      if (sprintGate.isSlotBuild(input, manifestText, readSprintEvents(sprintGate, payload, state))) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
       if (sprintGate.isDiscoveryCall(input, manifestText)) {
         state.isDiscoveryReady = true
         saveState(payload.conversationId, state)

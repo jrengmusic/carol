@@ -374,7 +374,7 @@ each one resolved (file:line) or rejected (with the read that refutes it).
 "No gate until /log" (any form of explicit `no gate`) is ARCHITECT's full-flow instruction, given
 in advance. Only explicit `no gate` runs the full endpoint, with no runtime verification: plan →
 code → one verification build → @Auditor → one verification build → Housekeeper doxygen pass →
-`/log`, with commit messages written in chat. No other point has a build (CAROL.md Build). Without
+`/log`, with commit messages written in chat. No other point has a verification build (CAROL.md Build). Without
 explicit `no gate`, stop after code implementation and wait for ARCHITECT's runtime report. A ruling
 already given this session is closed. A consequence of a ruling is the execution of that ruling.
 

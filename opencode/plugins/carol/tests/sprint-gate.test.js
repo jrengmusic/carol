@@ -67,6 +67,19 @@ test('CONDUCTOR verification build: one before the audit, one after, no third', 
   await carol.close()
 })
 
+test('a failed verification build gives its slot back, a denied build does not', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('hello')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.finishTool('caroline_run', { input: getBuild(carol), status: 'error' })
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.finishTool('caroline_run', { input: getBuild(carol), status: COMPLETED })
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.finishTool('caroline_run', { input: getBuild(carol), status: 'error' })
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.close()
+})
+
 test('scout profile, whatdbg debug build, and MACHINIST build have standing permission', async () => {
   const conductor = await makeCarol({ rootAgent: 'conductor' })
   const debug = { directory: conductor.work, preset: 'instrumentalist', traceProgram: path.join(conductor.work, 'app'), traceBuildFlag: '--debug' }
@@ -81,6 +94,40 @@ test('scout profile, whatdbg debug build, and MACHINIST build have standing perm
   expect(await machinist.callTool('caroline_run', getBuild(machinist))).toBe('allow')
   expect(await machinist.callTool('caroline_run', getBuild(machinist))).toBe('allow')
   await machinist.close()
+})
+
+test('ARCHITECT build grant opens iterative builds, uses no slot, and ends at /stop', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('build permission granted, debug the crash')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.prompt('continue')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.prompt('/stop')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.close()
+})
+
+test('a question about build permission is not a grant', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('why do you ask for build permission?')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.close()
+})
+
+test('the build grant waits for a read of each Engineer brief file', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
+  const source = writeSource(carol)
+  await carol.prompt('build permission granted')
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.stop(CHILD_SESSION)
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  await carol.finishTool('read', { input: { path: source }, status: COMPLETED })
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  await carol.close()
 })
 
 test('a run with no build is never gated', async () => {

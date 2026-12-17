@@ -168,7 +168,7 @@ export default async function (amp: PluginAPI) {
 
   const contexts = new Map<string, Context>()
   const states = new Map<string, ReturnType<typeof makeState>>()
-  const auditEvents = new Map<string, string>()
+  const sprintEvents = new Map<string, string>()
 
   function getState(rootID: string) {
     if (!states.has(rootID)) states.set(rootID, { ...makeState(), sprint: sprintGate.EMPTY_SPRINT })
@@ -241,7 +241,7 @@ export default async function (amp: PluginAPI) {
     if (auditDenial !== undefined) return auditDenial
     const auditEvent = state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT
     addSprintEvent(state, auditEvent)
-    auditEvents.set(toolUseID, auditEvent)
+    sprintEvents.set(toolUseID, auditEvent)
     return undefined
   }
 
@@ -265,7 +265,7 @@ export default async function (amp: PluginAPI) {
         contractReads: state.contractReads,
       })
     },
-    [CAROLINE_TOOL]: (input, context) => {
+    [CAROLINE_TOOL]: (input, context, toolUseID) => {
       const state = getState(context.rootID)
       const manifestText = readManifestText(input)
       const gitDenial = sprintGate.getGitCallDenial({
@@ -276,15 +276,19 @@ export default async function (amp: PluginAPI) {
         isMachinistSession: !context.isSubagent && context.role === MACHINIST_ROLE,
       })
       if (gitDenial !== undefined) return gitDenial
+      const events = readSprintEvents(state)
       const denial = sprintGate.getBuildDenial({
         input,
         manifestText,
-        events: readSprintEvents(state),
+        events,
         isConductorSession: isConductor(context),
         isPlanAuditPending: state.isPlanAuditPending,
         unreadBriefPaths: isConductor(context) ? getUnreadBriefPaths(state) : [],
       })
-      if (denial === undefined && isConductor(context) && sprintGate.isVerificationBuild(input, manifestText)) addSprintEvent(state, sprintGate.BUILD_EVENT)
+      if (denial === undefined && isConductor(context) && sprintGate.isSlotBuild(input, manifestText, events)) {
+        addSprintEvent(state, sprintGate.BUILD_EVENT)
+        sprintEvents.set(toolUseID, sprintGate.BUILD_EVENT)
+      }
       return denial
     },
     [QUESTION_TOOL]: (input, context) => {
@@ -400,12 +404,12 @@ export default async function (amp: PluginAPI) {
   amp.on('tool.result', async (event, ctx) => {
     const context = await getContext(ctx.thread)
     if (context.role === '') return
-    const auditEvent = auditEvents.get(event.toolUseID)
-    auditEvents.delete(event.toolUseID)
+    const sprintEvent = sprintEvents.get(event.toolUseID)
+    sprintEvents.delete(event.toolUseID)
     if (event.status !== 'done') {
-      if (auditEvent !== undefined) {
+      if (sprintEvent !== undefined) {
         const state = getState(context.rootID)
-        state.sprint = sprintGate.getSprintWithoutLast(state.sprint, getSprintLogMs(), auditEvent)
+        state.sprint = sprintGate.getSprintWithoutLast(state.sprint, getSprintLogMs(), sprintEvent)
       }
       return
     }
@@ -433,6 +437,7 @@ export default async function (amp: PluginAPI) {
   function applyPrompt(state: ReturnType<typeof makeState>, text: string) {
     if (NO_GATE_PATTERN.test(text)) armNoGate(state)
     state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(text)
+    state.sprint = sprintGate.getSprintWithPrompt(state.sprint, getSprintLogMs(), text)
     if (sprintGate.STOP_COMMAND_PATTERN.test(text)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
