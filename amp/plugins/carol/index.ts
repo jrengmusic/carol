@@ -3,7 +3,7 @@
 // @amp-agent-mode {"key":"carol-machinist","label":"MACHINIST"}
 
 import type { PluginAPI } from '@ampcode/plugin'
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -40,6 +40,11 @@ const SPECIALIST_TOOL_NAMES: Record<string, string[]> = {
 
 const WORKER_BACKEND_NATIVE = 'native'
 const HEADLESS_BACKENDS = ['agy', 'opencode']
+const WORKER_BACKENDS = [WORKER_BACKEND_NATIVE, ...HEADLESS_BACKENDS]
+const COMMANDS_DIR = 'commands'
+const COMMAND_CATEGORY = 'CAROL'
+const COMMAND_EXTENSION = '.md'
+const WORKERS_COMMAND = 'workers'
 const MODEL_ALIAS_PATTERN = /`ANTHROPIC_DEFAULT_([A-Z]+)_MODEL`\s*\|\s*`([^`]+)`/g
 const TOOL_LIST_PATTERN = /[^,(]+(?:\([^)]*\))?/g
 const DELEGATE_PATTERN = /Agent\(([^)]*)\)/
@@ -489,4 +494,34 @@ export default async function (amp: PluginAPI) {
     state.continuation = block
     return { action: 'continue', userMessage: block }
   })
+
+  const commandsDirectory = path.join(CAROL_ROOT, COMMANDS_DIR)
+  if (existsSync(commandsDirectory)) {
+    for (const file of readdirSync(commandsDirectory).filter((entry) => entry.endsWith(COMMAND_EXTENSION)).sort()) {
+      const name = path.basename(file, COMMAND_EXTENSION)
+      const { fields, body } = source.splitFrontmatter(readFileSync(path.join(commandsDirectory, file), 'utf8'))
+      const hasArguments = body.includes(ARGUMENTS_PLACEHOLDER)
+      amp.registerCommand(
+        MODE_PREFIX + name,
+        { title: '/' + name, category: COMMAND_CATEGORY, description: fields.description },
+        async (ctx) => {
+          if (ctx.thread === undefined) {
+            await ctx.ui.notify('Open a thread to run /' + name + '.')
+          } else if (name === WORKERS_COMMAND) {
+            const context = await getContext(ctx.thread)
+            const current = getState(context.rootID).workerBackend
+            const selected = await ctx.ui.select({
+              title: 'CAROL: /workers',
+              message: 'Select subagent backend',
+              initialValue: current,
+              options: WORKER_BACKENDS,
+            })
+            if (selected !== undefined) await ctx.thread.appendUserMessage({ type: 'user-message', content: '/' + name + ' ' + selected })
+          } else {
+            await ctx.ui.insertPromptText('/' + name + (hasArguments ? ' ' : ''))
+          }
+        },
+      )
+    }
+  }
 }

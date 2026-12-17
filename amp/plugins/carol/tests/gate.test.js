@@ -17,12 +17,14 @@ const BROAD_AUDIT = 'Audit a.h a.cpp b.h b.cpp c.h c.cpp d.h'
 async function makeAmp(role) {
   const events = {}
   const modes = []
+  const commands = []
   const work = mkdtempSync(path.join(os.tmpdir(), 'carol-amp-'))
   await plugin({
     system: { workspaceRoot: work },
     helpers: { filePathFromURI: (uri) => uri },
     createAgent: (definition) => ({ definition }),
     registerAgentMode: (mode) => modes.push(mode.key),
+    registerCommand: (id, options, handler) => commands.push({ id, options, handler }),
     registerTool: () => {},
     on: (name, callback) => { events[name] = callback },
   })
@@ -35,6 +37,8 @@ async function makeAmp(role) {
   const finishTool = (tool, input) => events['tool.result']({ tool, toolUseID: tool, input, status: COMPLETED, output: '' }, { thread })
   return {
     modes,
+    commands,
+    thread,
     callTool,
     finishTool,
     callAgent: (specialist, prompt = NARROW_AUDIT) => callTool(AGENT_TOOL, { role: specialist, prompt }),
@@ -110,4 +114,34 @@ test('shell git is denied and caroline git lane gates by role and instruction', 
   await machinist.prompt('hello')
   expect(await machinist.callTool('shell_command', { command: 'git push' })).toBe(REJECT)
   expect(await machinist.callTool('mcp__caroline__run', gitWrite)).toBe(ALLOW)
+})
+
+test('the plugin registers every CAROL command from commands/*.md', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  const byId = new Map(amp.commands.map((entry) => [entry.id, entry]))
+  expect(byId.has('carol-workers')).toBe(true)
+  expect(byId.has('carol-goplan')).toBe(true)
+  expect(byId.has('carol-audit')).toBe(true)
+  expect(byId.has('carol-log')).toBe(true)
+  expect(byId.get('carol-workers').options).toMatchObject({ title: '/workers', category: 'CAROL' })
+  expect(byId.get('carol-workers').options.description).toBeTruthy()
+
+  const inserted = []
+  const notified = []
+  const appended = []
+  const thread = { ...amp.thread, appendUserMessage: async (message) => appended.push(message.content) }
+  const ui = {
+    insertPromptText: async (text) => inserted.push(text),
+    notify: async (text) => notified.push(text),
+    select: async (options) => options.options[1],
+  }
+
+  await byId.get('carol-goplan').handler({ thread, ui })
+  await byId.get('carol-audit').handler({ thread, ui })
+  await byId.get('carol-workers').handler({ thread, ui })
+  await byId.get('carol-log').handler({ thread: undefined, ui })
+
+  expect(inserted).toEqual(['/goplan', '/audit '])
+  expect(appended).toEqual(['/workers agy'])
+  expect(notified).toEqual(['Open a thread to run /log.'])
 })
