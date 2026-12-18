@@ -441,7 +441,7 @@ export default async function (amp: PluginAPI) {
 
   function applyPrompt(state: ReturnType<typeof makeState>, text: string) {
     if (NO_GATE_PATTERN.test(text)) armNoGate(state)
-    state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(text)
+    if (sprintGate.GIT_INSTRUCTION_PATTERN.test(text)) state.isGitInstructed = true
     if (sprintGate.BUILD_GRANT_PATTERN.test(text)) state.isBuildGranted = true
     if (sprintGate.STOP_COMMAND_PATTERN.test(text)) {
       state.isNoGateArmed = false

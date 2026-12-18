@@ -80,7 +80,7 @@ export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at m
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
 export const SKIPPED_READ_GATE = 'Your reply names a read that you did not do (CAROL.md Ground of Truth: "Unknown → say so, then research"). Do that read now. Then answer with its file:line.'
 export const GIT_SHELL_GATE = 'Run all git commands through Housekeeper (caroline --mcp), never in the shell (CAROL.md Git). Use evidenceCommand (git-status, git-log, git-show, git-diff) for read-only git, or lane "git" for git operations. Do not retry.'
-export const GIT_WRITE_GATE = "This git operation needs ARCHITECT's explicit instruction (CAROL.md Git). ARCHITECT's last prompt names no git action, or this call comes from a specialist subagent. Do not retry. Report what you need."
+export const GIT_WRITE_GATE = "This git operation needs ARCHITECT's explicit instruction (CAROL.md Git). No prompt of ARCHITECT in this session names a git action, or this call comes from a specialist subagent. Do not retry. Report what you need."
 
 export function getSprintEvents(sprint, sprintLogMs) {
   return sprint.logMs === sprintLogMs ? sprint.events : []

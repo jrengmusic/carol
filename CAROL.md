@@ -304,9 +304,10 @@ harnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, 
 `git-diff`) for read-only git and `lane: "git"` for all other git operations.
 
 **Instruction gate.** Non-MACHINIST primaries run `lane: "git"` only on ARCHITECT's explicit
-instruction. ARCHITECT's last prompt must name the git action (`commit`, `push`, `amend`, `pull`,
+instruction. A prompt of ARCHITECT names the git action (`commit`, `push`, `amend`, `pull`,
 `restore`, `reset`, `checkout`, `switch`, `stash`, `clean`, `blame`, `revert`, `rm --cached`, or
-`branch -D`). Specialist subagents never run git, read-only or mutating.
+`branch -D`). That prompt opens `lane: "git"` until the session ends, the same as the build grant.
+Specialist subagents never run git, read-only or mutating.
 
 **Instructed commands.** Agents prepare changes and write commit messages in chat, per the
 `commit-writer` skill. ARCHITECT commits, or instructs the command. Run exactly the operation

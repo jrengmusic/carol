@@ -502,7 +502,7 @@ export default {
         state.isDiscoveryReady = false
         state.isPlanAuditPending = false
       }
-      state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
+      if (GIT_INSTRUCTION_PATTERN.test(text)) state.isGitInstructed = true
       if (BUILD_GRANT_PATTERN.test(text)) state.isBuildGranted = true
       if (STOP_COMMAND_PATTERN.test(text)) {
         state.isNoGateArmed = false

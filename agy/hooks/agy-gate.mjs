@@ -305,7 +305,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.isNoGateArmed = true
       state.armedAtMs = Date.now()
     }
-    state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(userInput)
+    if (sprintGate.GIT_INSTRUCTION_PATTERN.test(userInput)) state.isGitInstructed = true
     if (sprintGate.BUILD_GRANT_PATTERN.test(userInput)) state.isBuildGranted = true
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
       state.isNoGateArmed = false

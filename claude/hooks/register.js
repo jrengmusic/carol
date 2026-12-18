@@ -364,7 +364,7 @@ export function register(on) {
   on('prompt.submit', async ($, e, next) => {
     if (USER_ORIGIN_KINDS.includes(e.origin.kind)) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
-      await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
+      if (GIT_INSTRUCTION_PATTERN.test(e.text)) await update($, isGitInstructed, () => true)
       if (BUILD_GRANT_PATTERN.test(e.text)) await update($, isBuildGranted, () => true)
       if (STOP_COMMAND_PATTERN.test(e.text)) {
         await update($, isNoGateArmed, () => false)
