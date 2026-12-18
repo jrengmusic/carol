@@ -30,10 +30,9 @@ Each session writes only its own section of the brief:
 | --- | --- | --- | --- | --- |
 | Main session | The author of the PLAN: CONDUCTOR or ORACLE | CONDUCTOR that did the sprint | The brief | `Open` |
 | Adversary session | ORACLE | ORACLE | `Audit Findings` | `Audited` |
-| Resolving session | The main session | CONDUCTOR, independent of the main session | `Adversary Report` | `Reported` |
+| Resolving session | The main session | Any CONDUCTOR session, the main session included | `Adversary Report` | `Reported` |
 
 - The adversary session shares no context with the main session. The brief, CONTRACT, and the subject are its only inputs.
-- In code mode, the CONDUCTOR session shares no context with the main session or with the adversary session.
 - ARCHITECT selects the harness and the model of each session.
 - It is not a handoff. A handoff resumes the same work in a later session (`handoff-writer` skill). The brief gives a review scope to other sessions and gets findings and a report back.
 
@@ -76,7 +75,7 @@ CAROL.md Build permits one verification build before the audit and one after it.
 1. The pre-audit build is the last build of the sprint code in the main session.
 2. Write its exact command and its result in `Build State`.
 3. When no build ran, write `Not run.` in `Build State`. Add an item to `Open Questions`, with ARCHITECT as the decider.
-4. The CONDUCTOR session runs the post-audit build. The adversary session runs no build.
+4. The resolving session runs the post-audit build. The adversary session runs no build.
 
 ## Evidence rules
 
@@ -174,16 +173,16 @@ None.
 5. Write each finding into `Audit Findings`, verbatim from the Auditor briefs. Set **Status** to `Audited`.
 6. Stop. Do not fix. Do not build. Do not run the doxygen pass. Edit no other section and no other file.
 
-### CONDUCTOR session (Status: Audited)
+### Resolving session (Status: Audited)
 
-1. You are CONDUCTOR of an independent session. Activate per your role file.
+1. You are CONDUCTOR: the main session or another session. A new session activates per its role file.
 2. Load the `adversary-writer` skill. Read each item of `Read First`, in order. Then read `Audit Findings`.
 3. Validate each finding with the Design by Contract Filter (`~/.carol/agents/conductor.md`, Auditor claims).
 4. Resolve each validated finding (`~/.carol/commands/audit.md`, Clean sweep).
 5. Run the post-audit verification build. `Build State` holds the pre-audit build (CAROL.md Build).
 6. Run the doxygen pass on each audited header (`~/.carol/commands/audit.md`, `doxygen-writer` skill).
 7. Fill `Adversary Report`. Set **Status** to `Reported`.
-8. Stop. Do not run `/log`. Do not commit. The main session runs `/log`.
+8. Stop. Do not commit. The main session runs `/log` on ARCHITECT's command.
 ```
 
 ## Adversary session
@@ -216,7 +215,7 @@ Replace `None.` under `Audit Findings` with this block:
 
 ## Resolving session
 
-The resolving session is the main session in plan mode, and the CONDUCTOR session in code mode. It follows the instruction block of the brief. These rules add to the block:
+The resolving session is the main session in plan mode. In code mode, it is any CONDUCTOR session, the main session included. It follows the instruction block of the brief. These rules add to the block:
 
 1. The brief and each finding are claims, not evidence. Read each cited file:line before you accept or reject a finding.
 2. In code mode, resolve findings in the discovered scope (`commands/audit.md`, Scope rule). In plan mode, edit only the PLAN.
@@ -255,7 +254,7 @@ Replace `None.` under `Adversary Report` with this block:
 ## Main session rules
 
 1. In plan mode, the main session does not edit the PLAN while **Status** is `Open`.
-2. In code mode, the main session edits no file in `Audit Scope` until **Status** is `Reported`. It runs `/log` only after that.
+2. In code mode, no session edits a file in `Audit Scope` until **Status** is `Audited`. The main session runs `/log` only after **Status** is `Reported`.
 3. `/log` reads the code-mode report, deletes the brief, then writes the sprint entry from the report (`commands/log.md`).
 
 ## Delivery

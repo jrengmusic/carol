@@ -243,7 +243,7 @@ status-quo preservation, and "clean up last" are forbidden patterns.
   `carol/SPRINT-LOG.md`, MACHINIST to `HANDOFF-<subject>.md`. Adversary briefs
   (`adversary-writer`), to `ADVERSARY-<subject>.md`: `/adversary plan` for an unlocked PLAN, from
   its author; `/adversary` for the sprint code, from CONDUCTOR. An independent ORACLE session
-  writes the findings. The PLAN author resolves plan findings. An independent CONDUCTOR session
+  writes the findings. The PLAN author resolves plan findings. Any CONDUCTOR session
   resolves code findings and reports before `/log`. CAROL.md is the behavior SSOT;
   carol/SPRINT-LOG.md is cross-session memory.
 

@@ -17,5 +17,5 @@ Load the `adversary-writer` skill. Follow it exactly.
 
 1. Write the brief with **Mode** `Code`, and with the complete file scope of every repository that the sprint touched. Then stop.
 2. An independent ORACLE session audits and writes its findings into the brief.
-3. An independent CONDUCTOR session validates and resolves the findings, runs the post-audit build and the doxygen pass, and writes its report into the brief.
-4. Edit no file in the Audit Scope until **Status** is `Reported`. Run `/log` only after that.
+3. Any CONDUCTOR session, the main session included, validates and resolves the findings, runs the post-audit build and the doxygen pass, and writes its report into the brief.
+4. Edit no file in the Audit Scope until **Status** is `Audited`. Run `/log` only after **Status** is `Reported`.
