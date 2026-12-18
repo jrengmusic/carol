@@ -56,8 +56,6 @@ const NO_GATE_PATTERN = /no[ -]?gate/i
 const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|opencode|native)\b/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
-const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke mcp__caroline__run with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke mcp__caroline__run with traceProgram.'
 const AGENT_MODE_GATE = 'carol_agent runs only in a CAROL mode (carol-conductor, carol-oracle, carol-machinist).'
@@ -103,11 +101,13 @@ function makeState() {
     isPlanAuditPending: false,
     isAuditInstructed: false,
     isPlanContractPending: false,
+    isContractChecked: false,
+    isBuildGranted: false,
     isSprintLogInjected: false,
+    promptCount: 0,
     isStopHookActive: false,
     isDiscoveryReady: false,
     workerBackend: WORKER_BACKEND_NATIVE,
-    contractReads: new Set<string>(),
     unreadBriefPaths: new Set<string>(),
     sprint: undefined as unknown,
     liveSubagents: { logMs: 0, agents: [] as LiveSubagent[] },
@@ -257,13 +257,17 @@ export default async function (amp: PluginAPI) {
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)
-      return sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive()) ?? sprintGate.getPlanWriteDenial({
+      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive())
+      if (denial !== undefined) return denial
+      const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
         isConductorSession: isConductor(context),
         isDiscoverySurface: isDiscoverySurface(),
         isDiscoveryReady: state.isDiscoveryReady,
-        contractReads: state.contractReads,
+        isContractChecked: state.isContractChecked,
       })
+      if (planDenial !== undefined) setContractChecked(state)
+      return planDenial
     },
     [CAROLINE_TOOL]: (input, context, toolUseID) => {
       const state = getState(context.rootID)
@@ -282,10 +286,11 @@ export default async function (amp: PluginAPI) {
         manifestText,
         events,
         isConductorSession: isConductor(context),
+        isBuildGranted: state.isBuildGranted,
         isPlanAuditPending: state.isPlanAuditPending,
         unreadBriefPaths: isConductor(context) ? getUnreadBriefPaths(state) : [],
       })
-      if (denial === undefined && isConductor(context) && sprintGate.isSlotBuild(input, manifestText, events)) {
+      if (denial === undefined && isConductor(context) && sprintGate.isSlotBuild(input, manifestText, state.isBuildGranted)) {
         addSprintEvent(state, sprintGate.BUILD_EVENT)
         sprintEvents.set(toolUseID, sprintGate.BUILD_EVENT)
       }
@@ -293,8 +298,12 @@ export default async function (amp: PluginAPI) {
     },
     [QUESTION_TOOL]: (input, context) => {
       const state = getState(context.rootID)
-      if (isConductor(context) && state.isNoGateArmed) return STEP_GATE
-      return isConductor(context) && state.contractReads.size < sprintGate.CONTRACT_DOCUMENTS.length ? CONTRACT_GATE : undefined
+      if (isConductor(context) && state.isNoGateArmed) return sprintGate.STEP_GATE
+      if (isConductor(context) && !state.isContractChecked) {
+        setContractChecked(state)
+        return sprintGate.CONTRACT_GATE
+      }
+      return undefined
     },
     [AGENT_TOOL]: (input, context, toolUseID) => {
       if (String(input.role ?? '').toLowerCase() === LIBRARIAN_ROLE) return LIBRARIAN_WORKER_GATE
@@ -320,25 +329,21 @@ export default async function (amp: PluginAPI) {
     sprintGate.getBriefPaths(text).forEach((target: string) => state.unreadBriefPaths.add(sprintGate.getAbsolutePath(directory, target)))
   }
 
-  function addContractDocuments(state: ReturnType<typeof makeState>, documents: string[]) {
-    documents.forEach((document) => state.contractReads.add(document))
-    if (state.contractReads.size >= sprintGate.CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
+  function setContractChecked(state: ReturnType<typeof makeState>) {
+    state.isContractChecked = true
+    state.isPlanContractPending = false
   }
 
   type Finish = (input: Record<string, unknown>, context: Context, output: unknown) => void
 
   const finishes: Record<string, Finish> = {
     [READ_TOOL]: (input, context) => {
-      const state = getState(context.rootID)
-      const document = input.read_range === undefined ? String(input.path ?? '').match(sprintGate.CONTRACT_DOCUMENT_PATTERN)?.[1] : undefined
-      if (document !== undefined && !context.isSubagent) addContractDocuments(state, [document])
-      if (!context.isSubagent) state.unreadBriefPaths.delete(String(input.path ?? ''))
+      if (!context.isSubagent) getState(context.rootID).unreadBriefPaths.delete(String(input.path ?? ''))
     },
     [SAW_TOOL]: (input, context) => {
       if (context.isSubagent) return
       const state = getState(context.rootID)
       const runArguments = ((input.arguments as unknown[]) ?? []).map(String)
-      addContractDocuments(state, sprintGate.getContractPageDocuments(runArguments, String(input.directory ?? directory)))
       sprintGate.getReadPaths(runArguments).forEach((target: string) => state.unreadBriefPaths.delete(sprintGate.getAbsolutePath(String(input.directory ?? directory), target)))
       if (isConductor(context) && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) state.isPlanAuditPending = true
     },
@@ -347,7 +352,7 @@ export default async function (amp: PluginAPI) {
     },
     [QUESTION_TOOL]: (input, context, output) => {
       const state = getState(context.rootID)
-      state.contractReads.clear()
+      state.isContractChecked = false
       if (NO_GATE_PATTERN.test(getOutputText(output))) armNoGate(state)
     },
     [WORKER_TOOL]: (input, context, output) => addBriefPaths(context, String(input.role ?? '').toLowerCase(), getOutputText(output)),
@@ -437,7 +442,7 @@ export default async function (amp: PluginAPI) {
   function applyPrompt(state: ReturnType<typeof makeState>, text: string) {
     if (NO_GATE_PATTERN.test(text)) armNoGate(state)
     state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(text)
-    state.sprint = sprintGate.getSprintWithPrompt(state.sprint, getSprintLogMs(), text)
+    if (sprintGate.BUILD_GRANT_PATTERN.test(text)) state.isBuildGranted = true
     if (sprintGate.STOP_COMMAND_PATTERN.test(text)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
@@ -452,7 +457,7 @@ export default async function (amp: PluginAPI) {
     const workers = text.match(WORKERS_COMMAND_PATTERN)
     if (workers !== null) state.workerBackend = workers[1].toLowerCase()
     if (sprintGate.PLAN_COMMAND_PATTERN.test(text)) {
-      state.contractReads.clear()
+      state.isContractChecked = false
       state.isPlanContractPending = true
     }
     if (GOPLAN_COMMAND_PATTERN.test(text)) {
@@ -469,7 +474,8 @@ export default async function (amp: PluginAPI) {
     state.continuation = ''
     if (isContinuation) return {}
     applyPrompt(state, event.message)
-    const injected = [readSprintLogContext(context, state), readCommandContext(event.message)].filter((value) => value !== undefined)
+    state.promptCount += 1
+    const injected = [readSprintLogContext(context, state), readCommandContext(event.message), sprintGate.getReminder(context.role, state.promptCount, sprintGate.REMINDER_PROMPT_INTERVAL)].filter((value) => value !== undefined)
     return injected.length === 0 ? {} : { message: { content: injected.join('\n\n') } }
   })
 
@@ -488,12 +494,13 @@ export default async function (amp: PluginAPI) {
     const lastAssistantMessage = lastAssistant?.role === 'assistant' ? lastAssistant.content.filter((block) => block.type === 'text').map((block) => (block as { text: string }).text).join('\n') : ''
     const isStopHookActive = state.isStopHookActive
     state.isStopHookActive = false
-    const block = sprintGate.getPlanStopBlock({
+    const planStopBlock = sprintGate.getPlanStopBlock({
       isConductorSession: isConductor(context),
       isPlanContractPending: state.isPlanContractPending,
-      contractReads: state.contractReads,
       isStopHookActive,
-    }) ?? sprintGate.getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
+    })
+    if (planStopBlock !== undefined) setContractChecked(state)
+    const block = planStopBlock ?? sprintGate.getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
     if (block === undefined) return
     state.isStopHookActive = true
     state.continuation = block

@@ -1,6 +1,7 @@
 const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'find', 'fd', 'jq', 'cat', 'bat', 'head', 'tail', 'cut', 'wc', 'sort', 'diff', 'saw']
 const SCRIPT_TOOLS = ['python', 'python3', 'lua', 'luajit']
 const SUBAGENT_TOOLS = [...SESSION_TOOLS, ...SCRIPT_TOOLS, 'perl', 'ruby', 'node']
+const RUNNER_TOOLS = [...SCRIPT_TOOLS, 'perl', 'ruby', 'node', 'bun', 'deno', 'bash', 'sh', 'zsh']
 
 const COMMAND_START = '(?:^|[;&|\\n(`{]|-exec(?:dir)?\\s|(?:^|[\\s;])(?:if|then|elif|else|do|while|until|!)\\s)\\s*'
 const XARGS = 'xargs(?:\\s+-\\S+(?:\\s+(?:\\d+|\\{\\}))?)*'
@@ -25,6 +26,8 @@ const VARIABLE_PATTERN = /\$\{?([A-Za-z_]\w*)\}?/g
 const DIRECTORY_PATTERN = /(?:^|[;&|\n(]\s*)cd\s+([^\s;&|)]+)/g
 const TEMPORARY_PATTERN = /^(?:\/dev\/|\/(?:private\/)?tmp(?:\/|$)|\/(?:private\/)?var\/folders\/|\$\(mktemp|\$\{?(?:TMPDIR|TEMP|TMP)\b)|[\\/]scratchpad(?:[\\/]|$)|[\\/]AppData[\\/]Local[\\/]Temp(?:[\\/]|$)/
 const ABSOLUTE_PATTERN = /^(?:[\\/~]|[A-Za-z]:)/
+const SCRIPT_EXTENSION_PATTERN = /\.(?:[cm]?js|ts|py|lua|sh|bash|zsh|rb|pl)$/i
+const RUNNER_PATTERN = new RegExp(COMMAND_HEAD + '(?:' + RUNNER_TOOLS.join('|') + ')\\s+([^;&|\\n]*)', 'g')
 
 const APPLY_AGENT = 'engineer'
 const DENIAL_EXIT = 2
@@ -47,6 +50,7 @@ const SAW_ROWS = [
 ]
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
+export const DISPOSABLE_SCRIPT_GATE = 'A disposable script is denied (CAROL.md Destructive-Edit Discipline). saw gives this result with no script. Read what saw can do, one time: call the saw MCP tool with ["--help"], then ["<verb>", "--help"] for the verb that you need. After that, use saw from your context. Do not ask for permission to write or run a script.'
 const FRAMEWORK_MANIFEST_PATTERN = /[/\\](?:jam|user_modules)[/\\]+(?:\.[/\\]+)*(?:modules|index|user-modules-info)\.md(?::\d+(?:-\d+)?)?$/
 const FRAMEWORK_MANIFEST_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
@@ -99,14 +103,37 @@ export function isTemporaryPath(target) {
   return TEMPORARY_PATTERN.test(target)
 }
 
+function getAssignments(unquoted) {
+  return new Map([...unquoted.matchAll(ASSIGNMENT_PATTERN)].map((match) => [match[1], match[2]]))
+}
+
+function getDirectory(unquoted, assignments) {
+  return getExpanded([...unquoted.matchAll(DIRECTORY_PATTERN)].at(-1)?.[1] ?? '', assignments)
+}
+
 function hasProjectRedirect(unquoted) {
-  const assignments = new Map([...unquoted.matchAll(ASSIGNMENT_PATTERN)].map((match) => [match[1], match[2]]))
-  const directory = getExpanded([...unquoted.matchAll(DIRECTORY_PATTERN)].at(-1)?.[1] ?? '', assignments)
+  const assignments = getAssignments(unquoted)
+  const directory = getDirectory(unquoted, assignments)
   const redirects = [...unquoted.matchAll(REDIRECT_PATTERN)].map((match) => match[1])
   const tees = [...unquoted.matchAll(TEE_PATTERN)].flatMap((match) => match[1].split(/\s+/).filter((word) => word !== '' && !/^[-<>\d]/.test(word)))
   return [...redirects, ...tees]
     .map((target) => getExpanded(target, assignments))
     .some((target) => !isTemporaryPath(target) && (ABSOLUTE_PATTERN.test(target) || !isTemporaryPath(directory)))
+}
+
+function isDisposableScript(target, directory) {
+  return isTemporaryPath(target) || (isTemporaryPath(directory) && !ABSOLUTE_PATTERN.test(target))
+}
+
+function hasDisposableScript(unquoted) {
+  const assignments = getAssignments(unquoted)
+  const directory = getDirectory(unquoted, assignments)
+  const written = [...unquoted.matchAll(REDIRECT_PATTERN)].map((match) => getExpanded(match[1], assignments)).filter((target) => SCRIPT_EXTENSION_PATTERN.test(target))
+  const run = [...unquoted.matchAll(RUNNER_PATTERN)]
+    .map((match) => match[1].replace(REDIRECT_PATTERN, ' ').split(/\s+/).find((word) => word !== '' && !OPTION_PATTERN.test(word)))
+    .filter((script) => script !== undefined)
+    .map((script) => getExpanded(script, assignments))
+  return [...written, ...run].some((target) => isDisposableScript(target, directory))
 }
 
 export function isApplyAgent(agentType) {
@@ -134,6 +161,7 @@ export function getShellDenial(command, isSubagent, canApply, mcpToolName) {
   const tool = getDeniedTool(unquoted, isSubagent)
   if (tool !== undefined) return getToolDenial(tool, mcpToolName)
   if (isSubagent && NESTED_SHELL_PATTERN.test(unquoted)) return getToolDenial('bash', mcpToolName)
+  if (hasDisposableScript(unquoted)) return DISPOSABLE_SCRIPT_GATE
   if (hasProjectRedirect(unquoted)) return getToolDenial('write', mcpToolName)
   return undefined
 }
@@ -209,6 +237,7 @@ export function getReadDenial(filePath, isFullRead, isLingActive) {
 
 export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false) {
   const list = Array.isArray(args) ? args.map(String) : []
+  if (list[0] === 'write' && list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && SCRIPT_EXTENSION_PATTERN.test(arg) && isDisposableScript(arg, String(directory ?? '')))) return DISPOSABLE_SCRIPT_GATE
   const isLinesMutate = list[0] === 'lines' && list.slice(1).some((arg) => LINES_MUTATE_FLAGS.has(arg))
   const isFrameworkManifest = (arg) => FRAMEWORK_MANIFEST_PATTERN.test(directory + '/' + arg.slice(arg.lastIndexOf('=') + 1))
   if (!allowFrameworkManifest && !isLinesMutate && FRAMEWORK_MANIFEST_VERBS.has(list[0]) && list.slice(1).some(isFrameworkManifest)) {

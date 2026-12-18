@@ -13,7 +13,6 @@ const USER_ORIGIN_KIND = 'composer'
 const CONTEXT_SEPARATOR = '\n\n'
 const NO_COUNTERPART_TOOLS = ['Monitor', 'mcp__worker__run']
 const CASE_ROOT = '/carol-root'
-const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const RULINGS = {
   'agent missing model denied': 'allow',
 }
@@ -28,11 +27,8 @@ function getOutcome(outcome) {
   return { status: 'completed', result: { output: { answers: getAnswers(outcome?.result) } } }
 }
 
-async function readFiles(carol, reads, outcome) {
-  for (const read of reads) {
-    const { file_path: filePath, ...range } = typeof read === 'string' ? { file_path: read } : read
-    await carol.finishTool('read', { input: { path: filePath, ...range }, status: outcome?.isError === true ? 'error' : 'completed' })
-  }
+async function readFiles(carol, reads) {
+  for (const filePath of reads) await carol.finishTool('read', { input: { path: filePath }, status: 'completed' })
 }
 
 const CALLS = {
@@ -51,8 +47,12 @@ async function callTool(carol, testCase) {
   const getCall = CALLS[testCase.tool] ?? (() => ['question', { questions: [] }])
   return carol.callTool(...getCall(testCase, carol))
 }
-async function readContractForPlanTool(carol, tool) {
-  if (tool !== CONTRACT_GATED_TOOL && QUESTION_TOOLS.includes(tool)) await readFiles(carol, CONTRACT)
+async function openContractGate(carol) {
+  await carol.callTool('question', { questions: [] })
+}
+
+async function openContractGateForPlanTool(carol, tool) {
+  if (tool !== CONTRACT_GATED_TOOL && QUESTION_TOOLS.includes(tool)) await openContractGate(carol)
 }
 
 async function sendPrompts(carol, prompts) {
@@ -63,20 +63,21 @@ async function sendPrompts(carol, prompts) {
   }
   return lastText
 }
-for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === undefined && !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
+for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === undefined && candidate.contextLinesOnResult === undefined && !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
   test(testCase.name, async () => {
     const rootAgent = (testCase.role ?? testCase.roleFile ?? testCase.agentType ?? '').toLowerCase() || undefined
     const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription, lingActive: testCase.lingActive === true })
     const lastText = await sendPrompts(carol, testCase.prompts)
-    await readFiles(carol, testCase.reads ?? [], testCase.toolOutcomes?.Read)
-    await sendPrompts(carol, testCase.promptsAfterReads ?? [])
+    await readFiles(carol, testCase.reads ?? [])
+    if (testCase.isContractChecked) await openContractGate(carol)
+    await sendPrompts(carol, testCase.promptsAfterCheck ?? [])
     for (const priorTool of testCase.priorTools ?? []) {
       expect(QUESTION_TOOLS).toContain(priorTool)
       await carol.callTool('question', { questions: [] })
       await carol.finishTool('question', getOutcome(testCase.toolOutcomes?.[priorTool]))
-      await readContractForPlanTool(carol, priorTool)
+      await openContractGateForPlanTool(carol, priorTool)
     }
-    await readContractForPlanTool(carol, testCase.tool)
+    await openContractGateForPlanTool(carol, testCase.tool)
     expect(await callTool(carol, testCase)).toBe(RULINGS[testCase.name] ?? testCase.expect)
     if (testCase.expectCommand !== undefined) expect(carol.lastInput.command).toBe(testCase.expectCommand)
     if (testCase.expectCommandStart !== undefined) expect(carol.lastInput.command).toStartWith(testCase.expectCommandStart)
@@ -204,5 +205,18 @@ test('first prompt puts the output style and session start entries', async () =>
   await carol.prompt('again')
   expect(carol.entries.map((entry) => entry.key).sort()).toEqual(['carol.output-style', 'carol.session-start'])
   expect(carol.entries.find((entry) => entry.key === 'carol.session-start').value).toStartWith('CAROL PROTOCOL ACTIVE')
+  await carol.close()
+})
+
+test('the 30th model request after a prompt carries the CAROL reminder', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist', childAgent: 'engineer', lingActive: false })
+  await carol.prompt('hello')
+  for (let count = 1; count < 30; ++count) expect(await carol.getSystem()).toEqual([])
+  expect(await carol.getSystem({ isSubagent: true })).toEqual([])
+  expect((await carol.getSystem()).at(0)).toStartWith('CAROL reminder: you are MACHINIST.')
+  expect(await carol.getSystem()).toEqual([])
+  await carol.prompt('again')
+  for (let count = 1; count < 30; ++count) expect(await carol.getSystem()).toEqual([])
+  expect((await carol.getSystem()).length).toBe(1)
   await carol.close()
 })

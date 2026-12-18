@@ -23,8 +23,25 @@ ln -sfn "$AGY_ROOT/mcp_config.json" "$PLUGIN_DIR/mcp_config.json"
 ln -sfn "$AGY_ROOT/hooks" "$PLUGIN_DIR/hooks"
 ln -sfn "$CAROL_ROOT/skills" "$PLUGIN_DIR/skills"
 
-# Rules link to the SSOT in ~/.carol/
-ln -sfn "$CAROL_ROOT/CAROL.md" "$PLUGIN_DIR/rules/AGENTS.md"
+# Rules come from the SSOT in ~/.carol/. agy truncates a rule file over 24,000 bytes, so
+# CAROL.md becomes two rule files, cut at the section rule nearest to its middle. agy applies
+# AGENTS.md by its name. The second file needs the always_on trigger in its frontmatter.
+rm -f "$PLUGIN_DIR/rules/AGENTS.md" "$PLUGIN_DIR/rules/AGENTS-2.md"
+CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" node -e '
+const fs = require("node:fs");
+const RULE_BYTE_LIMIT = 24000;
+const RULE_FILES = ["AGENTS.md", "AGENTS-2.md"];
+const RULE_FRONTMATTERS = ["", "---\ntrigger: always_on\n---\n"];
+const SECTION_RULE = "\n---\n";
+const text = fs.readFileSync(process.env.CAROL_ROOT + "/CAROL.md", "utf8");
+const middle = text.length / 2;
+const cuts = [...text.matchAll(/\n---\n/g)].map((match) => match.index + SECTION_RULE.length);
+const cut = cuts.reduce((nearest, index) => (Math.abs(index - middle) < Math.abs(nearest - middle) ? index : nearest));
+[text.slice(0, cut), text.slice(cut)].forEach((part, index) => {
+  if (Buffer.byteLength(part) > RULE_BYTE_LIMIT) throw new Error("CAROL.md part " + (index + 1) + " is over " + RULE_BYTE_LIMIT + " bytes");
+  fs.writeFileSync(process.env.PLUGIN_DIR + "/rules/" + RULE_FILES[index], RULE_FRONTMATTERS[index] + part);
+});
+'
 ln -sfn "$CAROL_ROOT/output-styles.md" "$PLUGIN_DIR/rules/output-styles.md"
 ln -sfn "$CAROL_ROOT/ARCHITECT.md" "$PLUGIN_DIR/rules/architect.md"
 

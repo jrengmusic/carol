@@ -122,7 +122,7 @@ if [ -f "$CAROL_ROOT/VERSION" ]; then
     IFS= read -r carol_version < "$CAROL_ROOT/VERSION" || true
     carol_version="${carol_version//[[:space:]]/}"
 fi
-carol_version=${carol_version:-"0.0.33"}
+carol_version=${carol_version:-"0.0.34"}
 
 divisor="${CAROL_CONTEXT_DIVISOR:-0}"
 [ -z "$divisor" ] && divisor=0

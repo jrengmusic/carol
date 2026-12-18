@@ -48,7 +48,7 @@ The core module header includes it (`jam_core.h`, `kuassa_core.h`).
 
 Discovery follows Housekeeper's **Small-Slice Loop** and **Batched Scope Extraction** (`housekeeper` skill). Never stop after one thin read and fill gaps by inference. Run focused Housekeeper slices across every touched concern and file, validate returned citations against the code, and merge all cited facts into the 6-layer Inventory.
 
-1. Read the CONTRACT: `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, `~/.carol/NAMES.md`.
+1. Apply the CONTRACT from your context: `MANIFESTO.md`, `CODING.md`, `NAMES.md`. Read a document from `~/.carol/` only when your context does not hold it.
 2. **Framework modules (Housekeeper UMI loop):** For JAM objectives, call `mcp__caroline__run` (`housekeeper` skill, `preset: "housekeeper"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) in focused per-concern slices before reading `jam_core` or any JAM module headers.
    - Hooks deny direct reads of `jam/index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `jam/index.md` exclusively.
    - Read the core module header (`jam_core.h` / `kuassa_core.h`), core Identifier vocabulary (`cast/core.md`), and only the shortlisted module headers, Doxygen XML, and `ling` AST (`findReferences` / `impact`) for Layers 2-6.

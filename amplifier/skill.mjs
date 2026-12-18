@@ -99,7 +99,7 @@ ${primaryRows}
 ## Activation Steps
 
 1. Reply: \`<ROLE> ready to Rock 'n Roll!\`, with your role from the Session Role table.
-2. Read the core contract and your role file immediately:
+2. Read the core contract and your role file one time, now. After this read, apply them from your context. Read a document again only when the host removed it from your context:
    - \`references/contract/CAROL.md\`
    - \`references/contract/ARCHITECT.md\`
    - \`references/contract/output-styles.md\`
@@ -148,7 +148,7 @@ Follow these rules on every subagent call:
 
 ## Plan Gate (Contract Validation)
 
-Before presenting or writing any plan after \`/plan\` or \`/goplan\`, CONDUCTOR MUST read \`references/contract/MANIFESTO.md\`, \`references/contract/CODING.md\`, and \`references/contract/NAMES.md\` in full and validate 100% adherence to Design by Contract.
+Before presenting or writing any plan after \`/plan\` or \`/goplan\`, CONDUCTOR checks the plan against CONTRACT in its context: \`references/contract/MANIFESTO.md\`, \`references/contract/CODING.md\`, and \`references/contract/NAMES.md\`. CONDUCTOR validates 100% adherence to Design by Contract. It does not read the three files again while its context holds them.
 
 ## Slash Commands
 
@@ -169,11 +169,12 @@ ${contractLines}
 ## Tool Discipline (Amplifier MCP)
 
 - All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`jam/index.md\` and Doxygen XML).
+- Never write a disposable script, and never call another tool, for a result that \`saw\` gives. Amplifier denies a script in a temporary folder: the write and the run.
 - \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
 - The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, and read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`). \`CAROL.md\` Git rules govern.
-- \`CAROL.md\` Build governs every build. A build never validates code. \`scout\` profile builds and \`whatdbg\` debug builds have ARCHITECT's standing grant for iterative builds. Final verification (\`cast\`) has two builds per sprint: one before post-code \`@Auditor\` and one after it.
+- \`CAROL.md\` Build governs every build. A build never validates code. A build is complete only when it is clean: no error and no warning. A sprint builds and tests only its own project. \`scout\` profile builds and \`whatdbg\` debug builds run iteratively with no grant. The words \`build permission granted\` open iterative \`cast\` builds until the session ends. Without that grant, final verification (\`cast\`) has two builds per sprint: one before post-code \`@Auditor\` and one after it.
 - Never write comments or doxygen pre-audit. Run the post-audit doxygen pass via \`@Engineer\` on cloud in narrow header slices (\`references/skills/doxygen-writer.md\`), validate every block against the code, and verify with \`ninja doxygen\` via \`bash_run\`.
 `;
 }

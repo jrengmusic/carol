@@ -14,14 +14,15 @@ import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
   BUILD_EVENT,
-  CONTRACT_DOCUMENTS,
-  CONTRACT_DOCUMENT_PATTERN,
+  BUILD_GRANT_PATTERN,
+  CONTRACT_GATE,
   GO_COMMAND_PATTERN,
   GIT_INSTRUCTION_PATTERN,
   LOG_COMMAND_PATTERN,
   PLAN_AUDIT_EVENT,
   EMPTY_SPRINT,
   PLAN_COMMAND_PATTERN,
+  STEP_GATE,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
@@ -29,17 +30,17 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
-  getContractPageDocuments,
   getGitCallDenial,
   getShellGitDenial,
   getPlanContractDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
+  getReminder,
+  REMINDER_STEP_INTERVAL,
   getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
-  getSprintWithPrompt,
   getSprintWithout,
   getSprintWithoutLast,
   getSubagentReuseDenial,
@@ -76,9 +77,7 @@ const SCOUT_MCP_PATTERN = /^mcp__scout__/
 const WHATDBG_MCP_PATTERN = /^mcp__whatdbg__/
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke mcp__caroline__run with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke mcp__caroline__run with traceProgram.'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with the Read tool or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
 const BACKGROUND_GATE = 'A subagent runs no background command (CAROL.md Subagent Return Format: the report is the final output). Run this command in the foreground, wait for it to finish, and put its result in your report.'
-const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with the Read tool, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const getHeadlessWorkerGate = (backend) => `Subagent backend is set to ${backend} (/workers ${backend}). Delegate specialist roles via mcp__worker__run with backend "${backend}", not Agent/Task. Run /workers native to switch back.`
 const getBackendMismatchGate = (active, passed) => `Subagent backend is set to ${active} (/workers ${active}). Pass backend "${active}" to mcp__worker__run, or run /workers ${passed} to switch.`
 const WORKERS_NATIVE_GATE = 'Subagent backend is set to native. Delegate specialist roles via Agent, or run /workers agy or /workers opencode to switch to headless workers.'
@@ -89,14 +88,16 @@ const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = '/commands/truth.md'
-const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test.'
+const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test. List as open work only what the active PLAN or the words of ARCHITECT name. Do not list a test, a build or a check that neither one names.'
 const IDLE_STATE = 'idle'
 
 const armedAtMs = atom({ plugin: 'carol', key: 'armedAtMs' }, 0)
 const isNoGateArmed = atom({ plugin: 'carol', key: 'isNoGateArmed' }, false)
 const isGitInstructed = atom({ plugin: 'carol', key: 'isGitInstructed' }, false)
+const isBuildGranted = atom({ plugin: 'carol', key: 'isBuildGranted' }, false)
+const stepCount = atom({ plugin: 'carol', key: 'stepCount' }, 0)
 const sessionAgentType = atom({ plugin: 'carol', key: 'sessionAgentType' }, '')
-const contractReads = atom({ plugin: 'carol', key: 'contractReads' }, [])
+const isContractChecked = atom({ plugin: 'carol', key: 'isContractChecked' }, false)
 const workerBackend = atom({ plugin: 'carol', key: 'workerBackend' }, WORKER_BACKEND_NATIVE)
 const isCompactPending = atom({ plugin: 'carol', key: 'isCompactPending' }, false)
 const isCompactArmed = atom({ plugin: 'carol', key: 'isCompactArmed' }, false)
@@ -148,20 +149,13 @@ async function isNoGateRun($) {
   return (await read($, isNoGateArmed)) && (await getRole($)) === DEFAULT_ROLE
 }
 
-async function isContractUnread($) {
-  return (await getRole($)) === DEFAULT_ROLE && (await read($, contractReads)).length < CONTRACT_DOCUMENTS.length
+async function isContractUnchecked($) {
+  return (await getRole($)) === DEFAULT_ROLE && !(await read($, isContractChecked))
 }
 
-async function addContractDocuments($, documents) {
-  if (documents.length === 0) return
-  await update($, contractReads, (reads) => [...new Set([...reads, ...documents])])
-  if ((await read($, contractReads)).length >= CONTRACT_DOCUMENTS.length) await update($, isPlanContractPending, () => false)
-}
-
-async function addContractRead($, e, outcome) {
-  const document = String(e.file_path ?? '').match(CONTRACT_DOCUMENT_PATTERN)?.[1]
-  const isFullRead = e.offset === undefined && e.limit === undefined && outcome.isError !== true
-  if (document !== undefined && isFullRead) await addContractDocuments($, [document])
+async function setContractChecked($) {
+  await update($, isContractChecked, () => true)
+  await update($, isPlanContractPending, () => false)
 }
 
 async function getExpectedModel($, agentType) {
@@ -271,9 +265,8 @@ async function getManifestText($, e) {
 }
 
 async function removeFailedBuild($, e) {
-  const directory = await $.session.cwd()
-  const events = await readSprintEvents($, directory)
-  if (isSlotBuild(e, await getManifestText($, e), events)) {
+  if (isSlotBuild(e, await getManifestText($, e), await read($, isBuildGranted))) {
+    const directory = await $.session.cwd()
     const sprintLogMs = await getSprintLogMs($, directory)
     await update($, sprint, (current) => getSprintWithoutLast(current, sprintLogMs, BUILD_EVENT))
   }
@@ -341,12 +334,19 @@ async function getBuildVerdict($, e) {
     manifestText,
     events,
     isConductorSession: isConductor,
+    isBuildGranted: await read($, isBuildGranted),
     isPlanAuditPending: await read($, isPlanAuditPending),
     unreadBriefPaths: isConductor ? await getUnreadBriefPaths($) : [],
   })
   if (denial !== undefined) return { deny: denial }
-  if (isConductor && isSlotBuild(e, manifestText, events)) await addSprintEvent($, directory, BUILD_EVENT)
+  if (isConductor && isSlotBuild(e, manifestText, await read($, isBuildGranted))) await addSprintEvent($, directory, BUILD_EVENT)
   return undefined
+}
+
+async function getStepReminder($, agentId) {
+  if (await isSubagentCall($, agentId)) return undefined
+  await update($, stepCount, (count) => count + 1)
+  return getReminder(await getRole($), await read($, stepCount), REMINDER_STEP_INTERVAL)
 }
 
 export function register(on) {
@@ -365,8 +365,7 @@ export function register(on) {
     if (USER_ORIGIN_KINDS.includes(e.origin.kind)) {
       if (NO_GATE_PATTERN.test(e.text)) await armNoGate($)
       await update($, isGitInstructed, () => GIT_INSTRUCTION_PATTERN.test(e.text))
-      const sprintLogMs = await getSprintLogMs($, await $.session.cwd())
-      await update($, sprint, (current) => getSprintWithPrompt(current, sprintLogMs, e.text))
+      if (BUILD_GRANT_PATTERN.test(e.text)) await update($, isBuildGranted, () => true)
       if (STOP_COMMAND_PATTERN.test(e.text)) {
         await update($, isNoGateArmed, () => false)
         await update($, isPlanContractPending, () => false)
@@ -384,7 +383,7 @@ export function register(on) {
       const workersMatch = e.text.match(WORKERS_COMMAND_PATTERN)
       if (workersMatch) await update($, workerBackend, () => workersMatch[1].toLowerCase())
       if (PLAN_COMMAND_PATTERN.test(e.text)) {
-        await update($, contractReads, () => [])
+        await update($, isContractChecked, () => false)
         await update($, isPlanContractPending, () => true)
       }
       if (GOPLAN_COMMAND_PATTERN.test(e.text)) {
@@ -393,6 +392,7 @@ export function register(on) {
         await update($, isPlanAuditPending, () => false)
       }
       await update($, isCompactPending, () => false)
+      await update($, stepCount, () => 0)
     }
     return next(e)
   })
@@ -406,10 +406,12 @@ export function register(on) {
     const planStopBlock = getPlanStopBlock({
       isConductorSession: (await getRole($)) === DEFAULT_ROLE,
       isPlanContractPending: await read($, isPlanContractPending),
-      contractReads: await read($, contractReads),
       isStopHookActive: e.stop_hook_active,
     })
-    if (planStopBlock !== undefined) return { block: planStopBlock }
+    if (planStopBlock !== undefined) {
+      await setContractChecked($)
+      return { block: planStopBlock }
+    }
     const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
     if (skippedReadBlock !== undefined) return { block: skippedReadBlock }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
@@ -433,19 +435,32 @@ export function register(on) {
     return result
   })
 
+  on('session.compact', async ($, e, next) => {
+    if (e.agentId !== undefined) return next(e)
+    await update($, stepCount, () => REMINDER_STEP_INTERVAL - 1)
+    const instructions = (e.instructions ?? '').includes(COMPACT_INSTRUCTIONS) ? e.instructions : [e.instructions, COMPACT_INSTRUCTIONS].filter((text) => text !== undefined && text !== '').join(' ')
+    return next({ ...e, instructions })
+  })
+
   on('tool.call', { tool: ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'] }, async ($, e, next) => {
     if (await isNoGateRun($)) return { deny: STEP_GATE }
-    if (e.tool === QUESTION_TOOL && (await isContractUnread($))) return { deny: CONTRACT_GATE }
+    if (e.tool === QUESTION_TOOL && (await isContractUnchecked($))) {
+      await setContractChecked($)
+      return { deny: CONTRACT_GATE }
+    }
     if (e.tool === ENTER_PLAN_TOOL && (await getRole($)) === DEFAULT_ROLE) {
-      await update($, contractReads, () => [])
+      await update($, isContractChecked, () => false)
       await update($, isPlanContractPending, () => true)
     }
     if (e.tool === EXIT_PLAN_TOOL && (await getRole($)) === DEFAULT_ROLE) {
-      const planDenial = getPlanContractDenial(await read($, contractReads))
-      if (planDenial !== undefined) return { deny: planDenial }
+      const planDenial = getPlanContractDenial(await read($, isContractChecked))
+      if (planDenial !== undefined) {
+        await setContractChecked($)
+        return { deny: planDenial }
+      }
     }
     const outcome = await next(e)
-    if (e.tool === QUESTION_TOOL) await update($, contractReads, () => [])
+    if (e.tool === QUESTION_TOOL) await update($, isContractChecked, () => false)
     if (e.tool === EXIT_PLAN_TOOL) await update($, isPlanContractPending, () => false)
     const feedback = getFeedbackText(outcome)
     if (NO_GATE_PATTERN.test(feedback)) await armNoGate($)
@@ -456,7 +471,6 @@ export function register(on) {
     const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isLingActive($))
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
-    await addContractRead($, e, outcome)
     if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
     return outcome
   }).catch(failClosed)
@@ -569,7 +583,9 @@ export function register(on) {
   on('tool.call', async ($, e, next) => {
     if (SCOUT_MCP_PATTERN.test(e.tool ?? '')) return { deny: SCOUT_GATE }
     if (WHATDBG_MCP_PATTERN.test(e.tool ?? '')) return { deny: WHATDBG_GATE }
-    return next(e)
+    const result = await next(e)
+    const reminder = await getStepReminder($, e.agentId)
+    return reminder === undefined ? result : { ...result, context: [...(result?.context ?? []), reminder] }
   }).catch(failClosed)
   on('tool.call', { tool: 'Edit' }, async () => ({ deny: getToolDenial('Edit', SAW_MCP_TOOL) })).catch(failClosed)
   on('tool.call', { tool: 'Write' }, async () => ({ deny: getToolDenial('Write', SAW_MCP_TOOL) })).catch(failClosed)
@@ -584,14 +600,16 @@ export function register(on) {
       isConductorSession: await isConductorSession($, e.agentId),
       isDiscoverySurface: await isDiscoverySurface($),
       isDiscoveryReady: await read($, isDiscoveryReady),
-      contractReads: await read($, contractReads),
+      isContractChecked: await read($, isContractChecked),
     })
-    if (planDenial !== undefined) return { deny: planDenial }
+    if (planDenial !== undefined) {
+      await setContractChecked($)
+      return { deny: planDenial }
+    }
     const outcome = await next(e)
     if (!isSubagent && outcome.isError !== true) {
       await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
       const runArguments = e.arguments ?? []
-      await addContractDocuments($, getContractPageDocuments(runArguments, e.directory))
       if ((await getRole($)) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) await update($, isPlanAuditPending, () => true)
     }
     return outcome

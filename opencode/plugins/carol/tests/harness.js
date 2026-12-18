@@ -145,9 +145,14 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
       return event.result
     },
     async getTools({ isSubagent = false } = {}) {
-      const event = { sessionID: isSubagent ? CHILD_SESSION : ROOT_SESSION, tools: { question: {}, edit: {}, patch: {}, grep: {}, write: {}, read: {} } }
+      const event = { sessionID: isSubagent ? CHILD_SESSION : ROOT_SESSION, system: [], tools: { question: {}, edit: {}, patch: {}, grep: {}, write: {}, read: {} } }
       await hooks['session.context'](event)
       return Object.keys(event.tools)
+    },
+    async getSystem({ isSubagent = false } = {}) {
+      const event = { sessionID: isSubagent ? CHILD_SESSION : ROOT_SESSION, system: [], tools: {} }
+      await hooks['session.context'](event)
+      return event.system.map((part) => part.text)
     },
     async stop(sessionID = ROOT_SESSION) {
       await events.push({ type: 'session.execution.succeeded', data: { sessionID } })

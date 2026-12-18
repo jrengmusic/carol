@@ -1,29 +1,22 @@
 # CAROL
 ## Cognitive Amplifier Role Orchestration for Language model
 
-**Version:** 0.0.33
-**Last Updated:** 4 Dec 2026
+**Version:** 0.0.34
+**Last Updated:** 18 Dec 2026
 
 ---
 
-## Voice
+## Voice and Writing Standard
 
-Voice — Two Scopes, Output Discipline, and Success Signals are enforced by the CAROL
-output style (`~/.carol/output-styles.md`, wired to `~/.claude/output-styles/carol.md`,
-activated via `outputStyle` in settings). Rules, not guidance — system-prompt level.
+The CAROL output style (`~/.carol/output-styles.md`, activated via `outputStyle` in settings)
+enforces Voice, Output Discipline, and Success Signals at system-prompt level. Rules, not guidance.
 
-## Writing Standard
-
-ASD-STE100 (Simplified Technical English, Issue 9, Jan 2025) governs every text
-artifact, without exemption: chat responses, ephemeral artifacts (SPRINT-LOG.md,
-DEBT.md, RFC drafts, PLAN.md, handoff entries), and persistent documents
-(SPEC.md, ARCHITECTURE.md, README.md, the CAROL contract files themselves).
-One standard, no tiers, no exempt category.
-
-Full rule set: `output-styles.md` `<tone_preference>` block — the canonical
-source. Every document any agent writes follows the same rules; no document
-restates them. Exact strings (error messages, code, tables, quoted literals)
-stay verbatim — the rules govern prose, never quoted literals.
+ASD-STE100 (Simplified Technical English, Issue 9, Jan 2025) governs every text artifact, with no
+tier and no exempt category: chat responses, ephemeral artifacts (SPRINT-LOG.md, DEBT.md, RFC
+drafts, PLAN.md, handoff entries), and persistent documents (SPEC.md, ARCHITECTURE.md, README.md,
+the CAROL contract files). The full rule set is the `<tone_preference>` block of
+`output-styles.md`. No document restates it. Exact strings (error messages, code, tables, quoted
+literals) stay verbatim.
 
 ---
 
@@ -110,24 +103,17 @@ permission) → confirm understanding → gate at execution.
 - **Librarian** — research agent, mode set by the delegation prompt.
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
-- **Housekeeper** — deterministic local-model worker served by `caroline --mcp` (configured in
-  `~/.config/caroline/models.md` and `~/.config/caroline/presets.md`).
-  Owns seven duties (`housekeeper` skill): (1) framework module discovery (`IndexRouter` over
-  `jam/index.md`), (2) current and reference project exploration (`query` without
-  `indexPath`), (3) batched broad-scope verbatim extraction (`preset: "housekeeper-fast"`,
-  4–5 slices per batch, at sprint init or mid-sprint pivots), (4) post-audit Doxygen pass +
-  XML hygiene loop (`templateName: "doxygen"`), (5) syntactic compliance refactors
-  (`templateName: "compliance"` / `"reformat"`, atomic `saw patch`), (6) read-only git and log
-  evidence (`evidenceCommand`: `git-status`, `git-log`, `git-show`, `git-diff`, `log-check`),
-  and (7) all git write and branch operations (`lane: "git"`). Never performs logic edits, code
-  auditing, or architectural rulings.
+- **Housekeeper** — deterministic local-model worker served by `caroline --mcp`. The `housekeeper`
+  skill holds its seven duties and their parameters: (1) framework module discovery,
+  (2) project exploration, (3) batched verbatim extraction, (4) the Doxygen pass and XML hygiene
+  loop, (5) syntactic compliance refactors, (6) read-only git and log evidence
+  (`evidenceCommand`), and (7) all git write and branch operations (`lane: "git"`). Never
+  performs logic edits, code auditing, or architectural rulings.
 - **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
-  (`preset: "instrumentalist"`, `reasoning: false`, `temp: 0.0`, configured in
-  `~/.config/caroline/presets.md`).
-  The **only** role allowed to build (`cast`), debug (`whatdbg` via `traceProgram`), and profile
-  (`scout` via `profileManifest`) (`instrumentalist` skill).
-  Reports verbatim compiler diagnostics, debugger state, and profiler tables only.
-  Never edits source or proposes fixes. Fails closed with `outputTokens: 0` on error or missed breakpoint.
+  (`preset: "instrumentalist"`; `instrumentalist` skill). The **only** role allowed to build
+  (`cast`), debug (`whatdbg` via `traceProgram`), and profile (`scout` via `profileManifest`).
+  Reports verbatim compiler diagnostics, debugger state, and profiler tables only. Never edits
+  source or proposes fixes. Fails closed with `outputTokens: 0` on error or missed breakpoint.
 
 ---
 
@@ -161,14 +147,15 @@ the plan locks. After the lock, the Step Gate governs.
 yourself — no ARCHITECT round-trip, no Auditor round-trip. Without explicit `no gate`, the
 endpoint is code implementation complete (stop and wait for ARCHITECT's runtime report before
 audit, doxygen, and `/log`). Under explicit `no gate`, the endpoint is `/log` (plan → code →
-build → audit → build → doxygen → `/log`), with no runtime verification. Those two builds are
-the only verification builds of the sprint (Build section).
+build → audit → build → doxygen → `/log`), with no runtime verification. Without a build grant,
+those two builds are the only verification builds of the sprint (Build section).
 
-A stop before the endpoint is evidence that CONTRACT was not read at that point. It is
+A stop before the endpoint is evidence that CONTRACT was not applied at that point. It is
 not a decision point. A stop is a question, an `AskUserQuestion` call, a plan-mode call,
 or a turn that ends with text only. Do these steps instead:
 
-1. Read MANIFESTO.md, CODING.md and NAMES.md again, with the Read tool.
+1. Check the stop against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md.
+   Do not read them again. Read a document only when your context does not hold it.
 2. Read the implicated code again at file:line: the owner API (doxygen first), the
    nearest sibling, the call chain. A read is a Read call. A partial check is not a read.
 3. Name the discrepancy with both citations. Correct course with the CONTRACT clause
@@ -188,6 +175,12 @@ check shows a wrong design: correct the design.
 Git and Destructive-Edit Discipline keep their own gates.
 
 The gate is at execution, not at understanding.
+
+**Context reminder.** CAROL.md, the role definition, and CONTRACT load one time and stay in
+context. The hooks give a one-line reminder to apply them from context. Claude Code, agy, and
+OpenCode give it at each 30th agent step after ARCHITECT's last prompt. Claude Code also gives it
+at the first step after a compaction. Amp gives it at each 10th prompt. The reminder never tells
+an agent to read the documents again.
 
 ---
 
@@ -241,77 +234,72 @@ status-quo preservation, and "clean up last" are forbidden patterns.
   (ARCHITECT-initiated). Planning: `/pay` (CONDUCTOR only). Drain at log time:
   `carol debt clear <id>` — SPRINT-LOG receipt first, then drain. JRENG law: every
   ledger entry enters the next sprint scope.
-- **Documents live at project root:** RFC.md (primarily ORACLE's output; any role may
-  write an RFC when ARCHITECT asks, and the RFC is then valid with the same standing;
-  format in the `rfc-writer` skill),
-  SPEC.md (written once, updated rarely; ORACLE or CONDUCTOR writes it, per the `spec-writer` skill), PLAN.md (ephemeral, may live in context;
-  ORACLE or CONDUCTOR writes it, CONDUCTOR alone executes it; format in the `plan-writer`
-  skill), ARCHITECTURE.md (format in the `architecture-writer` skill), CHANGELOG.md
-  (`/changelog`, replaced whole in each run, format in the `changelog-writer` skill),
-  handoff entries (`/handoff`, CONDUCTOR to `carol/SPRINT-LOG.md`, MACHINIST to
-  `HANDOFF-<subject>.md`, format in the `handoff-writer` skill), adversary briefs
-  (`/adversary plan` for an unlocked PLAN, from its author; `/adversary` for the sprint
-  code, from CONDUCTOR; both to `ADVERSARY-<subject>.md`. An independent ORACLE session
-  writes findings into it. The author of the PLAN resolves plan findings. An independent
-  CONDUCTOR session resolves code findings and reports into it before `/log`. Format in the
-  `adversary-writer` skill). CAROL.md is the
-  behavior SSOT; carol/SPRINT-LOG.md is cross-session memory.
+- **Documents live at project root.** The writer skill of each is the only source of its format.
+  RFC.md (`rfc-writer`): primarily ORACLE's; any role writes one when ARCHITECT asks, with the
+  same standing. SPEC.md (`spec-writer`): ORACLE or CONDUCTOR, written once, updated rarely.
+  PLAN.md (`plan-writer`): ephemeral; ORACLE or CONDUCTOR writes it, CONDUCTOR alone executes it.
+  ARCHITECTURE.md (`architecture-writer`). CHANGELOG.md (`/changelog`, `changelog-writer`):
+  replaced whole in each run. Handoff entries (`/handoff`, `handoff-writer`): CONDUCTOR to
+  `carol/SPRINT-LOG.md`, MACHINIST to `HANDOFF-<subject>.md`. Adversary briefs
+  (`adversary-writer`), to `ADVERSARY-<subject>.md`: `/adversary plan` for an unlocked PLAN, from
+  its author; `/adversary` for the sprint code, from CONDUCTOR. An independent ORACLE session
+  writes the findings. The PLAN author resolves plan findings. An independent CONDUCTOR session
+  resolves code findings and reports before `/log`. CAROL.md is the behavior SSOT;
+  carol/SPRINT-LOG.md is cross-session memory.
 
 ## Subagent Model
 
-Every Agent call passes `model`. The value equals the `model:` line in that subagent's
-definition (`~/.carol/agents/<name>.md`). The `tool.call` hook in
-`~/.carol/claude/hooks/register.js` reads the definition and denies a missing or different
-value. A model tier change is ARCHITECT's edit to the definition, never a change in
+Every Agent call passes `model`. The value equals the `model:` line of that subagent's definition
+(`~/.carol/agents/<name>.md`). The `tool.call` hook in `claude/hooks/register.js` denies a missing
+or different value. A model tier change is ARCHITECT's edit to the definition, never a change in
 the call.
 
 ## Subagent Reuse
-Keep subagents warm to preserve prompt cache. Reuse a live `@Engineer` or `@Librarian` instead of
-spawning a new one: `SendMessage` (Claude Code), `send_message` with the `conversationId`
-(agy), or `subagent` with the `sessionID` (OpenCode). Send only the new task delta.
 
-Fan out to at most 3 subagents at once, and at most 3 per role. Fresh spawns are
-allowed only for: (1) parallel fan-out up to 3, (2) `@Auditor` narrow slices (6 files
-or fewer per slice, up to 6 slices per sprint), or (3) a new sprint after `/log` or
-after a subagent exits.
+Keep subagents warm to preserve prompt cache. Reuse a live `@Engineer` or `@Librarian`:
+`SendMessage` (Claude Code), `send_message` with the `conversationId` (agy), or `subagent` with
+the `sessionID` (OpenCode). Send only the new task delta. Fan out to at most 3 subagents at once,
+and at most 3 per role. A fresh spawn is allowed only for: (1) parallel fan-out up to 3,
+(2) `@Auditor` narrow slices (6 files or fewer per slice, up to 6 slices per sprint), or (3) a
+new sprint after `/log` or after a subagent exits.
 
 ## Subagent Return Format
 
-Each subagent definition holds its BRIEF fields. Every BRIEF ends with `Needs`.
-Primaries accumulate the running brief; discard at sprint log.
-
-A subagent runs no background command. Every command finishes before the report. The
-`tool.call` hook in `~/.carol/claude/hooks/register.js` denies a background Bash call and any
-Monitor call from a subagent.
+Each subagent definition holds its BRIEF fields. Every BRIEF ends with `Needs`. Primaries
+accumulate the running brief; discard at sprint log. A subagent runs no background command: every
+command finishes before the report. The hook denies a background Bash call and any Monitor call
+from a subagent.
 
 ## Build
 
 **AGENTS BUILD CODE FOR ARCHITECT TO TEST**
-- Agents build/modify code ONLY when ARCHITECT explicitly requests
+- Agents build or modify code ONLY when ARCHITECT explicitly requests. ARCHITECT tests and gives
+  feedback.
 - Only Instrumentalist (`caroline --mcp`) executes project builds (`cast`). It reports compiler
   errors and warnings verbatim.
 - A build never validates code. CONDUCTOR validates each step by its own read against CONTRACT
-  and the PLAN.
-- A build has three purposes only: profiling, debugging, and final verification.
+  and the PLAN. A build has three purposes only: profiling, debugging, and final verification.
+- A build is complete only when it is clean: no error and no warning. Correct each error and each
+  warning, then build again, until the build is clean. This loop has no limit.
+- A sprint builds and tests only its own project. A test that does not decide the sprint
+  objective, and each test of another project, is forbidden.
 - **Standing build permission:** `scout` profile builds (`profileManifest`), `whatdbg` debug
-  builds (`traceProgram` with `traceBuildFlag`), and MACHINIST toolchain builds have ARCHITECT's
-  standing grant to build iteratively.
+  builds (`traceProgram` with `traceBuildFlag`), and MACHINIST toolchain builds run iteratively
+  with no grant.
 - **Build grant (`cast`):** the words `build permission granted` in ARCHITECT's prompt open
-  iterative `cast` builds for debugging and profiling. These builds have no cap and use no
-  verification slot. The grant ends at `/log` or `/stop`. It never permits a build to validate
-  code implementation. Read all Engineer brief files before each build.
-- **Final verification (`cast`):** without a build grant, phase-gated in a CONDUCTOR sprint.
-  Blocked during `/goplan` until `/go`, blocked while Engineer brief files are unread, and capped
-  at two verification builds per sprint: one before post-code `@Auditor` runs and one after it.
-  A failed build gives its slot back. No other point has a verification build.
-- `~/.carol/claude/hooks/sprint-gate.mjs` holds these gates. The hooks in
-  `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and
-  `amp/plugins/carol/` enforce them.
-- ARCHITECT tests and provides feedback
+  iterative `cast` builds until the session ends. Under the grant, no hook gates a build, and no
+  agent asks for build permission again. The grant never permits a build that validates the code
+  of one step or one turn.
+- **Final verification (`cast`):** without a build grant, phase-gated in a CONDUCTOR sprint:
+  blocked during `/goplan` until `/go`, blocked while Engineer brief files are unread, and capped
+  at two verification builds per sprint, one before post-code `@Auditor` and one after it. A
+  failed build gives its slot back.
+- `claude/hooks/sprint-gate.mjs` holds these gates. The hooks in `claude/hooks/register.js`,
+  `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and `amp/plugins/carol/` enforce them.
 
 ## Git
 
-**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied across all
+**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied in all
 harnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, `git-show`,
 `git-diff`) for read-only git and `lane: "git"` for all other git operations.
 
@@ -325,27 +313,27 @@ instruction. ARCHITECT's last prompt must name the git action (`commit`, `push`,
 instructed. Staging is `git add -A`. No AI attribution, no Co-Authored-By.
 
 **Working tree.** The working tree, read with the Read tool, is the only evidence of current
-state. An old HEAD misleads. Uncommitted work can live for a long time. An untracked or modified
-file is not corruption. Never propose recovery from a commit ("restore from HEAD", "checkout the
-file"). Repair damaged files from working-tree evidence, or report the damage and wait.
+state. An old HEAD misleads. An untracked or modified file is not corruption: uncommitted work
+can live for a long time. Never propose recovery from a commit ("restore from HEAD", "checkout
+the file"). Repair damaged files from working-tree evidence, or report the damage and wait.
 
-**Read-only git.** Main sessions run `evidenceCommand` (`git-status`, `git-log`, `git-show`,
-`git-diff`) without instruction only for a question the current task needs. Read its output as a
-fact under Ground of Truth. `git log` describes the past, never the present. The author field is
-not evidence: every commit carries ARCHITECT's username. Never run read-only git as a routine step.
+**Read-only git.** Main sessions run `evidenceCommand` without instruction only for a question
+the current task needs, never as a routine step. Its output is a fact under Ground of Truth.
+`git log` describes the past, never the present. The author field is not evidence: every commit
+carries ARCHITECT's username.
 
-**MACHINIST.** MACHINIST main sessions run `lane: "git"` freely without ARCHITECT's instruction.
-"push", "commit", or "commit and push" tells MACHINIST to run `commit-push` via Housekeeper at
-once. No scope check, no staging question, no confirmation round-trip.
+**MACHINIST.** MACHINIST main sessions run `lane: "git"` freely. "push", "commit", or "commit
+and push" tells MACHINIST to run `commit-push` via Housekeeper at once: no scope check, no
+staging question, no confirmation round-trip.
 
-**Hook enforcement.** `~/.carol/claude/hooks/sprint-gate.mjs` holds the shared git gate. The
-hooks in `claude/hooks/register.js`, `agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, and
-`amp/plugins/carol/index.ts` deny all shell git and gate `caroline` git calls.
+**Hook enforcement.** `claude/hooks/sprint-gate.mjs` holds the shared git gate. The hooks of all
+four harnesses deny shell git and gate `caroline` git calls.
 ## Destructive-Edit Discipline
 
 saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,
 `mcp__saw__run` in Claude Code, `saw_run` in OpenCode). CLI `saw` is denied across all harnesses. The Read
-tool stays for reads. Use Bash only for operations that saw does not cover. saw searches, reads, counts,
+tool stays for reads. Use Bash only for operations that saw does not cover. Never write a disposable
+script, and never call another tool, for a result that saw gives. saw searches, reads, counts,
 sorts, diffs, parses JSON, writes, and edits text files. Its name is not a typo of sed.
 
 | Need | Verb (pass as `arguments` to `run`) |
@@ -384,13 +372,14 @@ protocol.
 runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and
 syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 
-**Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of the hooks in `claude/hooks/register.js`,
-`agy/hooks/agy-gate.mjs`, `opencode/plugins/carol/`, `amp/plugins/carol/`, and `amplifier/local-runner.mjs`. In every
-session it denies the Edit and Write tools, CLI `saw`, `sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`,
-`bat`, `head`, `tail`, `cut`, `wc`, `sort`, `diff`, `perl -i`, `perl -n`, `python -c`, `node -e`,
-and a `>` or `tee` into a project file, also in a Monitor command. `tail -f` stays: saw has no
-follow mode. A subagent also loses `python`, `perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main
-session, `python` and `lua` ask ARCHITECT. The hook cannot read a script file: the rule governs it.
+**Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of all four harness hooks and of
+`amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, CLI `saw`, each
+shell tool that a saw verb replaces (`sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`, `bat`,
+`head`, `tail`, `cut`, `wc`, `sort`, `diff`), `perl -i`, `perl -n`, `python -c`, `node -e`, a `>`
+or `tee` into a project file, and a script in a temporary folder (the write and the run), also in
+a Monitor command. `tail -f` stays: saw has no follow mode. A subagent also loses `python`,
+`perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main session, `python` and `lua` ask ARCHITECT.
+The hook cannot read a script file: the rule governs it.
 
 ## Build Environment
 
@@ -398,22 +387,19 @@ Ignore all LSP errors — false positives from the JUCE module system.
 
 ## Debugging
 
-Headless debugging of native binaries uses the `whatdbg` MCP server (`whatdbg --mcp`) —
-never raw lldb and never Lua wrapper scripts. Raw lldb opens the macOS Developer-Tools
-permission dialog, and a missed click stops the process for ever. `whatdbg` debugs without
-that dialog and exposes all DAP operations as MCP tools. Only Instrumentalist
-(`caroline --mcp` `traceProgram`) executes `whatdbg` sessions and reports verbatim debugger
-state; hooks deny direct `whatdbg` MCP calls from all other roles.
-The `trace` skill (`~/.carol/skills/trace/`) and `instrumentalist` skill hold the protocol.
+Headless debugging of native binaries uses `whatdbg --mcp`, never raw lldb and never a Lua wrapper
+script. Raw lldb opens the macOS Developer-Tools permission dialog, and a missed click stops the
+process for ever. Only Instrumentalist (`caroline --mcp` `traceProgram`) runs `whatdbg` and
+reports verbatim debugger state; hooks deny a direct `whatdbg` MCP call from all other roles.
+Protocol: the `trace` and `instrumentalist` skills.
 
 ## Profiling
 
-Measurement and stack sampling of code use the `scout` MCP server (`scout --mcp`) — never
-a hand-written harness and never a `whatdbg` script. One manifest names the benchmarks,
-the epochs, the baseline, and optional `## sample` stack sampling. `scout --mcp` handles
-`sudo -n` automatically when a `## sample` table is present. Only Instrumentalist
-(`caroline --mcp` `profileManifest`) executes `scout` runs and reports verbatim profiler
-tables; hooks deny direct `scout` MCP calls from all other roles.
+Measurement and stack sampling use `scout --mcp`, never a hand-written harness and never a
+`whatdbg` script. One manifest names the benchmarks, the epochs, the baseline, and optional
+`## sample` stack sampling, which runs under `sudo -n`. Only Instrumentalist (`caroline --mcp`
+`profileManifest`) runs `scout` and reports verbatim profiler tables; hooks deny a direct `scout`
+MCP call from all other roles.
 
 ## Code Hygiene
 
@@ -426,19 +412,17 @@ tables; hooks deny direct `scout` MCP calls from all other roles.
 
 ## Doxygen
 
-On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and the `ling` MCP
-server (`ling --mcp project-info.md`) gives definitions, references, implementations, and
-call paths from the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives.
-Text search on C++ source never proves absence or gives the blast radius. When
-`project-info.md` is in the session folder, the saw gate (`claude/hooks/saw-gate.mjs`) denies
-a name search and a whole-file read of C++ source in every harness. Every subagent prompt
-carries the same instruction.
-Question-to-source table, reading order, index locations, regen commands:
-**doxygen-protocol skill**. Doxygen authorship: **doxygen-writer skill**.
-**The doxygen pass is Housekeeper's (`caroline --mcp`, `templateName: "doxygen"`).** CONDUCTOR
-gives exact target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true` with
+On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and `ling`
+(`ling --mcp project-info.md`) gives definitions, references, implementations, and call paths from
+the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives. Text search on
+C++ source never proves absence or gives the blast radius. When `project-info.md` is in the
+session folder, the saw gate denies a name search and a whole-file read of C++ source in every
+harness. Every subagent prompt carries the same instruction. Reading order, index locations, and
+regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
+**The doxygen pass is Housekeeper's** (`templateName: "doxygen"`). CONDUCTOR gives the exact
+target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true`,
 `hygieneCommand: "ninja doxygen"`), and validates every generated block against the code before
-accepting the pass. Formatting and escaping rules live in `~/.config/caroline/templates/doxygen.md`.
+accepting the pass. Formatting rules: `~/.config/caroline/templates/doxygen.md`.
 
 ---
 
@@ -464,7 +448,8 @@ for explicit direction. Nothing overrides /stop. A `/stop` prompt or a user inte
 A failure is not a stop. A failure shows a skipped read. Do these steps:
 
 1. Name the failure in one line: the claim, and the file:line that contradicts it.
-2. Read again: CONTRACT, the implicated code, the call chain (Step Gate steps 1 and 2).
+2. Check CONTRACT in your context. Read again the implicated code and the call chain (Step Gate
+   steps 1 and 2).
 3. Stop any subagent that works on the failed design. Correct the work from the read.
 4. Continue to the endpoint.
 
@@ -497,7 +482,7 @@ ODE.md §VI. Afterward only signal survives in context.
 
 **ARCHITECT is supreme on decisions and judgment. Facts, cited, are the only override.**
 
-**End of CAROL v0.0.33**
+**End of CAROL v0.0.34**
 
 Rock 'n Roll!
 **JRENG!**

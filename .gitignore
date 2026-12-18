@@ -46,4 +46,6 @@ providers/generated/
 
 # Secrets
 ant.k
-.amplifier/
+amplifier/oauth.json
+amplifier/token
+amplifier/skill/

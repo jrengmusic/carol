@@ -85,10 +85,12 @@ for (const testCase of cases as any[]) {
     }
 
     for (const contractRead of testCase.reads ?? []) {
-      await $.tool.call(typeof contractRead === 'string' ? { tool: 'Read', file_path: contractRead } : { tool: 'Read', ...contractRead })
+      await $.tool.call({ tool: 'Read', file_path: contractRead })
     }
 
-    for (const prompt of testCase.promptsAfterReads ?? []) {
+    if (testCase.isContractChecked) await $.tool.call({ tool: 'AskUserQuestion', questions: [] })
+
+    for (const prompt of testCase.promptsAfterCheck ?? []) {
       await submitPrompt(prompt)
     }
 
@@ -102,6 +104,9 @@ for (const testCase of cases as any[]) {
     if (testCase.expectCommandStart !== undefined) expect(lastCommand?.startsWith(testCase.expectCommandStart)).toBe(true)
     if (testCase.contextLinesOnLastPrompt !== undefined) {
       expect((lastContext ?? []).length).toBe(testCase.contextLinesOnLastPrompt)
+    }
+    if (testCase.contextLinesOnResult !== undefined) {
+      expect((outcome.context ?? []).length).toBe(testCase.contextLinesOnResult)
     }
   })
 }

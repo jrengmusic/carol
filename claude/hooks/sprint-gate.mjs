@@ -39,8 +39,9 @@ export const MAX_AUDIT_SLICES_PER_SPRINT = 6
 export const AUDIT_EVENT = 'audit'
 export const PLAN_AUDIT_EVENT = 'plan_audit'
 export const BUILD_EVENT = 'build'
-export const BUILD_GRANT_EVENT = 'build_grant'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
+export const REMINDER_STEP_INTERVAL = 30
+export const REMINDER_PROMPT_INTERVAL = 10
 
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
 export const GO_COMMAND_PATTERN = /^\s*\/go(?:\s|$)/i
@@ -65,7 +66,10 @@ export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint
 export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per /goplan (CAROL.md Roles). Present findings to ARCHITECT or lock the plan. Do not retry.'
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
 export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
-export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md, and ~/.carol/NAMES.md in full, with the Read tool or saw page --no-limit. Validate 100% adherence to Design by Contract against all three files. Missing reads:'
+export const CONTRACT_GATE = 'Before a question to ARCHITECT, filter each option against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md (conductor.md Options & Recommendations). Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, validate 100% adherence to Design by Contract against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Correct each step that breaks a clause. Then present or write the plan.'
+export const CONTRACT_LOAD_GATE = 'CONTRACT is not in the context of this session. Read these documents in ~/.carol/ in full, one time, with the read tool or saw page --no-limit:'
+export const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not applied at that point. Check the stop against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again. Then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation or verification build (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
 export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
@@ -97,18 +101,9 @@ export function getSprintWithoutLast(sprint, sprintLogMs, event) {
   return { logMs: sprintLogMs, events: [...events.slice(0, index), ...events.slice(index + 1)] }
 }
 
-export function getSprintWithPrompt(sprint, sprintLogMs, text) {
-  const current = STOP_COMMAND_PATTERN.test(text) ? getSprintWithout(sprint, sprintLogMs, BUILD_GRANT_EVENT) : sprint
-  return BUILD_GRANT_PATTERN.test(text) ? getSprintWith(current, sprintLogMs, BUILD_GRANT_EVENT) : current
-}
-
 function isBuildSlotOpen(events) {
   const firstAudit = events.indexOf(AUDIT_EVENT)
   return !events.slice(firstAudit + 1).includes(BUILD_EVENT)
-}
-
-function isBuildGranted(events) {
-  return events.includes(BUILD_GRANT_EVENT)
 }
 
 export function isVerificationBuild(input, manifestText) {
@@ -116,8 +111,8 @@ export function isVerificationBuild(input, manifestText) {
   return steps.some((step) => step.tool === CAST_TOOL) || MANIFEST_CAST_PATTERN.test(manifestText)
 }
 
-export function isSlotBuild(input, manifestText, events) {
-  return isVerificationBuild(input, manifestText) && !isBuildGranted(events)
+export function isSlotBuild(input, manifestText, isBuildGranted) {
+  return isVerificationBuild(input, manifestText) && !isBuildGranted
 }
 
 export function isGitWrite(input, manifestText) {
@@ -180,37 +175,38 @@ export function getContractPageDocuments(runArguments, directory) {
     .filter((document) => document !== undefined)
 }
 
-export function getMissingContractDocs(contractReads) {
-  const readSet = contractReads instanceof Set ? contractReads : new Set(Array.isArray(contractReads) ? contractReads : [])
-  return CONTRACT_DOCUMENTS.filter((doc) => !readSet.has(doc)).map((doc) => doc + '.md')
+export function getReminder(role, count, interval) {
+  return count > 0 && count % interval === 0 ? 'CAROL reminder: you are ' + role.toUpperCase() + '. Apply your role definition, CAROL.md and CONTRACT (MANIFESTO.md, CODING.md, NAMES.md) from your context. Do not read them again.' : undefined
 }
 
-export function getPlanContractDenial(contractReads) {
-  const missing = getMissingContractDocs(contractReads)
-  return missing.length === 0 ? undefined : PLAN_CONTRACT_GATE + ' ' + missing.join(', ')
+export function getContractLoadDenial(contractReads, gate) {
+  const missing = CONTRACT_DOCUMENTS.filter((doc) => !contractReads.includes(doc)).map((doc) => doc + '.md')
+  return missing.length === 0 ? undefined : CONTRACT_LOAD_GATE + ' ' + missing.join(', ') + '. ' + gate
 }
 
-export function getPlanStopBlock({ isConductorSession, isPlanContractPending, contractReads, isStopHookActive }) {
-  if (!isConductorSession || !isPlanContractPending || isStopHookActive) return undefined
-  return getPlanContractDenial(contractReads)
+export function getPlanContractDenial(isContractChecked) {
+  return isContractChecked ? undefined : PLAN_CONTRACT_GATE
 }
 
-export function getPlanWriteDenial({ runArguments, isConductorSession, isDiscoverySurface, isDiscoveryReady, contractReads }) {
+export function getPlanStopBlock({ isConductorSession, isPlanContractPending, isStopHookActive }) {
+  return isConductorSession && isPlanContractPending && !isStopHookActive ? PLAN_CONTRACT_GATE : undefined
+}
+
+export function getPlanWriteDenial({ runArguments, isConductorSession, isDiscoverySurface, isDiscoveryReady, isContractChecked }) {
   if (!isConductorSession || !isPlanWrite(runArguments)) return undefined
-  const contractDenial = getPlanContractDenial(contractReads)
+  const contractDenial = getPlanContractDenial(isContractChecked)
   if (contractDenial !== undefined) return contractDenial
   return isDiscoverySurface && !isDiscoveryReady ? PLAN_DISCOVERY_GATE : undefined
 }
 
-export function getBuildDenial({ input, manifestText, events, isConductorSession, isPlanAuditPending = false, unreadBriefPaths = [] }) {
+export function getBuildDenial({ input, manifestText, events, isConductorSession, isBuildGranted, isPlanAuditPending = false, unreadBriefPaths = [] }) {
   const sliceDenial = getSliceBatchDenial(input)
   if (sliceDenial !== undefined) return sliceDenial
   const queryDenial = getQueryBreadthDenial(input)
   if (queryDenial !== undefined) return queryDenial
-  if (!isConductorSession || !isVerificationBuild(input, manifestText)) return undefined
+  if (!isConductorSession || !isVerificationBuild(input, manifestText) || isBuildGranted) return undefined
   const briefDenial = getBriefReadDenial(unreadBriefPaths)
   if (briefDenial !== undefined) return briefDenial
-  if (isBuildGranted(events)) return undefined
   if (isPlanAuditPending) return PLAN_BUILD_GATE
   return isBuildSlotOpen(events) ? undefined : BUILD_SLOT_GATE
 }

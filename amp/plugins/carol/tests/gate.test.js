@@ -10,7 +10,6 @@ const READ_TOOL = 'Read'
 const ALLOW = 'allow'
 const REJECT = 'reject-and-continue'
 const COMPLETED = 'done'
-const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const NARROW_AUDIT = 'Audit Source/A.h Source/A.cpp'
 const BROAD_AUDIT = 'Audit a.h a.cpp b.h b.cpp c.h c.cpp d.h'
 
@@ -80,16 +79,22 @@ test('CONDUCTOR spawns a post-code Auditor only after /audit', async () => {
   expect(await amp.callAgent('auditor')).toBe(ALLOW)
 })
 
-test('/goplan: the PLAN write needs the contract reads, then unlocks one pre-plan Auditor', async () => {
+test('/goplan: the PLAN write is denied one time by the contract gate, then unlocks one pre-plan Auditor', async () => {
   const amp = await makeAmp('CONDUCTOR')
   const write = amp.getWrite('PLAN-codec.md')
   await amp.prompt('/goplan')
   expect(await amp.callTool(SAW_TOOL, write)).toBe(REJECT)
-  for (const file of CONTRACT) await amp.finishTool(READ_TOOL, { path: file })
   expect(await amp.callTool(SAW_TOOL, write)).toBe(ALLOW)
   await amp.finishTool(SAW_TOOL, write)
   expect(await amp.callAgent('auditor', 'Review PLAN-codec.md')).toBe(ALLOW)
   expect(await amp.callAgent('auditor', 'Second review')).toBe(REJECT)
+})
+
+test('the 10th prompt carries the CAROL reminder', async () => {
+  const amp = await makeAmp('MACHINIST')
+  for (let count = 1; count < 10; ++count) expect(await amp.prompt('hello')).toBe('')
+  expect(await amp.prompt('hello')).toStartWith('CAROL reminder: you are MACHINIST.')
+  expect(await amp.prompt('hello')).toBe('')
 })
 
 test('direct scout and whatdbg calls are denied', async () => {
@@ -118,7 +123,7 @@ test('a failed verification build gives its slot back', async () => {
   expect(await amp.callTool('mcp__caroline__run', build)).toBe(REJECT)
 })
 
-test('ARCHITECT build grant opens iterative builds and ends at /stop', async () => {
+test('ARCHITECT build grant opens iterative builds and stays open after /stop', async () => {
   const amp = await makeAmp('CONDUCTOR')
   const build = { directory: '/tmp', preset: 'instrumentalist', slices: [{ slice: 'build', steps: [{ tool: 'cast', operation: 'cast/spell.md --debug' }] }] }
   await amp.prompt('build permission granted')
@@ -126,7 +131,8 @@ test('ARCHITECT build grant opens iterative builds and ends at /stop', async () 
   expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
   await amp.prompt('/stop')
   expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
-  expect(await amp.callTool('mcp__caroline__run', build)).toBe(REJECT)
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
+  expect(await amp.callTool('mcp__caroline__run', build)).toBe(ALLOW)
 })
 
 test('shell git is denied and caroline git lane gates by role and instruction', async () => {

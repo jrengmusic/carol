@@ -36,8 +36,6 @@ const MACHINIST_ENGINEER_GATE = 'MACHINIST never delegates to Engineer (CAROL.md
 const getHeadlessWorkerGate = (backend) => `Subagent backend is ${backend} (/workers ${backend}). Delegate specialist roles via carol_worker run with backend "${backend}", not invoke_subagent. Run /workers native to switch back.`
 const getBackendMismatchGate = (active, passed) => `Subagent backend is ${active} (/workers ${active}). Pass backend "${active}" to carol_worker run, or run /workers ${passed} to switch.`
 const WORKERS_NATIVE_GATE = 'Subagent backend is native. Delegate specialist roles via invoke_subagent, or run /workers claude or /workers opencode to switch to headless workers.'
-const CONTRACT_GATE = 'Before a question to ARCHITECT, read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again, in full, with read_file or saw page --no-limit (conductor.md Options & Recommendations). Then filter each option against them. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
-const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not read at that point. Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md again with read_file, then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 const ENGINEER_RESULT_PATTERN = /^\{.*"role":"engineer".*\}$/m
 const TOOL_RESULT_TYPE = 'GENERIC'
 const ASSISTANT_TYPE = 'PLANNER_RESPONSE'
@@ -75,9 +73,12 @@ function makeState(sprintGate) {
     isPlanAuditPending: false,
     isAuditInstructed: false,
     isPlanContractPending: false,
+    isContractChecked: false,
+    isBuildGranted: false,
     lastUserInput: '',
     contractReads: [],
     isSprintLogInjected: false,
+    stepCount: 0,
     sprint: sprintGate.EMPTY_SPRINT,
     unreadBriefPaths: [],
     briefStepIndex: -1,
@@ -278,6 +279,7 @@ function getBuildDenialFor(sprintGate, payload, state, input, isSubagent, role, 
     manifestText,
     events: readSprintEvents(sprintGate, payload, state),
     isConductorSession: isConductor,
+    isBuildGranted: state.isBuildGranted,
     isPlanAuditPending: state.isPlanAuditPending,
     unreadBriefPaths: isConductor ? state.unreadBriefPaths.filter((target) => fs.existsSync(target)) : []
   })
@@ -304,7 +306,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.armedAtMs = Date.now()
     }
     state.isGitInstructed = sprintGate.GIT_INSTRUCTION_PATTERN.test(userInput)
-    state.sprint = sprintGate.getSprintWithPrompt(state.sprint, getSprintLogMs(getWorkspaceDirectory(payload)), userInput)
+    if (sprintGate.BUILD_GRANT_PATTERN.test(userInput)) state.isBuildGranted = true
     if (sprintGate.STOP_COMMAND_PATTERN.test(userInput)) {
       state.isNoGateArmed = false
       state.isPlanContractPending = false
@@ -314,7 +316,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
       state.isPlanAuditPending = false
     }
     if (sprintGate.PLAN_COMMAND_PATTERN.test(userInput)) {
-      state.contractReads = []
+      state.isContractChecked = false
       state.isPlanContractPending = true
     }
     if (GOPLAN_COMMAND_PATTERN.test(userInput)) {
@@ -329,9 +331,16 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     }
     const workersMatch = userInput.match(WORKERS_COMMAND_PATTERN)
     if (workersMatch) state.workerBackend = workersMatch[1].toLowerCase()
+    state.stepCount = 0
     isStateDirty = true
   }
   const injectSteps = []
+  if (!isNewUserInput) {
+    state.stepCount += 1
+    isStateDirty = true
+  }
+  const reminder = sprintGate.getReminder(getRole(), state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
+  if (reminder !== undefined && !(await getConversationMeta(payload)).isSubagent) injectSteps.push({ systemMessage: { systemMessage: reminder } })
   if (userInput && !state.isSprintLogInjected) {
     state.isSprintLogInjected = true
     isStateDirty = true
@@ -397,10 +406,13 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
 
   if (toolName === 'ask_question') {
     if (isNoGateActive(payload, state) && role === DEFAULT_ROLE) {
-      return { decision: 'deny', reason: STEP_GATE }
+      return { decision: 'deny', reason: sprintGate.STEP_GATE }
     }
-    if (role === DEFAULT_ROLE && state.contractReads.length < sprintGate.CONTRACT_DOCUMENTS.length) {
-      return { decision: 'deny', reason: CONTRACT_GATE }
+    if (role === DEFAULT_ROLE && !state.isContractChecked) {
+      const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.CONTRACT_GATE)
+      if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }
+      setContractChecked(payload, state)
+      return { decision: 'deny', reason: sprintGate.CONTRACT_GATE }
     }
     return { decision: 'allow' }
   }
@@ -481,12 +493,19 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
       const runArguments = args.Arguments?.arguments ?? []
       const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
+      const isConductorMain = !isSubagent && role === DEFAULT_ROLE
+      if (isConductorMain && sprintGate.isPlanWrite(runArguments) && !state.isContractChecked) {
+        const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.PLAN_CONTRACT_GATE)
+        if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }
+        setContractChecked(payload, state)
+        return { decision: 'deny', reason: sprintGate.PLAN_CONTRACT_GATE }
+      }
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
-        isConductorSession: !isSubagent && role === DEFAULT_ROLE,
+        isConductorSession: isConductorMain,
         isDiscoverySurface: isDiscoverySurface(gate, payload),
         isDiscoveryReady: state.isDiscoveryReady,
-        contractReads: state.contractReads
+        isContractChecked: state.isContractChecked
       })
       if (planDenial !== undefined) return { decision: 'deny', reason: planDenial }
     }
@@ -496,12 +515,18 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
   return { decision: 'allow' }
 }
 
+function setContractChecked(payload, state) {
+  state.isContractChecked = true
+  state.isPlanContractPending = false
+  saveState(payload.conversationId, state)
+}
+
 function addContractDocuments(sprintGate, payload, state, documents) {
   const unread = [...new Set(documents)].filter((document) => !state.contractReads.includes(document))
   if (unread.length === 0) return
   state.contractReads.push(...unread)
-  if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
   saveState(payload.conversationId, state)
+  if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) setContractChecked(payload, state)
 }
 
 function handlePostToolUse(sprintGate, payload, state) {
@@ -514,7 +539,7 @@ function handlePostToolUse(sprintGate, payload, state) {
     const isFullRead = args.StartLine === undefined && args.EndLine === undefined
     if (match && isFullRead) addContractDocuments(sprintGate, payload, state, [match[1]])
   } else if (toolName === 'ask_question') {
-    state.contractReads = []
+    state.isContractChecked = false
     saveState(payload.conversationId, state)
   } else if (toolName === 'invoke_subagent' && payload.error) {
     if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
@@ -542,7 +567,7 @@ function handlePostToolUse(sprintGate, payload, state) {
       const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
-      if (sprintGate.isSlotBuild(input, manifestText, readSprintEvents(sprintGate, payload, state))) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
+      if (sprintGate.isSlotBuild(input, manifestText, state.isBuildGranted)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
       if (sprintGate.isDiscoveryCall(input, manifestText)) {
         state.isDiscoveryReady = true
         saveState(payload.conversationId, state)
@@ -575,11 +600,15 @@ function handleStop(sprintGate, payload, state) {
     ? sprintGate.getPlanStopBlock({
         isConductorSession: isConductorSession(),
         isPlanContractPending: state.isPlanContractPending,
-        contractReads: state.contractReads,
         isStopHookActive
       })
     : undefined
-  if (planStopBlock !== undefined) return { decision: 'continue', reason: planStopBlock }
+  if (planStopBlock !== undefined) {
+    const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, planStopBlock)
+    if (loadDenial !== undefined) return { decision: 'continue', reason: loadDenial }
+    setContractChecked(payload, state)
+    return { decision: 'continue', reason: planStopBlock }
+  }
   const skippedReadBlock = isTurnComplete ? sprintGate.getSkippedReadBlock({ lastAssistantMessage: getLastAssistantMessage(payload.transcriptPath), isStopHookActive }) : undefined
   return skippedReadBlock === undefined ? {} : { decision: 'continue', reason: skippedReadBlock }
 }

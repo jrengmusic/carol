@@ -123,17 +123,18 @@ test('scout profile, whatdbg debug build, and MACHINIST build have standing perm
   expect(await getVerdict($, TRACE_WITH_BUILD)).toBe('allow')
 })
 
-test('ARCHITECT build grant opens iterative builds, uses no slot, and ends at /stop', async ($, on) => {
+test('ARCHITECT build grant opens iterative builds, uses no slot, and stays open after /stop', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, 'build permission granted')
   expect(await getVerdict($, BUILD)).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('allow')
   await submitPrompt($, '/stop')
   expect(await getVerdict($, BUILD)).toBe('allow')
-  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
 })
 
-test('a new sprint log ends the build grant', async ($, on) => {
+test('a new sprint log does not end the build grant', async ($, on) => {
   const files = getFiles()
   files.set(SPRINT_LOG, '')
   const clock = { logMs: OLD_LOG_MS }
@@ -143,15 +144,14 @@ test('a new sprint log ends the build grant', async ($, on) => {
   expect(await getVerdict($, BUILD)).toBe('allow')
   clock.logMs = NEW_LOG_MS
   expect(await getVerdict($, BUILD)).toBe('allow')
-  expect(await getVerdict($, BUILD)).toBe('deny')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+  expect(await getVerdict($, BUILD)).toBe('allow')
 })
 
 test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and keeps post-code slots intact', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/goplan')
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/MANIFESTO.md' })
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/CODING.md' })
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/NAMES.md' })
+  expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK })).toBe('deny')
   expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK })).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('deny')
   expect(await getVerdict($, { ...AUDITOR, prompt: 'Review PLAN-codec.md' })).toBe('allow')
@@ -164,13 +164,10 @@ test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and
   expect(await getVerdict($, BUILD)).toBe('deny')
 })
 
-test('ExitPlanMode requires full contract reads after /plan and broad Auditor scope is denied', async ($, on) => {
+test('ExitPlanMode is denied one time by the contract gate after /plan and broad Auditor scope is denied', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/plan')
   expect(await getVerdict($, { tool: 'ExitPlanMode', plan: 'x' })).toBe('deny')
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/MANIFESTO.md' })
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/CODING.md' })
-  await $.tool.call({ tool: 'Read', file_path: '/h/.carol/NAMES.md' })
   expect(await getVerdict($, { tool: 'ExitPlanMode', plan: 'x' })).toBe('allow')
   await submitPrompt($, '/audit')
   const broadPrompt = Array.from({ length: 12 }, (_, i) => `Source/F${i}.cpp`).join(' ')

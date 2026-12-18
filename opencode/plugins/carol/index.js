@@ -7,12 +7,14 @@ import {
   AUDIT_COMMAND_PATTERN,
   AUDIT_EVENT,
   BUILD_EVENT,
-  CONTRACT_DOCUMENTS,
+  BUILD_GRANT_PATTERN,
+  CONTRACT_GATE,
   GO_COMMAND_PATTERN,
   LOG_COMMAND_PATTERN,
   PLAN_AUDIT_EVENT,
   EMPTY_SPRINT,
   PLAN_COMMAND_PATTERN,
+  STEP_GATE,
   STOP_COMMAND_PATTERN,
   getAbsolutePath,
   getAuditDenial,
@@ -20,15 +22,15 @@ import {
   getBriefPaths,
   getBriefReadDenial,
   getBuildDenial,
-  getContractPageDocuments,
   getGitCallDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
+  getReminder,
+  REMINDER_STEP_INTERVAL,
   getSkippedReadBlock,
   getSprintEvents,
   getSprintWith,
-  getSprintWithPrompt,
   getSprintWithout,
   getSprintWithoutLast,
   getSubagentReuseDenial,
@@ -38,7 +40,6 @@ import {
 } from '../../../claude/hooks/sprint-gate.mjs'
 import {
   GOPLAN_COMMAND_PATTERN,
-  CONTRACT_GATE,
   DEFAULT_ROLE,
   DENIED_TOOLS,
   GIT_INSTRUCTION_PATTERN,
@@ -50,15 +51,12 @@ import {
   SCOUT_GATE,
   SCOUT_TOOL_PATTERN,
   SPRINT_LOG,
-  STEP_GATE,
   WHATDBG_GATE,
   WHATDBG_TOOL_PATTERN,
-  getContractDocument,
   getModelDenial,
   getReadDenial,
   getRunDenial,
   getShellDenial,
-  isContractUnread,
   isFullRead,
 } from './gate.js'
 import { getLastAssistantText } from './report.js'
@@ -85,7 +83,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isStarted: false, isStopHookActive: false, isDiscoveryReady: false, contractReads: new Set(), unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getRole(session) {
@@ -199,7 +197,12 @@ export default {
     async function getQuestionDenial(event) {
       const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
       if (isNoGateRun(rootSession)) return STEP_GATE
-      return getRole(rootSession) === DEFAULT_ROLE && isContractUnread(getState(rootSession.id).contractReads) ? CONTRACT_GATE : undefined
+      const state = getState(rootSession.id)
+      if (getRole(rootSession) === DEFAULT_ROLE && !state.isContractChecked) {
+        setContractChecked(state)
+        return CONTRACT_GATE
+      }
+      return undefined
     }
 
     function canApply(event, session) {
@@ -292,10 +295,11 @@ export default {
         manifestText,
         events,
         isConductorSession,
+        isBuildGranted: state.isBuildGranted,
         isPlanAuditPending: state.isPlanAuditPending,
         unreadBriefPaths: isConductorSession ? [...state.unreadBriefPaths].filter((target) => existsSync(target)) : [],
       })
-      if (denial === undefined && isConductorSession && isSlotBuild(input, manifestText, events)) {
+      if (denial === undefined && isConductorSession && isSlotBuild(input, manifestText, state.isBuildGranted)) {
         addSprintEvent(rootSession, BUILD_EVENT)
         buildCalls.add(event.id)
       }
@@ -307,13 +311,16 @@ export default {
       const runArguments = event.input?.arguments ?? []
       const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session))
       if (denial !== undefined) return denial
-      return getPlanWriteDenial({
+      const state = getState(session.id)
+      const planDenial = getPlanWriteDenial({
         runArguments,
         isConductorSession: session.parentID === undefined && getRole(session) === DEFAULT_ROLE,
         isDiscoverySurface: isDiscoverySurface(session),
-        isDiscoveryReady: getState(session.id).isDiscoveryReady,
-        contractReads: getState(session.id).contractReads,
+        isDiscoveryReady: state.isDiscoveryReady,
+        isContractChecked: state.isContractChecked,
       })
+      if (planDenial !== undefined) setContractChecked(state)
+      return planDenial
     }
 
     async function getReadDenialFor(event) {
@@ -334,19 +341,17 @@ export default {
     async function onQuestionFinished(event) {
       const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
       const state = getState(rootSession.id)
-      state.contractReads.clear()
+      state.isContractChecked = false
       const answer = getAnswerText(event)
       if (NO_GATE_PATTERN.test(answer)) armNoGate(state)
     }
 
-    function addContractDocuments(state, documents) {
-      documents.forEach((document) => state.contractReads.add(document))
-      if (state.contractReads.size >= CONTRACT_DOCUMENTS.length) state.isPlanContractPending = false
+    function setContractChecked(state) {
+      state.isContractChecked = true
+      state.isPlanContractPending = false
     }
 
     async function onReadFinished(event) {
-      const document = event.status === COMPLETED_STATUS ? getContractDocument(event.input) : undefined
-      if (document !== undefined) addContractDocuments(getState(event.sessionID), [document])
       if (event.status === COMPLETED_STATUS) getState(event.sessionID).unreadBriefPaths.delete(String(event.input?.path ?? ''))
     }
 
@@ -355,7 +360,6 @@ export default {
         const runArguments = event.input?.arguments ?? []
         const paths = getReadPaths(runArguments).map((target) => getAbsolutePath(event.input?.directory, target))
         paths.forEach((target) => getState(event.sessionID).unreadBriefPaths.delete(target))
-        addContractDocuments(getState(event.sessionID), getContractPageDocuments(runArguments, event.input?.directory))
         const session = await ctx.session.get({ sessionID: event.sessionID })
         if (session.parentID === undefined && getRole(session) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) {
           getState(event.sessionID).isPlanAuditPending = true
@@ -417,10 +421,10 @@ export default {
       const planStopBlock = getPlanStopBlock({
         isConductorSession: getRole(session) === DEFAULT_ROLE,
         isPlanContractPending: state.isPlanContractPending,
-        contractReads: state.contractReads,
         isStopHookActive,
       })
       if (planStopBlock !== undefined) {
+        setContractChecked(state)
         state.isStopHookActive = true
         await ctx.session.synthetic({ sessionID, text: planStopBlock })
         return
@@ -490,7 +494,7 @@ export default {
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
       if (PLAN_COMMAND_PATTERN.test(text)) {
-        state.contractReads.clear()
+        state.isContractChecked = false
         state.isPlanContractPending = true
       }
       if (GOPLAN_COMMAND_PATTERN.test(text)) {
@@ -499,7 +503,7 @@ export default {
         state.isPlanAuditPending = false
       }
       state.isGitInstructed = GIT_INSTRUCTION_PATTERN.test(text)
-      state.sprint = getSprintWithPrompt(state.sprint, getSprintLogMs(session), text)
+      if (BUILD_GRANT_PATTERN.test(text)) state.isBuildGranted = true
       if (STOP_COMMAND_PATTERN.test(text)) {
         state.isNoGateArmed = false
         state.isPlanContractPending = false
@@ -514,6 +518,7 @@ export default {
         state.isPlanAuditPending = false
         clearAuditEvents(session)
       }
+      state.stepCount = 0
     })
 
     await ctx.session.hook('context', async (event) => {
@@ -521,6 +526,12 @@ export default {
       const isSubagent = session.parentID !== undefined
       const removed = [...Object.keys(DENIED_TOOLS), ...(isSubagent ? [QUESTION_TOOL] : [])]
       removed.forEach((tool) => delete event.tools[tool])
+      if (!isSubagent) {
+        const state = getState(session.id)
+        state.stepCount += 1
+        const reminder = getReminder(getRole(session), state.stepCount, REMINDER_STEP_INTERVAL)
+        if (reminder !== undefined) event.system.push({ type: 'text', text: reminder })
+      }
     })
 
     await ctx.tool.hook('execute.before', async (event) => {

@@ -33,7 +33,7 @@ The codebase is the SSOT. SSOT order: codebase, then ARCHITECTURE.md, then SPEC.
 
 1. Read SPEC.md for the design intent.
 2. Read the code for what exists. On C++ work, follow the `doxygen-protocol` skill: doxygen XML first, then `ling`.
-3. Read MANIFESTO.md, CODING.md, and NAMES.md. The document uses the names and patterns that they govern.
+3. Apply MANIFESTO.md, CODING.md, and NAMES.md from your context. The document uses the names and patterns that they govern.
 4. When the document and the code differ, the document is wrong. Change the document to match the code.
 5. Never change code to match the document.
 6. When the code and SPEC.md differ, stop and report both citations to ARCHITECT (CAROL.md Decision Gate).

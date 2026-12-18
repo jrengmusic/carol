@@ -11,7 +11,7 @@ import { exportSkillBundle } from './skill.mjs';
 const DEFAULT_PORT = 9494;
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const CAROL_DIR = path.resolve(SCRIPT_DIR, '..');
-const STATE_DIR = path.join(CAROL_DIR, '.amplifier');
+const STATE_DIR = SCRIPT_DIR;
 
 const USE_COLOR = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 const ansi = (code) => (USE_COLOR ? `\x1b[${code}m` : '');

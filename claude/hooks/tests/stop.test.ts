@@ -58,10 +58,8 @@ for (const stopCase of stopCases) {
   })
 }
 
-const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
-
-async function readContract($: any) {
-  for (const file of CONTRACT) await $.tool.call({ tool: 'Read', file_path: file })
+async function presentPlan($: any) {
+  await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Here is the plan.' })
 }
 
 const subagentStopCases = [
@@ -97,7 +95,7 @@ test('gated CONDUCTOR implementation complete triggers compact on idle', async (
 
   await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
   await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
-  await readContract($)
+  await presentPlan($)
   await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(1)
@@ -145,7 +143,7 @@ test('compiler-error follow-up does not re-trigger auto-compact', async ($, on) 
 
   await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
   await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
-  await readContract($)
+  await presentPlan($)
   await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(1)
@@ -175,7 +173,7 @@ test('loose runtime report phrase without Implementation complete does not trigg
 
   await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
   await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
-  await readContract($)
+  await presentPlan($)
   await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Fixed. Waiting for ARCHITECT runtime report.' })
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(0)
@@ -222,7 +220,7 @@ test('next /goplan re-arms one-shot auto-compact', async ($, on) => {
 
   await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
   await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
-  await readContract($)
+  await presentPlan($)
   await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Plan ready for approval.' })
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(0)
@@ -235,8 +233,30 @@ test('next /goplan re-arms one-shot auto-compact', async ($, on) => {
 
   await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', prompt: '/goplan', agent_type: '' })
   await $.prompt.submit({ text: '/goplan', wait: false, origin: { kind: 'composer' } })
-  await readContract($)
+  await presentPlan($)
   await $.classic.Stop({ session_id: 't', hook_event_name: 'Stop', cwd: '/work', stop_hook_active: false, last_assistant_message: 'Implementation complete. Waiting for ARCHITECT runtime report.' })
   await $.session.state({ status: 'idle' })
   expect(compacts.length).toBe(2)
+})
+
+test('a compaction of the main conversation gives the reminder on the next step', async ($, on) => {
+  mock.clock(on, { now: ARMED_AT_MS })
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'MACHINIST' })
+  on('fs.exists', () => ({ value: false }))
+  on('session.cwd', () => ({ value: '/work' }))
+  on('agent.list', () => ({ value: [] }) as any)
+  on('tool.call', () => ({ result: 'ok' }))
+  const compacts: any[] = []
+  on('session.compact', ($, e) => {
+    compacts.push(e)
+    return { messages: [{ role: 'user', text: 'summary', toolUses: [] }] }
+  })
+
+  const before: any = await $.tool.call({ tool: 'TodoWrite', questions: [] })
+  await $.session.compact({ trigger: 'auto', instructions: 'keep the plan', messages: [{ role: 'user', text: 'work', toolUses: [] }] } as any)
+  const after: any = await $.tool.call({ tool: 'TodoWrite', questions: [] })
+  expect((before.context ?? []).length).toBe(0)
+  expect(compacts.length).toBe(1)
+  expect(compacts.at(0).instructions.startsWith('keep the plan Preserve the active PLAN')).toBe(true)
+  expect((after.context ?? []).length).toBe(1)
 })

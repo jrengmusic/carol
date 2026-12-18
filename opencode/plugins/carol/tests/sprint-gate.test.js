@@ -10,6 +10,8 @@ import {
   AUDIT_ONCE_GATE,
   AUDIT_SCOPE_GATE,
   BUILD_EVENT,
+  CONTRACT_GATE,
+  CONTRACT_LOAD_GATE,
   PLAN_AUDIT_CAP_GATE,
   PLAN_AUDIT_EVENT,
   PLAN_BUILD_GATE,
@@ -21,13 +23,14 @@ import {
   getAuditDenial,
   getAuditScopeDenial,
   getAuditScopeFiles,
+  getContractLoadDenial,
+  getContractPageDocuments,
   getPlanContractDenial,
   getPlanStopBlock,
   getSubagentModelDenial,
   getSubagentReuseDenial,
 } from '../../../../claude/hooks/sprint-gate.mjs'
 
-const CONTRACT = ['/h/.carol/MANIFESTO.md', '/h/.carol/CODING.md', '/h/.carol/NAMES.md']
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
 const BRIEF = 'BRIEF:\n- Files:\n  - Source/A.cpp (1-9)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none'
@@ -35,11 +38,6 @@ const AUDITOR = { agent: 'auditor' }
 const ENGINEER = { agent: 'engineer' }
 const COMPLETED = 'completed'
 
-async function readContract(carol) {
-  for (const file of CONTRACT) {
-    await carol.finishTool('read', { input: { path: file }, status: COMPLETED })
-  }
-}
 function getBuild(carol) {
   return { directory: carol.work, preset: 'instrumentalist', slices: [{ slice: 'build', instruction: 'x', steps: [CAST_STEP] }] }
 }
@@ -96,7 +94,7 @@ test('scout profile, whatdbg debug build, and MACHINIST build have standing perm
   await machinist.close()
 })
 
-test('ARCHITECT build grant opens iterative builds, uses no slot, and ends at /stop', async () => {
+test('ARCHITECT build grant opens iterative builds, uses no slot, and stays open after /stop', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   await carol.prompt('build permission granted, debug the crash')
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
@@ -105,7 +103,8 @@ test('ARCHITECT build grant opens iterative builds, uses no slot, and ends at /s
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   await carol.prompt('/stop')
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
-  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
+  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   await carol.close()
 })
 
@@ -117,14 +116,12 @@ test('a question about build permission is not a grant', async () => {
   await carol.close()
 })
 
-test('the build grant waits for a read of each Engineer brief file', async () => {
+test('the build grant opens a build while Engineer brief files are unread', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: BRIEF })
-  const source = writeSource(carol)
+  writeSource(carol)
   await carol.prompt('build permission granted')
   expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
   await carol.stop(CHILD_SESSION)
-  expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
-  await carol.finishTool('read', { input: { path: source }, status: COMPLETED })
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   await carol.close()
@@ -142,7 +139,7 @@ test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and
   const carol = await makeCarol({ rootAgent: 'conductor' })
   const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
   await carol.prompt('/goplan')
-  await readContract(carol)
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
   await carol.finishTool('saw_run', { input: writePlan, status: COMPLETED })
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
@@ -332,7 +329,7 @@ test('caroline query breadth: one-shot multi-concern query denied, narrow single
   await carol.close()
 })
 
-test('PLAN-*.md write requires full contract reads and Housekeeper discovery, and resets on /goplan', async () => {
+test('PLAN-*.md write is denied one time by the contract gate, needs Housekeeper discovery, and resets on /goplan', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   writeFileSync(path.join(carol.work, 'modules.md'), '# modules\n')
   const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
@@ -344,26 +341,18 @@ test('PLAN-*.md write requires full contract reads and Housekeeper discovery, an
   await carol.finishTool('caroline_run', { input: discovery, status: 'error' })
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.finishTool('caroline_run', { input: discovery, status: COMPLETED })
-  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
-  await readContract(carol)
   expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
   await carol.prompt('/goplan')
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.close()
 })
 
-test('saw page --no-limit counts as a full contract read; a limited or ranged page does not', async () => {
-  const carol = await makeCarol({ rootAgent: 'conductor' })
-  const writePlan = { directory: carol.work, arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'] }
-  const page = (args) => carol.finishTool('saw_run', { input: { directory: '/h/.carol', arguments: ['page', ...args] }, status: COMPLETED })
-  await page(['MANIFESTO.md', 'CODING.md', 'NAMES.md'])
-  await page(['-r', '1:900', '--no-limit', 'MANIFESTO.md', 'CODING.md', 'NAMES.md'])
-  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
-  await page(['--no-limit', 'MANIFESTO.md', '/h/.carol/CODING.md'])
-  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
-  await page(['/h/.carol/NAMES.md', '--no-limit'])
-  expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
-  await carol.close()
+test('getContractPageDocuments counts saw page --no-limit as a full contract read; a limited or ranged page does not', () => {
+  const page = (args) => getContractPageDocuments(['page', ...args], '/h/.carol')
+  expect(page(['MANIFESTO.md', 'CODING.md', 'NAMES.md'])).toEqual([])
+  expect(page(['-r', '1:900', '--no-limit', 'MANIFESTO.md', 'CODING.md', 'NAMES.md'])).toEqual([])
+  expect(page(['--no-limit', 'MANIFESTO.md', '/h/.carol/CODING.md'])).toEqual(['MANIFESTO', 'CODING'])
+  expect(page(['/h/.carol/NAMES.md', '--no-limit'])).toEqual(['NAMES'])
 })
 
 test('audit command and plan command patterns match expected forms', () => {
@@ -419,14 +408,13 @@ test('MACHINIST Auditor also enforces max 6 files per slice', async () => {
   await carol.close()
 })
 
-test('/plan forces CONDUCTOR to read all three contract docs in full before presenting plan on Stop', async () => {
+test('/plan blocks the first CONDUCTOR Stop one time with the plan contract gate', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'Here is the plan.' })
-  await readContract(carol)
   await carol.prompt('design codec /plan')
   await carol.stop()
   expect(carol.synthetics.length).toBe(1)
-  expect(carol.synthetics[0].text).toStartWith(PLAN_CONTRACT_GATE)
-  await readContract(carol)
+  expect(carol.synthetics[0].text).toBe(PLAN_CONTRACT_GATE)
+  await carol.stop()
   await carol.stop()
   expect(carol.synthetics.length).toBe(1)
   await carol.close()
@@ -447,10 +435,13 @@ test('/stop clears pending plan contract gate and MACHINIST is not blocked by /p
   await machinist.close()
 })
 
-test('getPlanContractDenial and getPlanStopBlock report missing contract docs', () => {
-  expect(getPlanContractDenial([])).toContain('MANIFESTO.md, CODING.md, NAMES.md')
-  expect(getPlanContractDenial(['MANIFESTO', 'CODING'])).toContain('NAMES.md')
-  expect(getPlanContractDenial(['MANIFESTO', 'CODING', 'NAMES'])).toBeUndefined()
-  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, contractReads: ['MANIFESTO'], isStopHookActive: false })).toStartWith(PLAN_CONTRACT_GATE)
-  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, contractReads: ['MANIFESTO'], isStopHookActive: true })).toBeUndefined()
+test('getPlanContractDenial, getPlanStopBlock and getContractLoadDenial report the contract gates', () => {
+  expect(getPlanContractDenial(false)).toBe(PLAN_CONTRACT_GATE)
+  expect(getPlanContractDenial(true)).toBeUndefined()
+  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, isStopHookActive: false })).toBe(PLAN_CONTRACT_GATE)
+  expect(getPlanStopBlock({ isConductorSession: true, isPlanContractPending: true, isStopHookActive: true })).toBeUndefined()
+  expect(getPlanStopBlock({ isConductorSession: false, isPlanContractPending: true, isStopHookActive: false })).toBeUndefined()
+  expect(getContractLoadDenial([], CONTRACT_GATE)).toBe(CONTRACT_LOAD_GATE + ' MANIFESTO.md, CODING.md, NAMES.md. ' + CONTRACT_GATE)
+  expect(getContractLoadDenial(['MANIFESTO', 'CODING'], CONTRACT_GATE)).toStartWith(CONTRACT_LOAD_GATE + ' NAMES.md. ')
+  expect(getContractLoadDenial(['MANIFESTO', 'CODING', 'NAMES'], CONTRACT_GATE)).toBeUndefined()
 })

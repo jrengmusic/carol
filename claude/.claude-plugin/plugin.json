@@ -1,6 +1,6 @@
 {
   "name": "carol",
-  "version": "0.0.33",
+  "version": "0.0.34",
   "description": "CAROL — Cognitive Amplifier Role Orchestration for Language model. Opinionated ritualistic framework that enforces discipline when working with multiple agents.",
   "author": {
     "name": "JRENG",

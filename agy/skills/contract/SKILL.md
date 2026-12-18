@@ -1,9 +1,9 @@
 ---
 name: contract
-description: Read CONTRACT again in full, and correct the work from it
+description: Check the work against CONTRACT in context, and correct the work from it
 ---
 
-Read ~/.carol/MANIFESTO.md, ~/.carol/CODING.md and ~/.carol/NAMES.md now, in full, with
-read_file. A copy already in context does not replace the read. Check the current work against
-each clause. Correct each violation from its clause and report it in one line (CAROL.md
+Check the current work against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md.
+Do not read them again. Read a document from ~/.carol/ only when your context does not hold it.
+Check each clause. Correct each violation from its clause and report it in one line (CAROL.md
 Violation Protocol). Then continue the task.
