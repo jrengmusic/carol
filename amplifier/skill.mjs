@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
+const WEB_ROUTING = JSON.parse(fs.readFileSync(new URL('./web-routing.json', import.meta.url), 'utf8'));
 
 const CONTRACT_FILES = [
   { src: 'CAROL.md', dst: 'contract/CAROL.md', summary: 'CAROL protocol, Ground of Truth, DCF, gates, scope, and instruction hierarchy.' },
@@ -29,8 +30,19 @@ const SPECIALIST_FILES = [
 const EXCLUDED_COMMANDS = new Set(['workers', 'conductor', 'oracle', 'machinist']);
 const EXCLUDED_SKILLS = new Set(['housekeeper', 'instrumentalist']);
 
-function extractDescription(filePath) {
-  const match = fs.readFileSync(filePath, 'utf8').match(FRONTMATTER);
+function applyWebRouting(dst, text) {
+  let out = text;
+  for (const edit of WEB_ROUTING) {
+    if (edit.file !== dst) continue;
+    const count = out.split(edit.find).length - 1;
+    if (count !== 1) throw new Error(`web-routing.json: ${dst}: expected 1 match, found ${count}: ${edit.find.slice(0, 80)}`);
+    out = out.replace(edit.find, () => edit.replace);
+  }
+  return out;
+}
+
+function extractDescription(text) {
+  const match = text.match(FRONTMATTER);
   const desc = match ? match[1].match(/^description:\s*(.+)$/m) : null;
   return desc ? desc[1].trim() : '';
 }
@@ -46,7 +58,7 @@ function collectCommandFiles(carolDir) {
         cmd,
         src: path.join('commands', name),
         dst: `commands/${name}`,
-        summary: extractDescription(path.join(commandsDir, name)) || `/${cmd} command protocol.`
+        summary: extractDescription(applyWebRouting(`commands/${name}`, fs.readFileSync(path.join(commandsDir, name), 'utf8'))) || `/${cmd} command protocol.`
       };
     });
 }
@@ -62,7 +74,7 @@ function collectSkillFiles(carolDir) {
         skill: name,
         src: path.join('skills', name, 'SKILL.md'),
         dst: `skills/${name}.md`,
-        summary: extractDescription(fullPath) || `${name} skill protocol.`
+        summary: extractDescription(applyWebRouting(`skills/${name}.md`, fs.readFileSync(fullPath, 'utf8'))) || `${name} skill protocol.`
       };
     });
 }
@@ -91,10 +103,9 @@ You are the primary. The trigger phrase sets your role:
 | --- | --- | --- | --- |
 ${primaryRows}
 
-1. When ARCHITECT names no role, you are CONDUCTOR.
-2. Your role file is your own role contract. Act as that role in this thread.
-3. A primary is never a subagent. Never spawn, invoke, or delegate to CONDUCTOR, ORACLE, or MACHINIST.
-4. Only the specialists in your row run as subagents.
+1. Your role file is your own role contract. Act as that role in this thread.
+2. A primary is never a subagent. Never spawn, invoke, or delegate to CONDUCTOR, ORACLE, or MACHINIST.
+3. Only the specialists in your row run as subagents.
 
 ## Activation Steps
 
@@ -123,7 +134,8 @@ The references name Claude Code tools, hooks, and settings. Read them as follows
 
 | References name | On the web |
 | --- | --- |
-| Agent, Task, SendMessage | The host subagent tool (\`invoke_subagent\`, \`send_message\`) |
+| Agent, Task | Claude: \`Agent\`. Gemini, ChatGPT: the subagent tool that the host lists |
+| SendMessage | Claude: none. \`Agent\` cannot continue a spawned subagent. Send the full specialist file and task on every call |
 | AskUserQuestion | One question in chat |
 | EnterPlanMode, ExitPlanMode | None. Present the plan in chat. ARCHITECT's reply is the approval. |
 | Monitor, TaskStop | None |
@@ -133,7 +145,7 @@ The references name Claude Code tools, hooks, and settings. Read them as follows
 
 ## Cloud Subagent Delegation
 
-Subagents run in the cloud through the host subagent tool (\`invoke_subagent\` / \`send_message\`). The specialists:
+Subagents run in the cloud through the host subagent tool (Claude: \`Agent\`; Gemini, ChatGPT: the subagent tool that the host lists). On Claude, CAROL.md Subagent Reuse does not apply: every call is a new subagent. The specialists:
 
 ${specialistLines}
 
@@ -173,7 +185,7 @@ ${contractLines}
 - \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
-- The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, and read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`). \`CAROL.md\` Git rules govern.
+- The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`), and instructed mutating \`git\`. \`CAROL.md\` Git rules govern.
 - \`CAROL.md\` Build governs every build. A build never validates code. A build is complete only when it is clean: no error and no warning. A sprint builds and tests only its own project. \`scout\` profile builds and \`whatdbg\` debug builds run iteratively with no grant. The words \`build permission granted\` open iterative \`cast\` builds until the session ends. Without that grant, final verification (\`cast\`) has two builds per sprint: one before post-code \`@Auditor\` and one after it.
 - Never write comments or doxygen pre-audit. Run the post-audit doxygen pass via \`@Engineer\` on cloud in narrow header slices (\`references/skills/doxygen-writer.md\`), validate every block against the code, and verify with \`ninja doxygen\` via \`bash_run\`.
 `;
@@ -196,14 +208,17 @@ export function exportSkillBundle(carolDir, stateDir) {
   const skills = collectSkillFiles(carolDir);
   const verbatimFiles = [...CONTRACT_FILES, ...commands, ...skills];
   const roleFiles = [...PRIMARY_FILES, ...SPECIALIST_FILES];
+  const exported = new Set([...verbatimFiles, ...roleFiles].map((item) => item.dst));
+  const orphan = WEB_ROUTING.find((edit) => !exported.has(edit.file));
+  if (orphan) throw new Error(`web-routing.json: ${orphan.file} is not an exported reference`);
 
   fs.rmSync(bundleDir, { recursive: true, force: true });
   fs.mkdirSync(refsDir, { recursive: true });
   fs.writeFileSync(path.join(bundleDir, 'SKILL.md'), buildSkillMarkdown(commands, skills), 'utf8');
 
   const files = [
-    ...verbatimFiles.map((item) => writeReference(refsDir, item, fs.readFileSync(path.join(carolDir, item.src), 'utf8'))),
-    ...roleFiles.map((item) => writeReference(refsDir, item, fs.readFileSync(path.join(carolDir, item.src), 'utf8').replace(FRONTMATTER, '').trimStart()))
+    ...verbatimFiles.map((item) => writeReference(refsDir, item, applyWebRouting(item.dst, fs.readFileSync(path.join(carolDir, item.src), 'utf8')))),
+    ...roleFiles.map((item) => writeReference(refsDir, item, applyWebRouting(item.dst, fs.readFileSync(path.join(carolDir, item.src), 'utf8').replace(FRONTMATTER, '').trimStart())))
   ];
 
   fs.rmSync(zipPath, { force: true });

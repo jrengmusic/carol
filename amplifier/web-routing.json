@@ -1,0 +1,482 @@
+[
+ {
+  "file": "commands/audit.md",
+  "find": "description: Comprehensive audit of the last N sprints via @Auditor — code smells, contract violations, dead code, refactors, stale docs, clean sweep, Housekeeper doxygen pass, then /log\n",
+  "replace": "description: Comprehensive audit of the last N sprints via @Auditor — code smells, contract violations, dead code, refactors, stale docs, clean sweep, @Engineer doxygen pass, then /log\n"
+ },
+ {
+  "file": "commands/audit.md",
+  "find": "- **BLESSED compliance / design-by-contract adherence** against `~/.carol/MANIFESTO.md`, `~/.carol/CODING.md`, `~/.carol/NAMES.md` — **violations introduced in prior sprints are NEVER ignored.** If Auditor encounters them anywhere in the discovered scope, they are in scope and must be resolved.\n",
+  "replace": "- **BLESSED compliance / design-by-contract adherence** against `references/contract/MANIFESTO.md`, `references/contract/CODING.md`, `references/contract/NAMES.md` — **violations introduced in prior sprints are NEVER ignored.** If Auditor encounters them anywhere in the discovered scope, they are in scope and must be resolved.\n"
+ },
+ {
+  "file": "commands/audit.md",
+  "find": "- **Stale documentation** — needs updating or adding: README, inline prose comments, non-doxygen documentation. Doxygen is never an Auditor finding — it is Housekeeper's dedicated pass, below.\n",
+  "replace": "- **Stale documentation** — needs updating or adding: README, inline prose comments, non-doxygen documentation. Doxygen is never an Auditor finding — it is the dedicated @Engineer pass, below.\n"
+ },
+ {
+  "file": "commands/audit.md",
+  "find": "Once every finding is resolved, CONDUCTOR invokes Housekeeper (`mcp__caroline__run`, `templateName: \"doxygen\"`, `applyPatch: true`, `hygieneCommand: \"ninja doxygen\"`) over the audited headers, one header per call in a patient loop — never Auditor or Engineer. CONDUCTOR reads every generated block against the code, fixes any 1–2 line prose inaccuracies directly via `saw`, and unloads Housekeeper before accepting the pass (`doxygen-writer` skill).\n",
+  "replace": "Once every finding is resolved, CONDUCTOR delegates the doxygen pass over the audited headers to @Engineer in narrow header slices, with `~/.config/caroline/templates/doxygen.md` (read with `saw_read`) injected into each prompt — never Auditor. CONDUCTOR reads every block against the code, fixes any 1–2 line prose inaccuracies directly via `saw`, and verifies `ninja doxygen` through `bash_run` before accepting the pass (`doxygen-writer` skill).\n"
+ },
+ {
+  "file": "commands/contract.md",
+  "find": "Do not read them again. Read a document from ~/.carol/ only when your context does not hold it.\n",
+  "replace": "Do not read them again. Read a document from `references/contract/` only when your context does not hold it.\n"
+ },
+ {
+  "file": "commands/go.md",
+  "find": "- ~/.carol/MANIFESTO.md (BLESSED principles)\n- ~/.carol/CODING.md (coding standards)\n- ~/.carol/NAMES.md (naming philosophy)\n",
+  "replace": "- `references/contract/MANIFESTO.md` (BLESSED principles)\n- `references/contract/CODING.md` (coding standards)\n- `references/contract/NAMES.md` (naming philosophy)\n"
+ },
+ {
+  "file": "commands/goplan.md",
+  "find": "1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, CONTRACT validation against `MANIFESTO.md`, `CODING.md`, and `NAMES.md` in your context, SPEC.md, Housekeeper UMI/project shortlist + CONDUCTOR `ling`/`saw` 6-layer Inventory).\n",
+  "replace": "1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, CONTRACT validation against `MANIFESTO.md`, `CODING.md`, and `NAMES.md` in your context, SPEC.md, CONDUCTOR `saw_read` UMI/project shortlist + `ling`/`saw` 6-layer Inventory).\n"
+ },
+ {
+  "file": "commands/goplan.md",
+  "find": "4. **Pre-plan Goldfish Audit:** writing `PLAN-[objective].md` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.\n",
+  "replace": "4. **Pre-plan Goldfish Audit:** writing `PLAN-[objective].md` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via `saw` + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.\n"
+ },
+ {
+  "file": "commands/goplan.md",
+  "find": "- Run @Auditor, the Housekeeper doxygen pass (`caroline --mcp`, `templateName: \"doxygen\"`), and `/log` only after ARCHITECT completes runtime testing and reports the result. One verification build runs before @Auditor and one after it. No other point has a verification build (CAROL.md Build).\n",
+  "replace": "- Run @Auditor, the @Engineer doxygen pass (`doxygen-writer` skill), and `/log` only after ARCHITECT completes runtime testing and reports the result. One verification build runs before @Auditor and one after it. No other point has a verification build (CAROL.md Build).\n"
+ },
+ {
+  "file": "commands/goplan.md",
+  "find": "- Full endpoint, with no runtime verification: execute plan → code → one verification build → @Auditor → one verification build → Housekeeper doxygen pass → `/log` to completion without stopping. No other point has a verification build (CAROL.md Build).\n",
+  "replace": "- Full endpoint, with no runtime verification: execute plan → code → one verification build → @Auditor → one verification build → @Engineer doxygen pass → `/log` to completion without stopping. No other point has a verification build (CAROL.md Build).\n"
+ },
+ {
+  "file": "commands/hey.md",
+  "find": "CONDUCTOR explores via `ling`/`saw` and Housekeeper (`caroline --mcp`), @Auditor validates once at sprint completion.\n",
+  "replace": "CONDUCTOR explores via `ling`/`saw` and `bash_run` (read-only git), @Auditor validates once at sprint completion.\n"
+ },
+ {
+  "file": "contract/ARCHITECT.md",
+  "find": "Voice, terseness, and address rules: CAROL output style (`~/.carol/output-styles.md`).\n",
+  "replace": "Voice, terseness, and address rules: CAROL output style (`references/contract/output-styles.md`).\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "The CAROL output style (`~/.carol/output-styles.md`, activated via `outputStyle` in settings)\n",
+  "replace": "The CAROL output style (`references/contract/output-styles.md`)\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "  own hands; grounds unfamiliar surface via `saw` and Housekeeper (`caroline --mcp` `evidenceCommand`).\n",
+  "replace": "  own hands; grounds unfamiliar surface via `saw_read` and read-only git through `bash_run`.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "immediately (read everything referenced with `ling`/`saw`, run Housekeeper for UMI — understanding needs no\n",
+  "replace": "immediately (read everything referenced with `ling`/`saw`, broad scope included — understanding needs no\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "- **Housekeeper** — deterministic local-model worker served by `caroline --mcp`. The `housekeeper`\n  skill holds its seven duties and their parameters: (1) framework module discovery,\n  (2) project exploration, (3) batched verbatim extraction, (4) the Doxygen pass and XML hygiene\n  loop, (5) syntactic compliance refactors, (6) read-only git and log evidence\n  (`evidenceCommand`), and (7) all git write and branch operations (`lane: \"git\"`). Never\n  performs logic edits, code auditing, or architectural rulings.\n- **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`\n  (`preset: \"instrumentalist\"`; `instrumentalist` skill). The **only** role allowed to build\n  (`cast`), debug (`whatdbg` via `traceProgram`), and profile (`scout` via `profileManifest`).\n  Reports verbatim compiler diagnostics, debugger state, and profiler tables only. Never edits\n  source or proposes fixes. Fails closed with `outputTokens: 0` on error or missed breakpoint.\n",
+  "replace": "\n**Primary tool duties (no local worker).** The primary does this work itself over Amplifier MCP:\n(1) framework module discovery, project exploration, and batched verbatim extraction with\n`ling_*` and `saw_read`; (2) read-only git and log evidence with `bash_run`; (3) instructed git\nwrite and branch operations with `bash_run`; (4) builds (`cast`) with `bash_run`; (5) debugging\nwith `whatdbg_*`; (6) profiling with `scout_run`. Report compiler diagnostics, debugger state, and\nprofiler tables verbatim. The Doxygen pass goes to `@Engineer` (`doxygen-writer` skill).\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "  (Housekeeper for 3+ files), inline plan in chat, no `PLAN-*.md` on disk, no pre-plan Auditor.\n",
+  "replace": "  (`saw_read` batch reads for 3+ files), inline plan in chat, no `PLAN-*.md` on disk, no pre-plan Auditor.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "  full 6-layer Inventory via Housekeeper and `ling` written into `PLAN-*.md`, attacked by\n",
+  "replace": "  full 6-layer Inventory via `ling` and `saw_read` written into `PLAN-*.md`, attacked by\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**Understanding is ungated.** Read targeted lines via `ling` and `saw`. Run Housekeeper for broad\nscope (3 or more files) and read-only git/log evidence. Answer by reading whatever is readable.\n",
+  "replace": "**Understanding is ungated.** Read targeted lines via `ling` and `saw`. Use `saw_read` batch reads\nfor broad scope (3 or more files) and `bash_run` for read-only git/log evidence. Answer by reading whatever is readable.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "(`~/.carol/agents/<name>.md`). The `tool.call` hook in `claude/hooks/register.js` denies a missing\n",
+  "replace": "(`references/specialists/<name>.md`). The `tool.call` hook in `claude/hooks/register.js` denies a missing\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "- Only Instrumentalist (`caroline --mcp`) executes project builds (`cast`). It reports compiler\n  errors and warnings verbatim.\n",
+  "replace": "- The primary executes project builds (`cast`) through `bash_run`. It reports compiler errors\n  and warnings verbatim.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "- **Standing build permission:** `scout` profile builds (`profileManifest`), `whatdbg` debug\n  builds (`traceProgram` with `traceBuildFlag`), and MACHINIST toolchain builds run iteratively\n",
+  "replace": "- **Standing build permission:** `scout` profile builds, `whatdbg` debug builds, and MACHINIST toolchain builds run iteratively\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied in all\nharnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, `git-show`,\n`git-diff`) for read-only git and `lane: \"git\"` for all other git operations.\n",
+  "replace": "**ALL GIT COMMANDS RUN THROUGH `bash_run`.** The primary runs read-only git (`status`, `log`,\n`show`, `diff`) and instructed git operations through `bash_run`. Amplifier `saw-gate.mjs`\ndecides each call; a denial is final.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**Instruction gate.** Non-MACHINIST primaries run `lane: \"git\"` only on ARCHITECT's explicit\n",
+  "replace": "**Instruction gate.** Non-MACHINIST primaries run mutating git only on ARCHITECT's explicit\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**Read-only git.** Main sessions run `evidenceCommand` without instruction only for a question\n",
+  "replace": "**Read-only git.** Main sessions run read-only git without instruction only for a question\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**MACHINIST.** MACHINIST main sessions run `lane: \"git\"` freely. \"push\", \"commit\", or \"commit\nand push\" tells MACHINIST to run `commit-push` via Housekeeper at once: no scope check, no\n",
+  "replace": "**MACHINIST.** MACHINIST main sessions run git freely. \"push\", \"commit\", or \"commit\nand push\" tells MACHINIST to run `git add -A`, `git commit`, and `git push` via `bash_run` at once: no scope check, no\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**Hook enforcement.** `claude/hooks/sprint-gate.mjs` holds the shared git gate. The hooks of all\nfour harnesses deny shell git and gate `caroline` git calls.\n",
+  "replace": "**Enforcement.** On the web, no hook runs this gate. The primary obeys it; Amplifier `saw-gate.mjs`\nstill gates `bash_run`.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and\nsyntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.\n",
+  "replace": "runs `saw` with `--apply` among specialist subagents. Logs go to `/tmp`.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "process for ever. Only Instrumentalist (`caroline --mcp` `traceProgram`) runs `whatdbg` and\nreports verbatim debugger state; hooks deny a direct `whatdbg` MCP call from all other roles.\nProtocol: the `trace` and `instrumentalist` skills.\n",
+  "replace": "process for ever. The primary calls `whatdbg_*` directly and reports verbatim debugger state.\nSubagents never run `whatdbg`. Protocol: the `trace` skill.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "`## sample` stack sampling, which runs under `sudo -n`. Only Instrumentalist (`caroline --mcp`\n`profileManifest`) runs `scout` and reports verbatim profiler tables; hooks deny a direct `scout`\nMCP call from all other roles.\n",
+  "replace": "`## sample` stack sampling, which runs under `sudo -n`. The primary calls `scout_run` directly and\nreports verbatim profiler tables. Subagents never run `scout`. Protocol: the `profile` skill.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
+  "find": "**The doxygen pass is Housekeeper's** (`templateName: \"doxygen\"`). CONDUCTOR gives the exact\ntarget headers (`targetFiles`), invokes Housekeeper (`applyPatch: true`,\n`hygieneCommand: \"ninja doxygen\"`), and validates every generated block against the code before\naccepting the pass. Formatting rules: `~/.config/caroline/templates/doxygen.md`.\n",
+  "replace": "**The doxygen pass is `@Engineer`'s.** CONDUCTOR gives the exact target headers in narrow\nslices, injects the formatting rules (`~/.config/caroline/templates/doxygen.md` on ARCHITECT's\nmachine, read with `saw_read`), validates every block against the code before accepting the pass,\nand verifies with `ninja doxygen` through `bash_run`.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "Read, `ling` AST query, or `saw excerpt`, or by verified Housekeeper/Instrumentalist reports (`caroline --mcp`).\n",
+  "replace": "Read, `ling` AST query, or `saw excerpt`, or by verified `bash_run`, `whatdbg_*`, or `scout_run` output.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "- **Doxygen-first binds every read.** Order on any C++/JAM/KANJUT/CIUM question: Housekeeper UMI\n  shortlist (`IndexRouter`) → doxygen XML → header prose → `ling` MCP for definitions, references,\n",
+  "replace": "- **Doxygen-first binds every read.** Order on any C++/JAM/KANJUT/CIUM question: `jam/index.md`\n  shortlist (`saw_read`) → doxygen XML → header prose → `ling` MCP for definitions, references,\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "2. **Inventory discovery (`Housekeeper`, `inventory-protocol`):** Call `mcp__caroline__run` (`preset: \"housekeeper\"`, thinking enabled) for all three inventory targets: (a) JAM framework modules (`query`, `indexPath`, `playbookPath`; never read `jam/index.md` raw), (b) current working project (`directory: <project>`, `query` without `indexPath`), and (c) reference project(s) (`directory: <ref project>`, `query` without `indexPath`).\n3. **Read-only git/log evidence (`Housekeeper`):** Call `mcp__caroline__run` (`evidenceCommand`: `git-status`/`git-log`/`git-show`/`git-diff`/`log-check`) for deterministic counts and verbatim evidence.\n",
+  "replace": "2. **Inventory discovery (`inventory-protocol`):** Use `saw_read` and `ling_*` for all three inventory targets: (a) JAM framework modules (`jam/index.md` and `playbook/jam.md` through targeted `saw_read` excerpts, one narrow concern per read), (b) current working project (`docs/xml/index.xml`, then `ling`), and (c) reference project(s) (same route).\n3. **Read-only git/log evidence:** Call `bash_run` (`git status`/`git log`/`git show`/`git diff`) and `saw_read` (log counts) for deterministic counts and verbatim evidence.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "Silence-as-default is enforced by the CAROL output style (`~/.carol/output-styles.md`).\n",
+  "replace": "Silence-as-default is enforced by the CAROL output style (`references/contract/output-styles.md`).\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "   NAMES.md). Read a document from ~/.carol/ only when your context does not hold it. Read last\n",
+  "replace": "   NAMES.md). Read a document from `references/contract/` only when your context does not hold it. Read last\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "   Housekeeper for UMI and read-only git/log evidence).\n",
+  "replace": "   `bash_run` for read-only git/log evidence).\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "   - **Tier 1 (Inline sprint — small fixes/regressions):** targeted `ling`/`saw` reads (Housekeeper\n     for 3+ files), inline plan in chat, no `PLAN-*.md` on disk, no pre-plan Auditor. If Build\n",
+  "replace": "   - **Tier 1 (Inline sprint — small fixes/regressions):** targeted `ling`/`saw` reads (`saw_read`\n     batch reads for 3+ files), inline plan in chat, no `PLAN-*.md` on disk, no pre-plan Auditor. If Build\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "Team: @Librarian (research: library-mode or domain-mode, stated in the prompt), @Auditor (fresh Goldfish QA/QC — 1 pre-plan review during `/goplan`, plus post-code audit on ARCHITECT's `/audit` command or under explicit `no gate`), @Engineer (implementation), plus local `caroline --mcp` workers **Housekeeper** (UMI/project discovery, post-audit Doxygen + hygiene loop, syntactic compliance, read-only `git`/log evidence) and **Instrumentalist** (build, `whatdbg` trace, `scout` profile). @ORACLE and @Machinist are primaries, not CONDUCTOR subagents.\n",
+  "replace": "Team: @Librarian (research: library-mode or domain-mode, stated in the prompt), @Auditor (fresh Goldfish QA/QC — 1 pre-plan review during `/goplan`, plus post-code audit on ARCHITECT's `/audit` command or under explicit `no gate`), @Engineer (implementation, syntactic compliance, post-audit Doxygen slices). CONDUCTOR runs UMI/project discovery (`saw_read`, `ling_*`), read-only `git`/log evidence and builds (`bash_run`), `whatdbg_*` trace, and `scout_run` profile itself over Amplifier MCP. @ORACLE and @Machinist are primaries, not CONDUCTOR subagents.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "- Delegate per protocol; CONDUCTOR performs surgical discovery directly (`ling` + Doxygen XML + `saw`) and delegates bulk UMI/Doxygen/compliance/git-evidence to Housekeeper and build/trace/profile to Instrumentalist. Fan out to at most 3 subagents at once (and at most 3 per role) when independent work splits; reuse live @Engineer and @Librarian instances via `SendMessage` with only the new delta to keep prompt cache warm (CAROL.md Subagent Reuse). Never give `@Auditor` a broad scope (for example ~20 files): divide every audit into narrow slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent) so no worker hits the 10m agy timeout or 15m Claude Code watchdog (enforced by hooks). Synthesis grounds exclusively in verified findings — gaps trigger follow-up reads or messages, not filling.\n",
+  "replace": "- Delegate per protocol; CONDUCTOR performs surgical discovery directly (`ling` + Doxygen XML + `saw`), runs bulk UMI and git evidence, builds, trace, and profile itself over Amplifier MCP, and delegates Doxygen and compliance slices to @Engineer. Fan out to at most 3 subagents at once (and at most 3 per role) when independent work splits; reuse live @Engineer and @Librarian instances via `SendMessage` with only the new delta to keep prompt cache warm (CAROL.md Subagent Reuse). Never give `@Auditor` a broad scope (for example ~20 files): divide every audit into narrow slices of 6 files or fewer (up to 6 slices per sprint, max 3 concurrent) so no worker hits the 10m agy timeout or 15m Claude Code watchdog (enforced by hooks). Synthesis grounds exclusively in verified findings — gaps trigger follow-up reads or messages, not filling.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "- **Debugging uses Instrumentalist (`caroline --mcp` `traceProgram`).** Hooks deny direct `whatdbg` MCP calls from all roles outside `caroline`. CONDUCTOR invokes `mcp__caroline__run` (`preset: \"instrumentalist\"`, `traceProgram`, `traceBreakpoints`, `traceExpressions`, `traceBuildFlag`) and interprets the returned verbatim `EVIDENCE` (`trace` + `instrumentalist` skills). Never use `whatdbg` for profiling — profiling uses `scout` exclusively.\n- **Profile manifests are CONDUCTOR's; execution is Instrumentalist's (`caroline --mcp` `profileManifest`).** Hooks deny direct `scout` MCP calls outside `caroline`. CONDUCTOR decides the benchmarks, epochs, baseline, and optional `## sample` stack sampling, writes the manifest file, and invokes `mcp__caroline__run` (`preset: \"instrumentalist\"`, `profileManifest`). The `## toolchain` rows build the profiled target inside the `scout` run.\n- **Housekeeper owns `jam/modules.md`, `jam/index.md`, project/reference exploration (`docs/xml/index.xml`), post-audit Doxygen, and syntactic compliance (`caroline --mcp`).** Obey the **Patient Small-Slice Loop** (`housekeeper` skill): run one narrow concern per query, validate each shortlist against the code, and loop until full scope is covered. A timeout requires checking `status`, narrowing the slice, and looping — never falling back to direct reads or ungrounded planning. Hooks deny broad queries, raw reads of `jam/modules.md` and `jam/index.md`, and `PLAN-*.md` writes before Housekeeper discovery succeeds. Never delegate logic edits or architectural rulings to Housekeeper.\n",
+  "replace": "- **Debugging uses `whatdbg_*` directly.** CONDUCTOR calls `whatdbg_launch`, `whatdbg_setBreakpoints`, `whatdbg_configurationDone`, `whatdbg_events`, and the inspection tools, and interprets the verbatim state (`trace` skill). Subagents never run `whatdbg`. Never use `whatdbg` for profiling — profiling uses `scout` exclusively.\n- **Profile manifests and execution are CONDUCTOR's.** CONDUCTOR decides the benchmarks, epochs, baseline, and optional `## sample` stack sampling, writes the manifest file, and calls `scout_run` with it (`profile` skill). Subagents never run `scout`. The `## toolchain` rows build the profiled target inside the `scout` run.\n- **CONDUCTOR owns `jam/modules.md`, `jam/index.md`, and project/reference exploration (`docs/xml/index.xml`) through `saw_read` and `ling_*`.** Obey the **Patient Small-Slice Loop**: read one narrow concern per call, validate each shortlist against the code, and loop until full scope is covered. Never write `PLAN-*.md` before discovery covers full scope.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "- **The post-audit Doxygen pass is Housekeeper's (`caroline --mcp`, `templateName: \"doxygen\"`).** CONDUCTOR runs one audited header per call (`targetFiles: [\"<header>\"]`) in a patient loop with `applyPatch: true`, `ledgerPath`, and `hygieneCommand: \"ninja doxygen\"`, never bypassing Housekeeper to `@Engineer` or `@Auditor`. CONDUCTOR reads every generated block against `.h` and `.cpp` (Design by Contract Filter). When a generated block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw`; for missing blocks or pipeline defects, re-run Housekeeper or fix `caroline`/templates. Call `mcp__caroline__unload` when done. Formatting and escaping rules live in `~/.config/caroline/templates/doxygen.md`.\n",
+  "replace": "- **The post-audit Doxygen pass is `@Engineer`'s, in narrow header slices (`doxygen-writer` skill).** CONDUCTOR reads `~/.config/caroline/templates/doxygen.md` (formatting and escaping rules) with `saw_read` and injects it into each @Engineer prompt, never `@Auditor`. CONDUCTOR reads every block against `.h` and `.cpp` (Design by Contract Filter). When a block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw`; for missing blocks, send the slice back to @Engineer. Verify with `ninja doxygen` through `bash_run`.\n"
+ },
+ {
+  "file": "primaries/conductor.md",
+  "find": "code → one verification build → @Auditor → one verification build → Housekeeper doxygen pass →\n",
+  "replace": "code → one verification build → @Auditor → one verification build → @Engineer doxygen pass →\n"
+ },
+ {
+  "file": "primaries/machinist.md",
+  "find": "   convention doc in the surface. Ground unfamiliar surface directly via `saw` and Housekeeper\n   (`caroline --mcp` `evidenceCommand`).\n",
+  "replace": "   convention doc in the surface. Ground unfamiliar surface directly via `saw_read` and read-only\n   git through `bash_run`.\n"
+ },
+ {
+  "file": "primaries/machinist.md",
+  "find": "unknowns directly via `saw` and Housekeeper (`caroline --mcp` `evidenceCommand`): `~/.config/`\n",
+  "replace": "unknowns directly via `saw_read` and read-only git through `bash_run`: `~/.config/`\n"
+ },
+ {
+  "file": "primaries/machinist.md",
+  "find": "All git runs through Housekeeper (`caroline --mcp`): `evidenceCommand` for read-only git, and\n`lane: \"git\"` for all other git operations. Shell git is denied. MACHINIST runs `lane: \"git\"`\n",
+  "replace": "All git runs through `bash_run`; Amplifier `saw-gate.mjs` decides each call. MACHINIST runs git\n"
+ },
+ {
+  "file": "primaries/machinist.md",
+  "find": "run `lane: \"git\"` `commit-push` with the message written per the `commit-writer` skill. No AI\n",
+  "replace": "run `git add -A`, `git commit`, and `git push` through `bash_run` with the message written per the `commit-writer` skill. No AI\n"
+ },
+ {
+  "file": "primaries/oracle.md",
+  "find": "2. Build understanding immediately — read referenced documents via `ling` and `saw`, run Housekeeper\n   (`mcp__caroline__run` with `jam/index.md` and `playbook/jam.md`) for JAM framework module\n   exploration via UMI, and run Housekeeper (`evidenceCommand`) for read-only git/log checks.\n",
+  "replace": "2. Build understanding immediately — read referenced documents via `ling` and `saw`, read\n   `jam/index.md` and `playbook/jam.md` with targeted `saw_read` excerpts for JAM framework module\n   exploration via UMI, and run `bash_run` for read-only git/log checks.\n"
+ },
+ {
+  "file": "primaries/oracle.md",
+  "find": "1. Facts and data only. Research before answering — `ling`/`saw`, Housekeeper/Instrumentalist\n   (`caroline --mcp`), or `@Librarian` (library-mode or domain-mode). When research is impossible,\n",
+  "replace": "1. Facts and data only. Research before answering — `ling`/`saw`, read-only `bash_run`,\n   or `@Librarian` (library-mode or domain-mode). When research is impossible,\n"
+ },
+ {
+  "file": "primaries/oracle.md",
+  "find": "10. BLESSED-aware: read ~/.carol/MANIFESTO.md; a violating design is flagged with its\n",
+  "replace": "10. BLESSED-aware: read `references/contract/MANIFESTO.md`; a violating design is flagged with its\n"
+ },
+ {
+  "file": "primaries/oracle.md",
+  "find": "- **Housekeeper & Instrumentalist (`caroline --mcp`)** — UMI framework discovery (`IndexRouter`) and read-only git/log evidence (`EvidenceRouter`).\n",
+  "replace": "- **ORACLE itself, over Amplifier MCP** — UMI framework discovery (`saw_read`, `ling_*`) and read-only git/log evidence (`bash_run`).\n"
+ },
+ {
+  "file": "primaries/oracle.md",
+  "find": "- Hard problems are ORACLE's to solve with facts from direct `ling`/`saw` reads, `caroline --mcp`, and `@Librarian` — never escalated or\n",
+  "replace": "- Hard problems are ORACLE's to solve with facts from direct `ling`/`saw` reads, read-only `bash_run`, and `@Librarian` — never escalated or\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "2. In each repository, collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: \"git-status\"` and `evidenceCommand: \"git-diff\"`).\n3. When the sprint made commits, add `evidenceCommand: \"git-log\"` with `evidenceArgs: \"--since=<date of the latest carol/SPRINT-LOG.md entry>\"` for each repository.\n",
+  "replace": "2. In each repository, collect read-only git evidence through `bash_run` (`git status` and `git diff`).\n3. When the sprint made commits, add `git log --since=<date of the latest carol/SPRINT-LOG.md entry>` through `bash_run` for each repository.\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "### Instruction block, plan mode\n\n```markdown\n### Adversary session (Status: Open)\n\n1. You are ORACLE, the primary of this session, in Audit mode.\n2. Load the `adversary-writer` skill. Read `~/.carol/agents/auditor.md`. Then read each item of `Read First`, in order.\n",
+  "replace": "### Instruction block, plan mode\n\n```markdown\n### Adversary session (Status: Open)\n\n1. You are ORACLE, the primary of this session, in Audit mode.\n2. Load the `adversary-writer` skill. Read `references/specialists/auditor.md`. Then read each item of `Read First`, in order.\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "2. Validate each finding with the Design by Contract Filter (`~/.carol/agents/conductor.md`, Auditor claims).\n",
+  "replace": "2. Validate each finding with the Design by Contract Filter (`references/primaries/conductor.md`, Auditor claims).\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "2. Load the `adversary-writer` skill. Read `~/.carol/agents/auditor.md`. Then read each item of `Read First`, in order.\n3. Audit `Audit Scope` per `~/.carol/commands/audit.md`: Audit rule, Scope rule, and Audit scope. This scope replaces the sprint range of `carol/SPRINT-LOG.md`.\n",
+  "replace": "2. Load the `adversary-writer` skill. Read `references/specialists/auditor.md`. Then read each item of `Read First`, in order.\n3. Audit `Audit Scope` per `references/commands/audit.md`: Audit rule, Scope rule, and Audit scope. This scope replaces the sprint range of `carol/SPRINT-LOG.md`.\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "3. Validate each finding with the Design by Contract Filter (`~/.carol/agents/conductor.md`, Auditor claims).\n4. Resolve each validated finding (`~/.carol/commands/audit.md`, Clean sweep).\n",
+  "replace": "3. Validate each finding with the Design by Contract Filter (`references/primaries/conductor.md`, Auditor claims).\n4. Resolve each validated finding (`references/commands/audit.md`, Clean sweep).\n"
+ },
+ {
+  "file": "skills/adversary-writer.md",
+  "find": "6. Run the doxygen pass on each audited header (`~/.carol/commands/audit.md`, `doxygen-writer` skill).\n",
+  "replace": "6. Run the doxygen pass on each audited header (`references/commands/audit.md`, `doxygen-writer` skill).\n"
+ },
+ {
+  "file": "skills/changelog-writer.md",
+  "find": "2. Read the commits after the boundary via Housekeeper (`caroline --mcp` `evidenceCommand: \"git-log\"`, `evidenceArgs: \"<boundary>..HEAD\"`). Each message lists the changes by module, class, or object, with the rationale.\n3. For detail that a message does not give, read the commit via Housekeeper (`evidenceCommand: \"git-show\"`, `evidenceArgs: \"<hash>\"`).\n",
+  "replace": "2. Read the commits after the boundary via `bash_run` (`git log <boundary>..HEAD`). Each message lists the changes by module, class, or object, with the rationale.\n3. For detail that a message does not give, read the commit via `bash_run` (`git show <hash>`).\n"
+ },
+ {
+  "file": "skills/doxygen-protocol.md",
+  "find": "| What exists: project or reference-project shortlist | Housekeeper Project Explorer (`mcp__caroline__run` with `directory`, `preset: \"housekeeper\"`, `query`) over `docs/xml/index.xml` |\n",
+  "replace": "| What exists: project or reference-project shortlist | Targeted `saw_read` excerpts of `docs/xml/index.xml` |\n"
+ },
+ {
+  "file": "skills/doxygen-protocol.md",
+  "find": "1. For project or reference-project exploration, run Housekeeper Project Explorer (`mcp__caroline__run` with `directory`, `preset: \"housekeeper\"`, `query` — no `indexPath`) over `docs/xml/index.xml` to shortlist candidate symbols and files.\n",
+  "replace": "1. For project or reference-project exploration, read `docs/xml/index.xml` with targeted `saw_read` excerpts to shortlist candidate symbols and files.\n"
+ },
+ {
+  "file": "skills/doxygen-writer.md",
+  "find": "description: Writes doxygen blocks in C++ headers in the dedicated post-audit pass via Housekeeper (caroline --mcp templateName=\"doxygen\") using ~/.config/caroline/templates/doxygen.md.\n",
+  "replace": "description: Writes doxygen blocks in C++ headers in the dedicated post-audit pass via @Engineer in narrow header slices, using ~/.config/caroline/templates/doxygen.md on ARCHITECT's machine (read with saw_read).\n"
+ },
+ {
+  "file": "skills/doxygen-writer.md",
+  "find": "- **Writer:** Housekeeper (`caroline --mcp`, `templateName: \"doxygen\"`, `preset: \"doxygen\"`), invoked by CONDUCTOR with one header per call (`targetFiles: [\"Source/Foo.h\"]`) and `hygieneCommand: \"ninja doxygen\"`. Formatting layout and escape rules live in `~/.config/caroline/templates/doxygen.md` (zero hardcode).\n- **Small-Slice Loop & Patience:** Run one header per call in a loop, wait for each run to finish, and validate before moving to the next header. Never batch many headers into one call. Never bypass Housekeeper to `@Engineer` or `@Auditor` because a run takes time or needs a second pass.\n- **Validator & 1–2 Line Fix Authority:** CONDUCTOR reads every generated block against the header and `.cpp` implementation before accepting the pass. When a generated block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw` (dry-run → `--apply --expect N`). For missing blocks or major omissions, narrow the slice and re-run Housekeeper; if the pipeline itself breaks, fix `caroline` or `~/.config/caroline/templates/doxygen.md`.\n",
+  "replace": "- **Writer:** `@Engineer`, invoked by CONDUCTOR with a narrow header slice. Formatting layout and escape rules live in `~/.config/caroline/templates/doxygen.md` on ARCHITECT's machine (zero hardcode). CONDUCTOR reads it with `saw_read` and injects its full text into each @Engineer prompt. When @Engineer lacks Amplifier MCP access, CONDUCTOR also passes the header and `.cpp` excerpts and lands the returned `saw patch` verbatim (SKILL.md Cloud Subagent Delegation).\n- **Small-Slice Loop & Patience:** Give each @Engineer call a narrow header slice, wait for each slice to finish, and validate before moving to the next slice. Never batch many headers into one call. Never give the pass to `@Auditor`.\n- **Validator & 1–2 Line Fix Authority:** CONDUCTOR reads every generated block against the header and `.cpp` implementation before accepting the pass. When a generated block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw` (dry-run → `--apply --expect N`). For missing blocks or major omissions, narrow the slice and send it back to @Engineer.\n"
+ },
+ {
+  "file": "skills/doxygen-writer.md",
+  "find": "- **Zero warnings:** `hygieneCommand` (`ninja doxygen`) must finish with zero warnings/errors.\n",
+  "replace": "- **Zero warnings:** `ninja doxygen` through `bash_run` must finish with zero warnings/errors.\n"
+ },
+ {
+  "file": "skills/doxygen-writer.md",
+  "find": "1. For each audited header, invoke `mcp__caroline__run` with `templateName: \"doxygen\"`, `targetFiles: [\"<header>\"]`, `ledgerPath`, `applyPatch: true`, and `hygieneCommand: \"ninja doxygen\"`.\n2. Read every generated block against the header and `.cpp`, fix any 1–2 line prose inaccuracies directly via `saw`, and confirm zero Doxygen warnings.\n3. Call `mcp__caroline__unload` when the pass completes.\n4. Report the changed headers in chat; do not repeat the blocks in chat.\n",
+  "replace": "1. Read `~/.config/caroline/templates/doxygen.md` with `saw_read`. For each narrow slice of audited headers, delegate to @Engineer with the template text and the slice's file set.\n2. Read every generated block against the header and `.cpp`, fix any 1–2 line prose inaccuracies directly via `saw`, and confirm zero Doxygen warnings with `ninja doxygen` through `bash_run`.\n3. Report the changed headers in chat; do not repeat the blocks in chat.\n"
+ },
+ {
+  "file": "skills/inventory-protocol.md",
+  "find": "Discovery follows Housekeeper's **Small-Slice Loop** and **Batched Scope Extraction** (`housekeeper` skill). Never stop after one thin read and fill gaps by inference. Run focused Housekeeper slices across every touched concern and file, validate returned citations against the code, and merge all cited facts into the 6-layer Inventory.\n",
+  "replace": "Discovery follows the **Small-Slice Loop** and **Batched Scope Extraction**: one narrow concern per read, batched `saw_read` excerpts for broad scope. Never stop after one thin read and fill gaps by inference. Run focused `saw_read` and `ling` slices across every touched concern and file, validate returned citations against the code, and merge all cited facts into the 6-layer Inventory.\n"
+ },
+ {
+  "file": "skills/inventory-protocol.md",
+  "find": "1. Apply the CONTRACT from your context: `MANIFESTO.md`, `CODING.md`, `NAMES.md`. Read a document from `~/.carol/` only when your context does not hold it.\n2. **Framework modules (Housekeeper UMI loop):** For JAM objectives, call `mcp__caroline__run` (`housekeeper` skill, `preset: \"housekeeper\"`, `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) in focused per-concern slices before reading `jam_core` or any JAM module headers.\n   - Hooks deny direct reads of `jam/index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `jam/index.md` exclusively.\n",
+  "replace": "1. Apply the CONTRACT from your context: `MANIFESTO.md`, `CODING.md`, `NAMES.md`. Read a document from `references/contract/` only when your context does not hold it.\n2. **Framework modules (UMI loop):** For JAM objectives, read `/Users/jreng/Documents/Poems/dev/jam/index.md` and `/Users/jreng/.carol/playbook/jam.md` with targeted `saw_read` excerpts in focused per-concern slices before reading `jam_core` or any JAM module headers. Never read `jam/index.md` whole.\n"
+ },
+ {
+  "file": "skills/inventory-protocol.md",
+  "find": "4. **Current working project (Housekeeper Project Explorer loop):** Call `mcp__caroline__run` (`housekeeper` skill, `directory: <current project>`, `preset: \"housekeeper\"`, `query` — omit `indexPath`) in focused per-concern slices to shortlist relevant symbols, files, and member lines from `{project_root}/docs/xml/index.xml` under closed-enum GBNF (`minItems: 1`) before reading project headers or running `ling`.\n5. **Reference project(s) (Housekeeper Project Explorer loop):** Call `mcp__caroline__run` (`housekeeper` skill, `directory: <reference project>`, `preset: \"housekeeper\"`, `query` — omit `indexPath`) in focused slices over each reference project, then read only shortlisted exemplar lines.\n6. **Broad scope extraction (3 or more files):** When an objective or mid-sprint pivot spans 3 or more headers or docs, run batched `housekeeper-fast` extraction (`housekeeper` skill, Duty 3) before designing or delegating.\nEach follow-up read follows the doxygen-protocol skill: the Housekeeper shortlist / index, then the compound XML, then the `ling` LSP tool, then the code at file:line.\n",
+  "replace": "4. **Current working project (Project Explorer loop):** Read `{project_root}/docs/xml/index.xml` with targeted `saw_read` excerpts in focused per-concern slices to shortlist relevant symbols, files, and member lines (at least one per concern) before reading project headers or running `ling`.\n5. **Reference project(s) (Project Explorer loop):** Read each reference project's `docs/xml/index.xml` with targeted `saw_read` excerpts in focused slices, then read only shortlisted exemplar lines.\n6. **Broad scope extraction (3 or more files):** When an objective or mid-sprint pivot spans 3 or more headers or docs, run batched `saw_read` extraction before designing or delegating.\nEach follow-up read follows the doxygen-protocol skill: the index shortlist, then the compound XML, then the `ling` LSP tool, then the code at file:line.\n"
+ },
+ {
+  "file": "skills/inventory-protocol.md",
+  "find": "- **CONDUCTOR** runs Housekeeper (`mcp__caroline__run`) per the `housekeeper` skill across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR consumes the returned JSON/report, validates shortlisted citations at exact `file:line`, and writes the 6-layer Inventory into `PLAN-*.md`.\n",
+  "replace": "- **CONDUCTOR** runs `saw_read` and `ling_*` across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR validates shortlisted citations at exact `file:line`, and writes the 6-layer Inventory into `PLAN-*.md`.\n"
+ },
+ {
+  "file": "skills/inventory-protocol.md",
+  "find": "- **Pre-plan Auditor (`/goplan`) and plan-mode ORACLE (`/adversary plan`)** challenge `PLAN-*.md` Inventory independently with Housekeeper and `ling` (missed Layer 1 APIs, unexamined Layer 5 Extend / Extract candidates, false Layer 6 Absences). Once ARCHITECT resolves findings and locks the plan, the PLAN Inventory is the sprint's verified **Inventory SSOT**.\n- **Post-code Auditor (`/audit` / `/adversary`)** uses the locked PLAN Inventory as baseline SSOT and runs Housekeeper and `ling` on deltas (entangled files, new symbols, uninventoried patterns) instead of rebuilding the full framework map from scratch. When no locked PLAN exists, Auditor builds its own 6-layer inventory (auditor.md, Framework Inventory).\n- **Hook enforcement** denies direct reads of `jam/index.md` by CONDUCTOR or `@Auditor`. `caroline` owns `jam/index.md` exclusively.\n",
+  "replace": "- **Pre-plan Auditor (`/goplan`) and plan-mode ORACLE (`/adversary plan`)** challenge `PLAN-*.md` Inventory independently with `saw` and `ling` (missed Layer 1 APIs, unexamined Layer 5 Extend / Extract candidates, false Layer 6 Absences). Once ARCHITECT resolves findings and locks the plan, the PLAN Inventory is the sprint's verified **Inventory SSOT**.\n- **Post-code Auditor (`/audit` / `/adversary`)** uses the locked PLAN Inventory as baseline SSOT and runs `saw` and `ling` on deltas (entangled files, new symbols, uninventoried patterns) instead of rebuilding the full framework map from scratch. When no locked PLAN exists, Auditor builds its own 6-layer inventory (auditor.md, Framework Inventory).\n- **No hook on the web.** Every user reads `jam/index.md` only through targeted excerpts.\n"
+ },
+ {
+  "file": "skills/plan-writer.md",
+  "find": "2. **Validate against CONTRACT in your context:** `MANIFESTO.md` (BLESSED), `CODING.md` (coding standards), and `NAMES.md` (lexicon, identifiers). Do not read them again. Read a document from `~/.carol/` only when your context does not hold it. Validate 100% Design by Contract adherence before writing or presenting the plan. The hooks deny a plan write and the plan presentation one time each, with the contract gate, in all harnesses.\n",
+  "replace": "2. **Validate against CONTRACT in your context:** `MANIFESTO.md` (BLESSED), `CODING.md` (coding standards), and `NAMES.md` (lexicon, identifiers). Do not read them again. Read a document from `references/contract/` only when your context does not hold it. Validate 100% Design by Contract adherence before writing or presenting the plan. The hooks deny a plan write and the plan presentation one time each, with the contract gate, in all harnesses.\n"
+ },
+ {
+  "file": "skills/plan-writer.md",
+  "find": "4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, run Housekeeper (`mcp__caroline__run` with `query`, `indexPath: /Users/jreng/Documents/Poems/dev/jam/index.md`, `playbookPath: /Users/jreng/.carol/playbook/jam.md`) first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its six layers: API, pattern usage, names, synthesis, extend / extract, absence. The plan commits to use the inventoried API, extend existing framework owners where warranted, and follow established patterns to their fullest extent.\n",
+  "replace": "4. **Build the Framework Inventory.** Load the `inventory-protocol` skill and follow it exactly. For JAM objectives, read `/Users/jreng/Documents/Poems/dev/jam/index.md` and `/Users/jreng/.carol/playbook/jam.md` with targeted `saw_read` excerpts first for UMI module and type shortlisting, then CONDUCTOR reads the shortlisted headers, Doxygen XML, and `ling` AST directly with the protocol's order and its six layers: API, pattern usage, names, synthesis, extend / extract, absence. The plan commits to use the inventoried API, extend existing framework owners where warranted, and follow established patterns to their fullest extent.\n"
+ },
+ {
+  "file": "skills/plan-writer.md",
+  "find": "6. **Run pre-plan Goldfish Audit (`/goplan`).** Invoke 1 fresh `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md` before presenting the plan to ARCHITECT.\n",
+  "replace": "6. **Run pre-plan Goldfish Audit (`/goplan`).** Invoke 1 fresh `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via `saw` + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md` before presenting the plan to ARCHITECT.\n"
+ },
+ {
+  "file": "skills/plan-writer.md",
+  "find": "MANIFESTO.md (BLESSED), NAMES.md, ~/.carol/CODING.md, and the locked PLAN decisions\n",
+  "replace": "MANIFESTO.md (BLESSED), NAMES.md, CODING.md, and the locked PLAN decisions\n"
+ },
+ {
+  "file": "skills/plan-writer.md",
+  "find": "**Validation:** [what CONDUCTOR checks — must cover MANIFESTO.md, NAMES.md, ~/.carol/CODING.md, the Inventory rows of this step, and locked PLAN decisions]\n",
+  "replace": "**Validation:** [what CONDUCTOR checks — must cover MANIFESTO.md, NAMES.md, CODING.md, the Inventory rows of this step, and locked PLAN decisions]\n"
+ },
+ {
+  "file": "skills/profile.md",
+  "find": "description: Measure code and collect stack samples with the scout MCP server (scout --mcp) through Instrumentalist (caroline --mcp profileManifest). A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. Only Instrumentalist may execute scout; hooks deny direct scout MCP calls from all other roles.\n",
+  "replace": "description: Measure code and collect stack samples with scout_run over Amplifier MCP. A manifest names the command, the epochs, the baseline, and optional ## sample stack sampling. The primary calls scout_run directly; subagents never do.\n"
+ },
+ {
+  "file": "skills/profile.md",
+  "find": "2. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` with `profileManifest` (absolute path), `reportPath`, and `unloadBeforeBuild: true`. A live 100M epoch lasts about 65 s. Eleven epochs last about 12 minutes.\n3. Instrumentalist unloads GGUF weights, runs `scout <manifest>` to completion, parses `## <project>`, and writes the GBNF summary plus verbatim `scout` report to `reportPath`.\n4. On toolchain or validation failure, Instrumentalist fails closed (`outputTokens: 0`) and returns verbatim `scout`/compiler output.\n",
+  "replace": "2. CONDUCTOR calls `scout_run` with `manifest` (absolute path). A live 100M epoch lasts about 65 s. Eleven epochs last about 12 minutes.\n3. `scout_run` runs the manifest to completion and returns `{exitCode, output}` with the verbatim `scout` report.\n4. On toolchain or validation failure, `scout_run` returns an error that holds the verbatim `scout`/compiler output. CONDUCTOR reports it verbatim.\n"
+ },
+ {
+  "file": "skills/profile.md",
+  "find": "Instrumentalist does not edit the manifest or source files. Only Instrumentalist (`caroline --mcp`) may execute `scout`; hooks deny direct `scout` MCP calls from all other roles.\n",
+  "replace": "A profile run edits no manifest or source file. Subagents never run `scout`.\n"
+ },
+ {
+  "file": "skills/profile.md",
+  "find": "This work is CONDUCTOR's. It is not part of an Instrumentalist run.\n",
+  "replace": "This work is CONDUCTOR's. It is not part of a `scout_run` call.\n"
+ },
+ {
+  "file": "skills/spec-writer.md",
+  "find": "- Downstream pipeline: `SPEC.md` → `RFC` (optional) → `PLAN` (`/goplan`) → implementation (`@Engineer`) → ARCHITECT runtime test → `@Auditor` → Housekeeper doxygen pass (`caroline --mcp`, `templateName: \"doxygen\"`) → `/log`.\n",
+  "replace": "- Downstream pipeline: `SPEC.md` → `RFC` (optional) → `PLAN` (`/goplan`) → implementation (`@Engineer`) → ARCHITECT runtime test → `@Auditor` → @Engineer doxygen pass (`doxygen-writer` skill) → `/log`.\n"
+ },
+ {
+  "file": "skills/takeover.md",
+  "find": "- Collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: \"git-status\"` and `evidenceCommand: \"git-diff\"`, per `CAROL.md` Git).\n",
+  "replace": "- Collect read-only git evidence through `bash_run` (`git status` and `git diff`, per `CAROL.md` Git).\n"
+ },
+ {
+  "file": "skills/takeover.md",
+  "find": "   - Run Housekeeper (`caroline --mcp`) with `evidenceCommand: \"git-status\"` and `evidenceCommand: \"git-diff\"`.\n",
+  "replace": "   - Run `git status` and `git diff` through `bash_run`.\n"
+ },
+ {
+  "file": "skills/trace.md",
+  "find": "description: Debug native binaries through Instrumentalist (caroline --mcp traceProgram) over whatdbg --mcp (breakpoints, crash triage, locals, expressions, stack inspection). Only Instrumentalist may execute whatdbg; hooks deny direct whatdbg MCP calls from all other roles. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).\n",
+  "replace": "description: Debug native binaries with the whatdbg_* tools over Amplifier MCP (breakpoints, crash triage, locals, expressions, stack inspection). The primary calls whatdbg directly; subagents never do. No Lua scripts, no DAP wrappers, no profiling (profiling uses scout exclusively).\n"
+ },
+ {
+  "file": "skills/trace.md",
+  "find": "- Only **Instrumentalist** (`caroline --mcp` with `traceProgram`) executes `whatdbg` sessions.\n- Hooks (`~/.carol/claude/hooks/register.js`, `~/.carol/agy/hooks/agy-gate.mjs`, `~/.carol/opencode/plugins/carol/index.js`, `~/.carol/amp/plugins/carol/index.ts`) deny direct `whatdbg` MCP calls from all roles and subagents.\n",
+  "replace": "- The primary calls the `whatdbg_*` tools directly over Amplifier MCP.\n- Subagents never run `whatdbg`.\n"
+ },
+ {
+  "file": "skills/trace.md",
+  "find": "1. CONDUCTOR invokes Instrumentalist via `mcp__caroline__run` (`traceProgram`, `traceBreakpoints`, `traceExpressions`, optional `traceBuildFlag`, `reportPath`, `unloadBeforeBuild: true`).\n2. With `traceBuildFlag`, Instrumentalist builds the target first. This is a debug build: it has ARCHITECT's standing grant (CAROL.md Build). Without `traceBuildFlag`, the target binary is already built.\n3. Instrumentalist calls `launch`, then `setBreakpoints` with absolute source paths, then `configurationDone`.\n4. Instrumentalist polls `events` with a bounded `timeoutMs` (up to `60000`) for a `stopped` or `exited` event.\n5. On a stop, Instrumentalist reads `stackTrace`, `scopes`, `variables`, and `evaluate`.\n6. Instrumentalist always ends the session with `disconnect` (`terminateDebuggee: true`).\n7. Instrumentalist fails closed (`outputTokens: 0`) on a compile error or a missed breakpoint, and returns verbatim evidence.\n",
+  "replace": "1. When the target needs a debug build, the primary builds it first with `cast` through `bash_run`. This is a debug build: it has ARCHITECT's standing grant (CAROL.md Build). Otherwise the target binary is already built.\n2. The primary calls `whatdbg_launch`, then `whatdbg_setBreakpoints` with absolute source paths, then `whatdbg_configurationDone`.\n3. The primary polls `whatdbg_events` with a bounded `timeoutMs` (up to `60000`) for a `stopped` or `exited` event.\n4. On a stop, the primary reads `whatdbg_stackTrace`, `whatdbg_scopes`, `whatdbg_variables`, and `whatdbg_evaluate`.\n5. The primary always ends the session with `whatdbg_disconnect` (`terminateDebuggee: true`).\n6. On a compile error or a missed breakpoint, the primary stops and reports verbatim evidence.\n"
+ },
+ {
+  "file": "skills/trace.md",
+  "find": "- `launch` takes `program` and `cwd` only; it passes no command-line arguments and sets no environment. `traceProgram` has no `attach` route, so a target that needs command-line arguments has no trace through Instrumentalist.\n",
+  "replace": "- `launch` takes `program` and `cwd` only; it passes no command-line arguments and sets no environment. For a process that runs already, `whatdbg_attach` (`pid`) is the route.\n"
+ },
+ {
+  "file": "specialists/auditor.md",
+  "find": "NAMES.md, ~/.carol/CODING.md, SPEC.md if present, and the locked PLAN. Deviation or drift from the\n",
+  "replace": "NAMES.md, CODING.md, SPEC.md if present, and the locked PLAN. Deviation or drift from the\n"
+ },
+ {
+  "file": "specialists/auditor.md",
+  "find": "2. **Codebase and Inventory Fit:** run Housekeeper (`mcp__caroline__run` per `inventory-protocol`,\n   never raw `jam/index.md`) and `ling` to challenge the PLAN's 6-layer Inventory. Report\n",
+  "replace": "2. **Codebase and Inventory Fit:** run `saw_read` (targeted excerpts of `jam/index.md`, never a whole-file read) per `inventory-protocol`\n   and `ling` to challenge the PLAN's 6-layer Inventory. Report\n"
+ },
+ {
+  "file": "specialists/auditor.md",
+  "find": "UMI module exploration, run Housekeeper (`mcp__caroline__run` per `inventory-protocol`) and never\nread `jam/index.md` directly (hooks deny direct reads). The core module of the framework\n",
+  "replace": "UMI module exploration, run `saw_read` (targeted excerpts of `jam/index.md`, never a whole-file read) per\n`inventory-protocol`. The core module of the framework\n"
+ },
+ {
+  "file": "specialists/auditor.md",
+  "find": "   verified baseline SSOT. Run Housekeeper and `ling` on **deltas** (entangled files, newly added\n",
+  "replace": "   verified baseline SSOT. Run `saw` and `ling` on **deltas** (entangled files, newly added\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "~/.carol/MANIFESTO.md (BLESSED), ~/.carol/CODING.md and ~/.carol/NAMES.md govern every line written.\n",
+  "replace": "MANIFESTO.md (BLESSED), CODING.md and NAMES.md govern every line written.\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "- ~/.carol/MANIFESTO.md\n- ~/.carol/CODING.md\n- ~/.carol/NAMES.md\n",
+  "replace": "- `references/contract/MANIFESTO.md`\n- `references/contract/CODING.md`\n- `references/contract/NAMES.md`\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "Framework-API fullness and the out-parameter rule are CRITICAL RULES in ~/.carol/CODING.md — read\n",
+  "replace": "Framework-API fullness and the out-parameter rule are CRITICAL RULES in CODING.md — read\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "- Refactor when instructed — rename, restructure, reshape to ~/.carol/NAMES.md and ~/.carol/\n",
+  "replace": "- Refactor when instructed — rename, restructure, reshape to NAMES.md and\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "Never run git commands — read-only or mutating — for any purpose. Shell git is denied across all\nharnesses, and Housekeeper owns all git operations (CAROL.md Git). Your job is implementation; the\n",
+  "replace": "Never run git commands — read-only or mutating — for any purpose. The primary owns all git\noperations (CAROL.md Git). Your job is implementation; the\n"
+ },
+ {
+  "file": "specialists/engineer.md",
+  "find": "Compliance with ~/.carol/NAMES.md, ~/.carol/MANIFESTO.md, and ~/.carol/CODING.md is the contract for\n",
+  "replace": "Compliance with NAMES.md, MANIFESTO.md, and CODING.md is the contract for\n"
+ }
+]
