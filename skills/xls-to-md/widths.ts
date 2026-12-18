@@ -14,6 +14,8 @@ const styleHeader = ['## format', '', '| name | width |', '| ---- | ----- |']
 
 export const lineLimit = 100
 
+const lineWrapRow = '| line-wrap | ' + lineLimit + ' |'
+
 export function getDisplayWidth(text: string): number {
   return Bun.stringWidth(text)
 }
@@ -76,6 +78,6 @@ function getStyleWidth(entry: ColumnEntry): number {
 }
 
 export function getStyleLines(tables: SheetTable[]): string[] {
-  const rows = [...getEntriesById(tables).values()].map((entry) => '| ' + entry.name + ' | ' + getStyleWidth(entry) + ' |')
-  return [...styleHeader, ...rows]
+  const rows = [...getEntriesById(tables).values()].map((entry) => '| ' + entry.name + ' | ' + getStyleWidth(entry) / lineLimit + ' |')
+  return [...styleHeader, lineWrapRow, ...rows]
 }

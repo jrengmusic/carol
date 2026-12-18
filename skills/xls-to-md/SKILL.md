@@ -69,8 +69,8 @@ empty cannot be listed.
    when every listed cell is empty. A cell is its cached value. Each CR/LF run becomes
    one space. The edges are trimmed. A `|` is written as `\|`. A `\` before an ASCII
    punctuation character, or at the end of a cell, is written as `\\`.
-3. Write `.cast-format` in the directory of `output`. It holds one width for each column
-   name. A run overwrites it.
+3. Write `.cast-format` in the directory of `output`. It holds one `line-wrap` row of 100
+   and one width for each column name. A run overwrites it.
 4. Run `cast --format -i --style=file:<that file> <output>`.
 5. Check that every line of `output` is 100 display columns or less.
 
@@ -84,7 +84,8 @@ turns each run of characters other than ASCII letters and digits into one `_`
 (`jam_Format.cpp:120-123`). The tool groups the names by that identifier. A group takes
 the smallest width over the columns that are capped in their table. A row that cast wraps
 can start with one carried space, so the width in `.cast-format` for a capped group is one
-less than that width.
+less than that width. cast reads a column width as a fraction in (0, 1] of the line wrap
+(`Validator.cpp:976`), so the tool writes each width divided by 100.
 
 ## Output
 
