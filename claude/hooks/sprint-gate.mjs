@@ -40,7 +40,7 @@ export const AUDIT_EVENT = 'audit'
 export const PLAN_AUDIT_EVENT = 'plan_audit'
 export const BUILD_EVENT = 'build'
 export const EMPTY_SPRINT = { logMs: 0, events: [] }
-export const REMINDER_STEP_INTERVAL = 30
+export const REMINDER_STEP_INTERVAL = 10
 export const REMINDER_PROMPT_INTERVAL = 10
 
 export const STOP_COMMAND_PATTERN = /^\s*\/stop(?:\s|$)/i
@@ -175,8 +175,44 @@ export function getContractPageDocuments(runArguments, directory) {
     .filter((document) => document !== undefined)
 }
 
+const REMINDER_ROLE_RULES = {
+  CONDUCTOR: [
+    'A stop before the endpoint is evidence that CONTRACT was not applied at that point. It is not a decision point.',
+    "The stop set is closed: ARCHITECT's /stop, two rulings that cannot both hold after the re-read, or a scope change.",
+    'A name never stops a locked plan.',
+    'Writing comments pre-audit is strictly PROHIBITED.',
+    'A build never validates code.',
+    'No identifier latitude in delegation.',
+    "Deferral is ARCHITECT's word only.",
+  ],
+  ORACLE: [
+    'Read the codebase. Never modify it.',
+    'Claims rest on observed evidence: file:line, doc quote, compiler output, runtime signal, spec citation.',
+    'Training priors, "usually," and "best practice" are not evidence.',
+    'Ask only what no read can answer.',
+  ],
+  MACHINIST: [
+    'MACHINIST never delegates to Engineer and never touches project source code.',
+    'All git runs through Housekeeper (caroline --mcp).',
+    'Portability is verified against the actual scripts, never assumed.',
+    'A diagnosis ends at a cause, cited at file:line or log line, and a fix or options.',
+  ],
+}
+const REMINDER_CONTRACT_RULES = [
+  'No bail-out guards. Preconditions use an assert. Result returns are correct and preferred.',
+  'Use not, and, or. Never !, &&, ||.',
+  'Use brace initialization. Use .at() where the container provides it.',
+  'No fake-carrier structs. No shadow state.',
+  'apply takes a callable; a write is set.',
+  'Use the framework API fully.',
+  'Every defensive guard must name its specific threat.',
+]
+const REMINDER_RULE_SEPARATOR = '\n- '
+
 export function getReminder(role, count, interval) {
-  return count > 0 && count % interval === 0 ? 'CAROL reminder: you are ' + role.toUpperCase() + '. Apply your role definition, CAROL.md and CONTRACT (MANIFESTO.md, CODING.md, NAMES.md) from your context. Do not read them again.' : undefined
+  const upperRole = role.toUpperCase()
+  const header = 'CAROL reminder: you are ' + upperRole + '. Apply these rules, CAROL.md, your role definition and CONTRACT from memory. Never read them from disk.'
+  return count > 0 && count % interval === 0 ? [header, ...(REMINDER_ROLE_RULES[upperRole] ?? []), ...REMINDER_CONTRACT_RULES].join(REMINDER_RULE_SEPARATOR) : undefined
 }
 
 export function getContractLoadDenial(contractReads, gate) {

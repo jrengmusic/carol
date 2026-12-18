@@ -136,6 +136,11 @@
  },
  {
   "file": "contract/CAROL.md",
+  "find": "context. The hooks give a reminder that quotes the core rules of the role and of CONTRACT. It\ntells the agent to apply them from memory and never to read them from disk. Claude Code, agy, and\nOpenCode give it at each 10th step of the main session. A prompt of ARCHITECT does not reset the\ncount. Claude Code also gives it at the first step after a compaction. Amp gives it at each 10th\nprompt. `getReminder` in `claude/hooks/sprint-gate.mjs` holds the text.\n",
+  "replace": "context. On the web, no hook gives a reminder. The primary applies them from memory and never\nreads them from disk.\n"
+ },
+ {
+  "file": "contract/CAROL.md",
   "find": "runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and\nsyntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.\n",
   "replace": "runs `saw` with `--apply` among specialist subagents. Logs go to `/tmp`.\n"
  },

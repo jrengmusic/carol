@@ -335,7 +335,6 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     }
     const workersMatch = userInput.match(WORKERS_COMMAND_PATTERN)
     if (workersMatch) state.workerBackend = workersMatch[1].toLowerCase()
-    state.stepCount = 0
     isStateDirty = true
   }
   const injectSteps = []

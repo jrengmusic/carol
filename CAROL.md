@@ -177,10 +177,11 @@ Git and Destructive-Edit Discipline keep their own gates.
 The gate is at execution, not at understanding.
 
 **Context reminder.** CAROL.md, the role definition, and CONTRACT load one time and stay in
-context. The hooks give a one-line reminder to apply them from context. Claude Code, agy, and
-OpenCode give it at each 30th agent step after ARCHITECT's last prompt. Claude Code also gives it
-at the first step after a compaction. Amp gives it at each 10th prompt. The reminder never tells
-an agent to read the documents again.
+context. The hooks give a reminder that quotes the core rules of the role and of CONTRACT. It
+tells the agent to apply them from memory and never to read them from disk. Claude Code, agy, and
+OpenCode give it at each 10th step of the main session. A prompt of ARCHITECT does not reset the
+count. Claude Code also gives it at the first step after a compaction. Amp gives it at each 10th
+prompt. `getReminder` in `claude/hooks/sprint-gate.mjs` holds the text.
 
 ---
 

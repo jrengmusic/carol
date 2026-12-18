@@ -522,7 +522,6 @@ export default {
         state.isPlanAuditPending = false
         clearAuditEvents(session)
       }
-      state.stepCount = 0
     })
 
     await ctx.session.hook('context', async (event) => {

@@ -208,15 +208,15 @@ test('first prompt puts the output style and session start entries', async () =>
   await carol.close()
 })
 
-test('the 30th model request after a prompt carries the CAROL reminder', async () => {
+test('the 10th model request of the main session carries the CAROL reminder', async () => {
   const carol = await makeCarol({ rootAgent: 'machinist', childAgent: 'engineer', lingActive: false })
   await carol.prompt('hello')
-  for (let count = 1; count < 30; ++count) expect(await carol.getSystem()).toEqual([])
+  for (let count = 1; count < 10; ++count) expect(await carol.getSystem()).toEqual([])
   expect(await carol.getSystem({ isSubagent: true })).toEqual([])
   expect((await carol.getSystem()).at(0)).toStartWith('CAROL reminder: you are MACHINIST.')
-  expect(await carol.getSystem()).toEqual([])
+  for (let count = 11; count < 15; ++count) expect(await carol.getSystem()).toEqual([])
   await carol.prompt('again')
-  for (let count = 1; count < 30; ++count) expect(await carol.getSystem()).toEqual([])
+  for (let count = 15; count < 20; ++count) expect(await carol.getSystem()).toEqual([])
   expect((await carol.getSystem()).length).toBe(1)
   await carol.close()
 })

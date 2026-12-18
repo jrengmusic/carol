@@ -393,7 +393,6 @@ export function register(on) {
         await update($, isPlanAuditPending, () => false)
       }
       await update($, isCompactPending, () => false)
-      await update($, stepCount, () => 0)
     }
     return next(e)
   })
