@@ -373,17 +373,23 @@ protocol.
 runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and
 syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 
-**Runtime.** All CAROL code and every script is JavaScript or TypeScript, run by Bun: harness
-hooks, MCP servers, installers, skills, and conformance tests (`bun test`). Shell is for one-line
-commands and thin launchers. Benchmarks use `scout` (Profiling).
+**Runtime.** JavaScript or TypeScript, run by Bun, is the only script language. It covers all
+CAROL code (hooks, MCP servers, installers, skills) and each script and conformance test of a
+project (`bun test`). No agent writes Python, Lua, Ruby, Perl, or a new shell file, or runs Lua
+through `nvim`. Shell is for one-line commands, and a saw edit changes an existing shell file. The
+Lua files of `~/.config/nvim` are configuration. A benchmark profiles the project's own target
+with `scout` (Profiling), and a test uses `bun test`. Neither one writes a C++ program. The one
+exception is a JAM module hardening harness in `~/Documents/Poems/dev/sandbox/`. `cast` builds it,
+as it builds every C++ program.
 
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of all four harness hooks and of
 `amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, CLI `saw`, each
 shell tool that a saw verb replaces (`sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`, `bat`,
 `head`, `tail`, `cut`, `wc`, `sort`, `diff`), each interpreter except `bun` (`python`, `lua`,
-`perl`, `ruby`, `node`, `deno`), a `>` or `tee` into a project file, and a script in a temporary
-folder (the write and the run), also in a Monitor command. `tail -f` stays: saw has no follow mode.
-A subagent also loses `bun` and `bash -c`. The hook cannot read a script file: the rule governs it.
+`perl`, `ruby`, `node`, `deno`, `nvim`, `vim`), a `saw write` of a Python, Lua, Ruby, Perl, or
+shell file, a `>` or `tee` into a project file, and a script in a temporary folder (the write and
+the run), also in a Monitor command. `tail -f` stays: saw has no follow mode. A subagent also
+loses `bun` and `bash -c`. The hook cannot read a script file: the rule governs it.
 
 ## Build Environment
 

@@ -7,6 +7,7 @@ const OLD_LOG_MS = 500
 const NEW_LOG_MS = 2000
 const SPRINT_LOG = WORK + '/carol/SPRINT-LOG.md'
 const SOURCE_FILE = WORK + '/Source/A.cpp'
+const REPOSITORY_FOLDER = WORK + '/remote.git'
 const MANIFEST = WORK + '/benchmark/job.md'
 const ENGINEER_ID = 'eng1'
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
@@ -23,6 +24,7 @@ const ENGINEER = { tool: 'Agent', subagent_type: 'Engineer', model: 'sonnet' }
 const ENGINEER_MESSAGE = { tool: 'SendMessage', to: ENGINEER_ID, message: 'next step' }
 const BRIEF = 'BRIEF:\n- Files: `Source/A.cpp` lines 1-9, `Source/Missing.cpp`\n- Changes: `outcome.isError` is read.\n- Needs: none'
 const BARE_BRIEF = '```\nBRIEF:\n- Files:\n  - /work/Source/A.cpp (1-9, 12)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none\n```'
+const FOLDER_BRIEF = 'BRIEF:\n- Files: `remote.git`\n- Needs: none'
 const FAILED_READ = { isError: true, result: 'error', text: 'File does not exist.' }
 const FAILED_BUILD = { isError: true, result: 'error', text: '{"status":"failed"}' }
 
@@ -31,6 +33,7 @@ function getFiles() {
     [ROOT + '/agents/engineer.md', '---\nname: Engineer\nmodel: sonnet\n---\n'],
     [ROOT + '/agents/auditor.md', '---\nname: Auditor\nmodel: opus\n---\n'],
     [SOURCE_FILE, 'int a;\n'],
+    [REPOSITORY_FOLDER, ''],
     [MANIFEST, '## steps\n\n| slice | tool | operation | arguments |\n| :--- | :--- | :--- | :--- |\n| build | cast | cast/spell.md --debug | |\n'],
   ])
 }
@@ -40,7 +43,7 @@ function arrange(on: any, role: string, files: Map<string, string>, clock: { log
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: role })
   on('fs.exists', ($: any, e: any) => ({ value: files.has(e.path) }))
   on('fs.read', ($: any, e: any) => ({ value: files.get(e.path) }))
-  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
+  on('fs.stat', ($: any, e: any) => ({ value: { kind: e.path === REPOSITORY_FOLDER ? 'dir' : 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
   on('session.cwd', () => ({ value: WORK }))
   on('agent.list', () => ({ value: [{ id: ENGINEER_ID, type: 'Engineer', description: '' }] }) as any)
   on('agent.report', ($: any, e: any) => ({ text: e.text }))
@@ -235,6 +238,13 @@ test('a brief with bare paths gates the Engineer delegation', async ($, on) => {
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BARE_BRIEF })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
   await $.tool.call({ tool: 'mcp__saw__run', arguments: ['page', '-r', '1:12', '/work/Source/A.cpp'], directory: WORK })
+  expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
+})
+
+test('a folder in the brief does not gate the Engineer delegation', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/go')
+  await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: FOLDER_BRIEF })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
 })
 

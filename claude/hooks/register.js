@@ -68,6 +68,7 @@ const QUESTION_TOOL = 'AskUserQuestion'
 const ENTER_PLAN_TOOL = 'EnterPlanMode'
 const EXIT_PLAN_TOOL = 'ExitPlanMode'
 const USER_SOURCE = 'user'
+const FILE_KIND = 'file'
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const WORKERS_COMMAND_PATTERN = /^\s*\/workers\s+(agy|opencode|native)\b/i
@@ -284,8 +285,8 @@ async function removeBriefPaths($, paths) {
 
 async function getUnreadBriefPaths($) {
   const unread = await read($, unreadBriefPaths)
-  const existing = await Promise.all(unread.map((target) => $.fs.exists(target)))
-  return unread.filter((target, index) => existing.at(index) && getReadDenial(target, true, false) === undefined)
+  const kinds = await Promise.all(unread.map(async (target) => ((await $.fs.exists(target)) ? (await $.fs.stat(target)).kind : undefined)))
+  return unread.filter((target, index) => kinds.at(index) === FILE_KIND && getReadDenial(target, true, false) === undefined)
 }
 
 async function isConductorSession($, agentId) {

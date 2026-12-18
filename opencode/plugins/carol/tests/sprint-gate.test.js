@@ -34,6 +34,7 @@ import {
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
 const BRIEF = 'BRIEF:\n- Files:\n  - Source/A.cpp (1-9)\n  - Source/Missing.cpp:4-6\n- Changes: Operators.h reads the text.\n- Needs: none'
+const FOLDER_BRIEF = 'BRIEF:\n- Files: `remote.git`\n- Needs: none'
 const AUDITOR = { agent: 'auditor' }
 const ENGINEER = { agent: 'engineer' }
 const COMPLETED = 'completed'
@@ -208,6 +209,15 @@ test('a saw excerpt of the brief file opens the Engineer delegation', async () =
   await carol.stop(CHILD_SESSION)
   expect(await carol.callTool('subagent', ENGINEER)).toBe('deny')
   await carol.finishTool('saw_run', { input: { arguments: ['excerpt', 'Source/A.cpp:1-9'], directory: carol.work }, status: COMPLETED })
+  expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
+  await carol.close()
+})
+
+test('a folder in the brief does not gate the Engineer delegation', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childLastAssistantMessage: FOLDER_BRIEF })
+  mkdirSync(path.join(carol.work, 'remote.git'), { recursive: true })
+  await carol.prompt('/go')
+  await carol.stop(CHILD_SESSION)
   expect(await carol.callTool('subagent', ENGINEER)).toBe('allow')
   await carol.close()
 })

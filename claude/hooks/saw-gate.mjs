@@ -1,4 +1,4 @@
-const INTERPRETER_TOOLS = ['python', 'python3', 'lua', 'luajit', 'perl', 'ruby', 'node', 'deno']
+const INTERPRETER_TOOLS = ['python', 'python3', 'lua', 'luajit', 'perl', 'ruby', 'node', 'deno', 'nvim', 'vim', 'vi']
 const SESSION_TOOLS = ['sed', 'gsed', 'awk', 'gawk', 'mawk', 'nawk', 'grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack', 'find', 'fd', 'jq', 'cat', 'bat', 'head', 'tail', 'cut', 'wc', 'sort', 'diff', 'saw', ...INTERPRETER_TOOLS]
 const SUBAGENT_TOOLS = [...SESSION_TOOLS, 'bun']
 const RUNNER_TOOLS = [...INTERPRETER_TOOLS, 'bun', 'bash', 'sh', 'zsh']
@@ -22,6 +22,8 @@ const DIRECTORY_PATTERN = /(?:^|[;&|\n(]\s*)cd\s+([^\s;&|)]+)/g
 const TEMPORARY_PATTERN = /^(?:\/dev\/|\/(?:private\/)?tmp(?:\/|$)|\/(?:private\/)?var\/folders\/|\$\(mktemp|\$\{?(?:TMPDIR|TEMP|TMP)\b)|[\\/]scratchpad(?:[\\/]|$)|[\\/]AppData[\\/]Local[\\/]Temp(?:[\\/]|$)/
 const ABSOLUTE_PATTERN = /^(?:[\\/~]|[A-Za-z]:)/
 const SCRIPT_EXTENSION_PATTERN = /\.(?:[cm]?js|ts|py|lua|sh|bash|zsh|rb|pl)$/i
+const FOREIGN_SCRIPT_EXTENSION_PATTERN = /\.(?:py|lua|sh|bash|zsh|rb|pl)$/i
+const NVIM_LUA_PATTERN = /[\\/]\.config[\\/]nvim[\\/].*\.lua$/i
 const RUNNER_PATTERN = new RegExp(COMMAND_HEAD + '(?:' + RUNNER_TOOLS.join('|') + ')\\s+([^;&|\\n]*)', 'g')
 
 const APPLY_AGENT = 'engineer'
@@ -47,6 +49,7 @@ const SAW_ROWS = [
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
 export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
 export const DISPOSABLE_SCRIPT_GATE = 'A disposable script is denied (CAROL.md Destructive-Edit Discipline). saw gives this result with no script. Read what saw can do, one time: call the saw MCP tool with ["--help"], then ["<verb>", "--help"] for the verb that you need. After that, use saw from your context. Do not ask for permission to write or run a script.'
+export const SCRIPT_RUNTIME_GATE = 'This script language is denied (CAROL.md Runtime). Every script is TypeScript or JavaScript, run by bun: write a .ts file in the project. Edit an existing shell file with saw patch, replace, or lines. The Lua files of ~/.config/nvim stay open.'
 const FRAMEWORK_MANIFEST_PATTERN = /[/\\](?:jam|user_modules)[/\\]+(?:\.[/\\]+)*(?:modules|index|user-modules-info)\.md(?::\d+(?:-\d+)?)?$/
 const FRAMEWORK_MANIFEST_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
@@ -114,6 +117,10 @@ function hasProjectRedirect(unquoted) {
   return [...redirects, ...tees]
     .map((target) => getExpanded(target, assignments))
     .some((target) => !isTemporaryPath(target) && (ABSOLUTE_PATTERN.test(target) || !isTemporaryPath(directory)))
+}
+
+function isForeignScript(target) {
+  return FOREIGN_SCRIPT_EXTENSION_PATTERN.test(target) && !NVIM_LUA_PATTERN.test(target)
 }
 
 function isDisposableScript(target, directory) {
@@ -222,7 +229,9 @@ export function getReadDenial(filePath, isFullRead, isLingActive) {
 
 export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false) {
   const list = Array.isArray(args) ? args.map(String) : []
-  if (list[0] === 'write' && list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && SCRIPT_EXTENSION_PATTERN.test(arg) && isDisposableScript(arg, String(directory ?? '')))) return DISPOSABLE_SCRIPT_GATE
+  const written = list[0] === 'write' ? list.slice(1).filter((arg) => !OPTION_PATTERN.test(arg)) : []
+  if (written.some((arg) => SCRIPT_EXTENSION_PATTERN.test(arg) && isDisposableScript(arg, String(directory ?? '')))) return DISPOSABLE_SCRIPT_GATE
+  if (written.some((arg) => isForeignScript(ABSOLUTE_PATTERN.test(arg) ? arg : String(directory ?? '') + '/' + arg))) return SCRIPT_RUNTIME_GATE
   const isLinesMutate = list[0] === 'lines' && list.slice(1).some((arg) => LINES_MUTATE_FLAGS.has(arg))
   const isFrameworkManifest = (arg) => FRAMEWORK_MANIFEST_PATTERN.test(directory + '/' + arg.slice(arg.lastIndexOf('=') + 1))
   if (!allowFrameworkManifest && !isLinesMutate && FRAMEWORK_MANIFEST_VERBS.has(list[0]) && list.slice(1).some(isFrameworkManifest)) {

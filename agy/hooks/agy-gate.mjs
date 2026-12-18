@@ -247,10 +247,14 @@ function isNoGateActive(payload, state) {
   return true
 }
 
+function getUnreadBriefPaths(state) {
+  return state.unreadBriefPaths.filter((target) => fs.statSync(target, { throwIfNoEntry: false })?.isFile() === true)
+}
+
 function getDelegationDenial(sprintGate, payload, state, targetRole) {
   if (targetRole === ENGINEER_AGENT) {
     addBriefPaths(sprintGate, payload, state)
-    return sprintGate.getBriefReadDenial(state.unreadBriefPaths.filter((target) => fs.existsSync(target)))
+    return sprintGate.getBriefReadDenial(getUnreadBriefPaths(state))
   }
   if (targetRole !== AUDITOR_AGENT) return undefined
   return sprintGate.getAuditDenial({
@@ -281,7 +285,7 @@ function getBuildDenialFor(sprintGate, payload, state, input, isSubagent, role, 
     isConductorSession: isConductor,
     isBuildGranted: state.isBuildGranted,
     isPlanAuditPending: state.isPlanAuditPending,
-    unreadBriefPaths: isConductor ? state.unreadBriefPaths.filter((target) => fs.existsSync(target)) : []
+    unreadBriefPaths: isConductor ? getUnreadBriefPaths(state) : []
   })
 }
 

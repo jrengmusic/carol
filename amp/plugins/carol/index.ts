@@ -193,7 +193,7 @@ export default async function (amp: PluginAPI) {
   const getSprintLogMs = () => (existsSync(path.join(directory, SPRINT_LOG)) ? statSync(path.join(directory, SPRINT_LOG)).mtimeMs : 0)
   const readSprintEvents = (state: ReturnType<typeof makeState>) => sprintGate.getSprintEvents(state.sprint, getSprintLogMs())
   const addSprintEvent = (state: ReturnType<typeof makeState>, event: string) => { state.sprint = sprintGate.getSprintWith(state.sprint, getSprintLogMs(), event) }
-  const getUnreadBriefPaths = (state: ReturnType<typeof makeState>) => [...state.unreadBriefPaths].filter((target) => existsSync(target) && sawGate.getReadDenial(target, true, false) === undefined)
+  const getUnreadBriefPaths = (state: ReturnType<typeof makeState>) => [...state.unreadBriefPaths].filter((target) => statSync(target, { throwIfNoEntry: false })?.isFile() === true && sawGate.getReadDenial(target, true, false) === undefined)
 
   function readLiveSubagents(state: ReturnType<typeof makeState>) {
     return state.liveSubagents.logMs === getSprintLogMs() ? state.liveSubagents.agents : []

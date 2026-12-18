@@ -86,6 +86,10 @@ function makeState() {
   return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
+function getUnreadBriefPaths(state) {
+  return [...state.unreadBriefPaths].filter((target) => statSync(target, { throwIfNoEntry: false })?.isFile() === true)
+}
+
 function getRole(session) {
   return (session.agent ?? '').toUpperCase() || DEFAULT_ROLE
 }
@@ -247,7 +251,7 @@ export default {
       const reuseDenial = getSubagentReuseDenial({ role: agentID, liveSubagents: readLiveSubagents(session), isResume })
       if (reuseDenial !== undefined) return reuseDenial
       if (agentID === ENGINEER_AGENT) {
-        const briefDenial = getBriefReadDenial([...state.unreadBriefPaths].filter((target) => existsSync(target)))
+        const briefDenial = getBriefReadDenial(getUnreadBriefPaths(state))
         if (briefDenial !== undefined) return briefDenial
         state.isPlanAuditPending = false
       }
@@ -297,7 +301,7 @@ export default {
         isConductorSession,
         isBuildGranted: state.isBuildGranted,
         isPlanAuditPending: state.isPlanAuditPending,
-        unreadBriefPaths: isConductorSession ? [...state.unreadBriefPaths].filter((target) => existsSync(target)) : [],
+        unreadBriefPaths: isConductorSession ? getUnreadBriefPaths(state) : [],
       })
       if (denial === undefined && isConductorSession && isSlotBuild(input, manifestText, state.isBuildGranted)) {
         addSprintEvent(rootSession, BUILD_EVENT)

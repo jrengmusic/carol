@@ -58,7 +58,8 @@ MCP tool (`run`) exclusively; CLI `saw` is denied. Its name is not a typo of sed
    `["page", "<path>"]`, `["json", "<filter>", "<file>"]`, `["fields", "<spec>", "<path>"]`,
    `["count", "<path>"]`, `["sort", "<path>"]`, `["diff", "<fileA>", "<fileB>"]`. CLI `saw`, `grep`,
    `rg`, `jq`, `cat`, `bat`, `head`, `tail`, `cut`, `wc`, `sort`, `diff`, `sed`, `awk`, `python`,
-   `lua`, `perl`, `ruby`, `node`, `deno`, `bun`, and `bash -c` are denied.
+   `lua`, `perl`, `ruby`, `node`, `deno`, `nvim`, `vim`, `bun`, and `bash -c` are denied. A script
+   is TypeScript in the project (CAROL.md Runtime).
 2. **Preview** — `["replace", "<find>", "<with>", "<path>"]` for one line of text,
    `["lines", "<A:B>", "--replace", ...]` for a line range, `["patch"]` (JSON batch in `stdin`) for
    a block or many files, `["write", "<path>"]` (the text in `stdin`) to replace an existing file.
