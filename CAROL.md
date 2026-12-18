@@ -373,14 +373,17 @@ protocol.
 runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and
 syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 
+**Runtime.** All CAROL code and every script is JavaScript or TypeScript, run by Bun: harness
+hooks, MCP servers, installers, skills, and conformance tests (`bun test`). Shell is for one-line
+commands and thin launchers. Benchmarks use `scout` (Profiling).
+
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of all four harness hooks and of
 `amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, CLI `saw`, each
 shell tool that a saw verb replaces (`sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`, `bat`,
-`head`, `tail`, `cut`, `wc`, `sort`, `diff`), `perl -i`, `perl -n`, `python -c`, `node -e`, a `>`
-or `tee` into a project file, and a script in a temporary folder (the write and the run), also in
-a Monitor command. `tail -f` stays: saw has no follow mode. A subagent also loses `python`,
-`perl`, `lua`, `ruby`, `node`, and `bash -c`. In a main session, `python` and `lua` ask ARCHITECT.
-The hook cannot read a script file: the rule governs it.
+`head`, `tail`, `cut`, `wc`, `sort`, `diff`), each interpreter except `bun` (`python`, `lua`,
+`perl`, `ruby`, `node`, `deno`), a `>` or `tee` into a project file, and a script in a temporary
+folder (the write and the run), also in a Monitor command. `tail -f` stays: saw has no follow mode.
+A subagent also loses `bun` and `bash -c`. The hook cannot read a script file: the rule governs it.
 
 ## Build Environment
 

@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "ling": {
-      "command": "node",
+      "command": "bun",
       "args": [
         "/Users/jreng/.carol/agy/mcp/ling-launcher.mjs"
       ]
@@ -31,7 +31,7 @@
       ]
     },
     "worker": {
-      "command": "node",
+      "command": "bun",
       "args": [
         "/Users/jreng/.carol/agy/mcp/worker-server.mjs"
       ]

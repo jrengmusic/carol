@@ -3,7 +3,7 @@
     "PreInvocation": [
       {
         "type": "command",
-        "command": "node ./hooks/agy-gate.mjs",
+        "command": "bun ./hooks/agy-gate.mjs",
         "timeout": 10
       }
     ],
@@ -13,7 +13,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./hooks/agy-gate.mjs",
+            "command": "bun ./hooks/agy-gate.mjs",
             "timeout": 10
           }
         ]
@@ -25,7 +25,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ./hooks/agy-gate.mjs",
+            "command": "bun ./hooks/agy-gate.mjs",
             "timeout": 10
           }
         ]
@@ -34,7 +34,7 @@
     "Stop": [
       {
         "type": "command",
-        "command": "node ./hooks/agy-gate.mjs",
+        "command": "bun ./hooks/agy-gate.mjs",
         "timeout": 10
       }
     ]

@@ -40,7 +40,7 @@ fi
 # END answers no OSC 4/10/11 palette query, so the `system` theme cannot read it.
 # The `end` theme is generated from END's own colours on each launch instead.
 if [ -f "$END_CONFIG" ]; then
-    node "$OPENCODE_ROOT/theme/end.js"
+    bun "$OPENCODE_ROOT/theme/end.js"
 fi
 
 # OPENCODE_CONFIG_DIR replaces the global config dir, cli.json included.

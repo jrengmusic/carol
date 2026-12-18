@@ -20,14 +20,14 @@ The command writes files. A primary runs it.
 ## Command
 
 ```
-nvim --headless -l ~/.claude/skills/xls-to-md/tabulate.lua <absolute-spec-path>
+bun ~/.claude/skills/xls-to-md/tabulate.ts <absolute-spec-path>
 ```
 
 Run it in the foreground.
 
 Preconditions, all on the caller:
 
-- `nvim`, `unzip` and `cast` are on PATH.
+- `bun`, `unzip` and `cast` are on PATH.
 - Every path in the spec is absolute.
 - The directory of `output` exists.
 
@@ -111,4 +111,4 @@ Exit code: 0 when the run finished. 1 on `DRIVER ERROR`. 2 on `SPEC ERROR`.
 - The tool does not fold Latin diacritics as `toValidID` does. Two names that differ only
   by diacritics share one cast identifier but get two widths here. The width check then
   shows any line over 100 columns.
-- The width check uses `nvim_strwidth`. That function does not depend on the window.
+- The width check uses `Bun.stringWidth`. An ambiguous-width character counts as one column.

@@ -27,7 +27,7 @@ ln -sfn "$CAROL_ROOT/skills" "$PLUGIN_DIR/skills"
 # CAROL.md becomes two rule files, cut at the section rule nearest to its middle. agy applies
 # AGENTS.md by its name. The second file needs the always_on trigger in its frontmatter.
 rm -f "$PLUGIN_DIR/rules/AGENTS.md" "$PLUGIN_DIR/rules/AGENTS-2.md"
-CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" node -e '
+CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" bun -e '
 const fs = require("node:fs");
 const RULE_BYTE_LIMIT = 24000;
 const RULE_FILES = ["AGENTS.md", "AGENTS-2.md"];
@@ -46,7 +46,7 @@ ln -sfn "$CAROL_ROOT/output-styles.md" "$PLUGIN_DIR/rules/output-styles.md"
 ln -sfn "$CAROL_ROOT/ARCHITECT.md" "$PLUGIN_DIR/rules/architect.md"
 
 # Build custom agent definitions from ~/.carol/agents/*.md SSOT
-CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" node -e '
+CAROL_ROOT="$CAROL_ROOT" PLUGIN_DIR="$PLUGIN_DIR" bun -e '
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -153,16 +153,15 @@ chmod +x "$AGY_ROOT/bin/agycarol" "$AGY_ROOT/bin/agy-statusline.sh" "$AGY_ROOT/h
 rm -f "$LOCAL_BIN/agycarol" "$LOCAL_BIN/agyoracle" "$LOCAL_BIN/agymachine"
 
 # Configure cross-platform statusLine in agy settings
-python3 -c '
-import json, pathlib
-settings_path = pathlib.Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
-settings_path.parent.mkdir(parents=True, exist_ok=True)
-data = json.loads(settings_path.read_text(encoding="utf-8")) if settings_path.exists() else {}
-data["statusLine"] = {
-    "type": "command",
-    "command": "bash ~/.carol/agy/bin/agy-statusline.sh",
-}
-settings_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+bun -e '
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const settingsPath = path.join(os.homedir(), ".gemini", "antigravity-cli", "settings.json");
+fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
+const data = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, "utf8")) : {};
+data.statusLine = { type: "command", command: "bash ~/.carol/agy/bin/agy-statusline.sh" };
+fs.writeFileSync(settingsPath, JSON.stringify(data, null, 2) + "\n");
 '
 
 agy plugin validate "$PLUGIN_DIR"

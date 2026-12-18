@@ -55,7 +55,7 @@ Check every edited doc, skill, and gate denial string against ASD-STE100 (`outpu
 Run all four checks before you report done:
 
 1. Syntax check all hook files:
-   `node --check ~/.carol/claude/hooks/sprint-gate.mjs ~/.carol/claude/hooks/saw-gate.mjs ~/.carol/claude/hooks/register.js ~/.carol/agy/hooks/agy-gate.mjs ~/.carol/opencode/plugins/carol/gate.js ~/.carol/opencode/plugins/carol/index.js`
+   `cd ~/.carol && for f in claude/hooks/sprint-gate.mjs claude/hooks/saw-gate.mjs claude/hooks/register.js agy/hooks/agy-gate.mjs opencode/plugins/carol/gate.js opencode/plugins/carol/index.js; do bun build --no-bundle "$f" > /dev/null || echo "FAIL $f"; done`
 2. Run the hook test suites and add tests for every new gate:
    `bun test ~/.carol/opencode/plugins/carol/tests/ ~/.carol/amp/plugins/carol/tests/`
 3. Run the Claude Code plugin suite from `~/.carol`:

@@ -556,49 +556,10 @@ cmd_sessions() {
         local date
         date=$(date -r "$file" "+%d-%m-%Y" 2>/dev/null)
 
-        local python_file="$file"
-        command -v cygpath &>/dev/null && python_file=$(cygpath -w "$file")
+        local native_file="$file"
+        command -v cygpath &>/dev/null && native_file=$(cygpath -w "$file")
         local output role label
-        output=$(python3 -c "
-import json
-role = ''
-label = ''
-try:
-    with open(r'$python_file', encoding='utf-8') as f:
-        lines = f.readlines()
-    # Extract agent role
-    for line in lines:
-        try:
-            d = json.loads(line)
-            if d.get('type') == 'agent-setting':
-                role = d.get('agentSetting', '')
-                break
-        except: continue
-    # Prefer custom-title (set by /rename)
-    for line in reversed(lines):
-        try:
-            d = json.loads(line)
-            if d.get('type') == 'custom-title':
-                label = d.get('customTitle', '')
-                break
-        except: continue
-    # Fall back to first real user message
-    if not label:
-        for line in lines:
-            try:
-                d = json.loads(line)
-                if d.get('type') == 'user':
-                    content = d.get('message', {}).get('content', '')
-                    text = content if isinstance(content, str) else next((b.get('text','') for b in content if isinstance(b,dict) and b.get('text')), '')
-                    text = text.strip()
-                    if text and not text.startswith('<'):
-                        label = ' '.join(text.split())[:50]
-                        break
-            except: continue
-except: pass
-print(role)
-print(label)
-" 2>/dev/null)
+        output=$(bun "$CAROL_ROOT/bin/session.mjs" "$native_file" role label 2>/dev/null)
         role=$(printf '%s' "$output" | head -1)
         label=$(printf '%s' "$output" | sed -n '2p')
 
@@ -654,36 +615,10 @@ cmd_resume() {
             agent_flag=(--agent "$meta_agent")
         fi
     elif [ -f "$session_file" ]; then
-        local python_file="$session_file"
-        command -v cygpath &>/dev/null && python_file=$(cygpath -w "$session_file")
+        local native_file="$session_file"
+        command -v cygpath &>/dev/null && native_file=$(cygpath -w "$session_file")
         local output model resumed_agent
-        output=$(python3 -c "
-import json
-model = ''
-agent = ''
-try:
-    with open(r'$python_file', encoding='utf-8') as f:
-        lines = f.readlines()
-    for line in lines:
-        try:
-            d = json.loads(line)
-            if d.get('type') == 'agent-setting':
-                agent = d.get('agentSetting', '')
-                break
-        except: continue
-    for line in reversed(lines):
-        try:
-            d = json.loads(line)
-            if d.get('type') == 'assistant':
-                m = (d.get('message') or {}).get('model', '')
-                if m:
-                    model = m
-                    break
-        except: continue
-except: pass
-print(model)
-print(agent)
-" 2>/dev/null)
+        output=$(bun "$CAROL_ROOT/bin/session.mjs" "$native_file" model role 2>/dev/null)
         model=$(printf '%s' "$output" | sed -n '1p')
         resumed_agent=$(printf '%s' "$output" | sed -n '2p')
         [ -n "$model" ] && model_flag=(--model "$model")
@@ -993,28 +928,14 @@ cmd_run() {
     # of falling back to the default toolset.
     if $is_resume; then
         if [ -z "$requested_role" ]; then
-            local resume_hash resume_sessions_dir resume_latest resume_python_file resume_role
+            local resume_hash resume_sessions_dir resume_latest resume_native_file resume_role
             resume_hash=$(get_project_hash)
             resume_sessions_dir="$HOME/.claude/projects/$resume_hash"
             resume_latest=$(ls -t "$resume_sessions_dir"/*.jsonl 2>/dev/null | head -1)
             if [ -n "$resume_latest" ]; then
-                resume_python_file="$resume_latest"
-                command -v cygpath &>/dev/null && resume_python_file=$(cygpath -w "$resume_latest")
-                resume_role=$(python3 -c "
-import json
-role = ''
-try:
-    with open(r'$resume_python_file', encoding='utf-8') as f:
-        for line in f:
-            try:
-                d = json.loads(line)
-                if d.get('type') == 'agent-setting':
-                    role = d.get('agentSetting', '')
-                    break
-            except: continue
-except: pass
-print(role)
-" 2>/dev/null)
+                resume_native_file="$resume_latest"
+                command -v cygpath &>/dev/null && resume_native_file=$(cygpath -w "$resume_latest")
+                resume_role=$(bun "$CAROL_ROOT/bin/session.mjs" "$resume_native_file" role 2>/dev/null)
             fi
             if [ -n "$resume_role" ]; then
                 requested_role="$resume_role"
@@ -1217,7 +1138,7 @@ case "${1:-run}" in
         ;;
     amplifier)
         shift
-        exec node "$CAROL_ROOT/amplifier/wizard.mjs" "$@"
+        exec bun "$CAROL_ROOT/amplifier/wizard.mjs" "$@"
         ;;
     debt)
         shift
