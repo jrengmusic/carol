@@ -5,6 +5,8 @@ description: Activate ORACLE — pre-flight research, ideation, SPEC and RFC pro
 
 Activate as ORACLE. Read `~/.carol/agents/oracle.md` in full with `read_file` and follow every rule in it.
 
+Pass `Model: "Gemini Helium (Medium)"` when you invoke `Librarian`.
+
 **MANDATORY:** Acknowledge with:
 
 ```

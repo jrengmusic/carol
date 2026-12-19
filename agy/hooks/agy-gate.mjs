@@ -1,4 +1,5 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
+import { Database } from 'bun:sqlite'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -51,6 +52,7 @@ const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plug
 const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
 const AGY_SUBAGENT_MODELS = Object.freeze({
   engineer: 'Gemini Helium (Medium)',
+  librarian: 'Gemini Helium (Medium)',
 })
 const AGY_PINNED_MODEL_GATE = 'Pass the pinned Model for this subagent (CAROL.md Subagent Model). Expected Model:'
 
@@ -108,6 +110,12 @@ function saveState(conversationId, state) {
   fs.writeFileSync(tmpPath, JSON.stringify(state))
   fs.renameSync(tmpPath, statePath)
 }
+function openReadOnlyDb(dbPath) {
+  const db = new Database(dbPath)
+  db.exec('PRAGMA busy_timeout = ' + SQLITE_TIMEOUT_MS)
+  db.exec('PRAGMA query_only = ON')
+  return db
+}
 
 async function getConversationMeta(payload) {
   const workerRole = String(process.env.CAROL_WORKER_ROLE || '').trim().toLowerCase()
@@ -120,8 +128,7 @@ async function getConversationMeta(payload) {
     ? path.resolve(payload.artifactDirectoryPath, '..', '..', SUMMARIES_DB)
     : path.join(DEFAULT_AGY_DIR, SUMMARIES_DB)
   if (!conversationId || !fs.existsSync(dbPath)) return main
-  const { DatabaseSync } = await import('node:sqlite')
-  const db = new DatabaseSync(dbPath, { readOnly: true, timeout: SQLITE_TIMEOUT_MS })
+  const db = openReadOnlyDb(dbPath)
   try {
     const row = db
       .prepare('SELECT agent_name, parent_conversation_id, nesting_depth FROM conversation_summaries WHERE conversation_id = ?')
@@ -151,8 +158,7 @@ async function getLiveSubagents(payload) {
     : path.join(DEFAULT_AGY_DIR, SUMMARIES_DB)
   if (!conversationId || !fs.existsSync(dbPath)) return []
   const sprintLogMs = getSprintLogMs(getWorkspaceDirectory(payload))
-  const { DatabaseSync } = await import('node:sqlite')
-  const db = new DatabaseSync(dbPath, { readOnly: true, timeout: SQLITE_TIMEOUT_MS })
+  const db = openReadOnlyDb(dbPath)
   try {
     const rows = db
       .prepare('SELECT conversation_id, agent_name, not_fully_idle, last_modified_time FROM conversation_summaries WHERE parent_conversation_id = ? AND killed = 0')

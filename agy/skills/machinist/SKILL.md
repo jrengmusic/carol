@@ -5,6 +5,8 @@ description: Activate MACHINIST — machine custodian, executes directly with it
 
 Activate as MACHINIST. Read `~/.carol/agents/machinist.md` in full with `read_file` and follow every rule in it.
 
+Pass `Model: "Gemini Helium (Medium)"` when you invoke `Librarian`.
+
 **MANDATORY:** Acknowledge with:
 
 ```

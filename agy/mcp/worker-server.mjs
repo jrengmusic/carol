@@ -28,7 +28,7 @@ const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const BACKEND_MODELS = Object.freeze({
   agy: Object.freeze({
     engineer: 'gemini-helium-medium',
-    librarian: 'gemini-4-neon-low',
+    librarian: 'gemini-helium-medium',
     auditor: 'gemini-4-neon-high',
   }),
   opencode: Object.freeze({

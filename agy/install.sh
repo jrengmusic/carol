@@ -88,7 +88,6 @@ const AGENTS = [
     subagent: true,
     mainAgent: false,
     inheritMcp: true,
-    model: "inherit",
     tools: ["read_file", "run_command", "manage_task"],
   },
   {
@@ -106,7 +105,6 @@ const AGENTS = [
     subagent: true,
     mainAgent: false,
     inheritMcp: true,
-    model: "inherit",
     tools: ["read_file", "run_command", "manage_task", "search_web"],
   },
 ];
