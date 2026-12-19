@@ -313,12 +313,13 @@ export default {
     async function getRunDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const runArguments = event.input?.arguments ?? []
-      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session))
+      const isConductorSession = session.parentID === undefined && getRole(session) === DEFAULT_ROLE
+      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session), isConductorSession)
       if (denial !== undefined) return denial
       const state = getState(session.id)
       const planDenial = getPlanWriteDenial({
         runArguments,
-        isConductorSession: session.parentID === undefined && getRole(session) === DEFAULT_ROLE,
+        isConductorSession,
         isDiscoverySurface: isDiscoverySurface(session),
         isDiscoveryReady: state.isDiscoveryReady,
         isContractChecked: state.isContractChecked,
@@ -329,7 +330,7 @@ export default {
 
     async function getReadDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getReadDenial(event.input?.path, isFullRead(event.input), isLingActive(session))
+      return getReadDenial(event.input?.path, isFullRead(event.input), isLingActive(session), session.parentID === undefined && getRole(session) === DEFAULT_ROLE)
     }
 
     const denials = {

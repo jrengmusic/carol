@@ -53,7 +53,7 @@ export const SCRIPT_RUNTIME_GATE = 'This script language is denied (CAROL.md Run
 const FRAMEWORK_MANIFEST_PATTERN = /[/\\](?:jam|user_modules)[/\\]+(?:\.[/\\]+)*(?:modules|index|user-modules-info)\.md(?::\d+(?:-\d+)?)?$/
 const FRAMEWORK_MANIFEST_VERBS = new Set(['read', 'find', 'excerpt', 'page', 'lines', 'count', 'json'])
 const LINES_MUTATE_FLAGS = new Set(['--delete', '--replace', '--insert-before', '--insert-after'])
-export const FRAMEWORK_MANIFEST_GATE = 'Direct reads of the framework manifests (jam/modules.md and jam/index.md) are denied. Run Housekeeper (caroline --mcp with one focused query, indexPath: ~/Documents/Poems/dev/jam/index.md, playbookPath: ~/.carol/playbook/jam.md).'
+export const FRAMEWORK_MANIFEST_GATE = 'Only CONDUCTOR reads the framework manifests (modules.md, index.md, user-modules-info.md) directly. Run Housekeeper (caroline --mcp with one focused query, indexPath: ~/Documents/Poems/dev/jam/index.md, playbookPath: ~/.carol/playbook/jam.md).'
 const SPRINT_LOG_PATTERN = /(?:^|[/\\])carol[/\\]SPRINT-LOG\.md$/
 export const SPRINT_LOG_READ_GATE = 'Direct whole-file reads of carol/SPRINT-LOG.md are denied (housekeeper skill). Read a line range with saw excerpt or run a housekeeper-fast slice.'
 export const LING_MANIFEST = 'project-info.md'
@@ -220,9 +220,9 @@ function getExcerptDenial(args) {
 
 const LING_DENIALS = new Map([['find', getFindDenial], ['page', getPageDenial], ['excerpt', getExcerptDenial]])
 
-export function getReadDenial(filePath, isFullRead, isLingActive) {
+export function getReadDenial(filePath, isFullRead, isLingActive, allowFrameworkManifest = false) {
   const target = String(filePath ?? '')
-  if (FRAMEWORK_MANIFEST_PATTERN.test(target)) return FRAMEWORK_MANIFEST_GATE
+  if (!allowFrameworkManifest && FRAMEWORK_MANIFEST_PATTERN.test(target)) return FRAMEWORK_MANIFEST_GATE
   if (isFullRead && SPRINT_LOG_PATTERN.test(target)) return SPRINT_LOG_READ_GATE
   return isLingActive && isFullRead && isCppSource(target) ? LING_READ_GATE : undefined
 }

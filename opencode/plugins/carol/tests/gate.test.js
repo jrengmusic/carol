@@ -124,8 +124,8 @@ test('direct scout and whatdbg calls are denied', async () => {
   await carol.close()
 })
 
-test('framework manifest reads are denied, line edits and other files with the same name are allowed', async () => {
-  const carol = await makeCarol()
+test('framework manifest reads are denied outside CONDUCTOR, line edits and other files with the same name are allowed', async () => {
+  const carol = await makeCarol({ rootAgent: 'machinist' })
   const jam = carol.work + '/jam'
   const run = (directory, ...args) => carol.callTool('saw_run', { directory, arguments: args })
   for (const file of ['modules.md', 'index.md']) {
@@ -143,6 +143,16 @@ test('framework manifest reads are denied, line edits and other files with the s
     expect(await carol.callTool('read', { path: carol.work + '/lanes/' + file })).toBe('allow')
   }
   for (const file of ['user-modules-info.md', 'modules.md', 'index.md']) expect(await run('/h/kuassa/user_modules', 'page', file)).toBe('deny')
+  await carol.close()
+})
+
+test('CONDUCTOR reads the framework manifests directly', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  const jam = carol.work + '/jam'
+  for (const file of ['modules.md', 'index.md']) {
+    expect(await carol.callTool('read', { path: jam + '/' + file })).toBe('allow')
+    expect(await carol.callTool('saw_run', { directory: jam, arguments: ['page', file] })).toBe('allow')
+  }
   await carol.close()
 })
 test('slash command body naming commit does not instruct git', async () => {

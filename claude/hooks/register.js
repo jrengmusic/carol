@@ -468,7 +468,7 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isLingActive($))
+    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isLingActive($), await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
     if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
@@ -593,7 +593,7 @@ export function register(on) {
 
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
     const isSubagent = await isSubagentCall($, e.agentId)
-    const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($))
+    const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($), await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
     const planDenial = getPlanWriteDenial({
       runArguments: e.arguments ?? [],

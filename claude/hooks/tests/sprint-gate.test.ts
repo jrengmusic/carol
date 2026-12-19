@@ -91,12 +91,19 @@ test('a failed verification build gives its slot back, a denied build does not',
   expect(await getVerdict($, BUILD)).toBe('deny')
 })
 
-test('framework manifest reads are denied, a file with the same name in another folder is allowed', async ($, on) => {
-  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+test('framework manifest reads are denied outside CONDUCTOR, a file with the same name in another folder is allowed', async ($, on) => {
+  arrange(on, 'MACHINIST', getFiles(), { logMs: 0 })
   await submitPrompt($, 'hello')
   expect(await getVerdict($, { tool: 'mcp__saw__run', directory: '/h/dev/jam', arguments: ['page', 'index.md'] })).toBe('deny')
   expect(await getVerdict($, { tool: 'Read', file_path: '/h/dev/jam/modules.md' })).toBe('deny')
   expect(await getVerdict($, { tool: 'mcp__saw__run', directory: '/h/lanes', arguments: ['page', 'index.md'] })).toBe('allow')
+})
+
+test('CONDUCTOR reads the framework manifests directly', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, 'hello')
+  expect(await getVerdict($, { tool: 'mcp__saw__run', directory: '/h/dev/jam', arguments: ['page', 'index.md'] })).toBe('allow')
+  expect(await getVerdict($, { tool: 'Read', file_path: '/h/dev/jam/modules.md' })).toBe('allow')
 })
 
 test('a new sprint log opens the build point again', async ($, on) => {

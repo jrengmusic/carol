@@ -405,7 +405,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
   if (toolName === 'grep_search') return { decision: 'deny', reason: gate.getToolDenial('grep', SAW_MCP_TOOL) }
   if (toolName === 'read_file' || toolName === 'Read') {
     const isFullRead = READ_RANGE_FIELDS.every((field) => args[field] === undefined)
-    const denial = gate.getReadDenial(args.Path ?? args.file_path, isFullRead, isLingActive(gate, payload))
+    const denial = gate.getReadDenial(args.Path ?? args.file_path, isFullRead, isLingActive(gate, payload), !meta.isSubagent && role === DEFAULT_ROLE)
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     return { decision: 'allow' }
   }
@@ -501,9 +501,9 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
-      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload))
-      if (denial !== undefined) return { decision: 'deny', reason: denial }
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
+      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload), isConductorMain)
+      if (denial !== undefined) return { decision: 'deny', reason: denial }
       if (isConductorMain && sprintGate.isPlanWrite(runArguments) && !state.isContractChecked) {
         const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.PLAN_CONTRACT_GATE)
         if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }

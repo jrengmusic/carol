@@ -253,11 +253,11 @@ export default async function (amp: PluginAPI) {
       const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent) } }
     },
-    [READ_TOOL]: (input) => sawGate.getReadDenial(input.path, input.read_range === undefined, isLingActive()),
+    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isLingActive(), isConductor(context)),
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)
-      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive())
+      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive(), isConductor(context))
       if (denial !== undefined) return denial
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
