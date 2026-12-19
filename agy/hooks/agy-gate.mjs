@@ -49,6 +49,10 @@ const SQLITE_TIMEOUT_MS = 1000
 const READ_RANGE_FIELDS = ['StartLine', 'EndLine', 'offset', 'limit']
 const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol', 'agents')
 const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
+const AGY_SUBAGENT_MODELS = Object.freeze({
+  engineer: 'Gemini Helium (Medium)',
+})
+const AGY_PINNED_MODEL_GATE = 'Pass the pinned Model for this subagent (CAROL.md Subagent Model). Expected Model:'
 
 function getRole() {
   if (process.env.CAROL_ROLE) return process.env.CAROL_ROLE.toUpperCase()
@@ -427,7 +431,11 @@ async function handlePreToolUse(gate, sprintGate, payload, state) {
     if (!meta.isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
       return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
     }
-    const modelDenial = sprintGate.getSubagentModelDenial(getExpectedAgyModel(targetRole), String(args.Model || ''))
+    const passedModel = String(args.Model || '')
+    const pinnedModel = AGY_SUBAGENT_MODELS[targetRole]
+    const modelDenial = pinnedModel !== undefined
+      ? (passedModel === pinnedModel ? undefined : AGY_PINNED_MODEL_GATE + ' ' + pinnedModel)
+      : sprintGate.getSubagentModelDenial(getExpectedAgyModel(targetRole), passedModel)
     if (modelDenial !== undefined) return { decision: 'deny', reason: modelDenial }
     if (!meta.isSubagent) {
       const reuseDenial = sprintGate.getSubagentReuseDenial({ role: targetRole, liveSubagents: await getLiveSubagents(payload), isResume: false })
