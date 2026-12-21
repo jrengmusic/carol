@@ -226,7 +226,7 @@ export default {
         isGitInstructed: getState(rootSession.id).isGitInstructed,
         isMachinistSession: getRole(rootSession) === MACHINIST_ROLE,
       })
-      if (denial === undefined && process.platform !== WINDOWS_PLATFORM) event.input = { ...event.input, command: getGuardedCommand(command, isSubagent) }
+      if (denial === undefined && process.platform !== WINDOWS_PLATFORM) event.input = { ...event.input, command: getGuardedCommand(command, isSubagent, canApply(event, session)) }
       return denial
     }
 

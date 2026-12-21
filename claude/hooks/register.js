@@ -572,7 +572,7 @@ export function register(on) {
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const verdict = await getBashVerdict($, e.command, e.agentId, e.run_in_background === true)
     if (verdict !== undefined) return verdict
-    return next({ ...e, command: getGuardedCommand(e.command, await isSubagentCall($, e.agentId)) })
+    return next({ ...e, command: getGuardedCommand(e.command, await isSubagentCall($, e.agentId), await canApply($, e.agentId)) })
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Monitor' }, async ($, e, next) => {

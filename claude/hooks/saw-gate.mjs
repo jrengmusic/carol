@@ -142,9 +142,9 @@ export function isApplyAgent(agentType) {
   return String(agentType ?? '').toLowerCase() === APPLY_AGENT
 }
 
-function getDeniedTool(unquoted, isSubagent) {
+function getDeniedTool(unquoted, isSubagent, canApply = false) {
   const masked = unquoted.replace(TAIL_FOLLOW_PATTERN, ' ')
-  return (isSubagent ? SUBAGENT_PATTERN : SESSION_PATTERN).exec(masked)?.[1]
+  return (isSubagent && !canApply ? SUBAGENT_PATTERN : SESSION_PATTERN).exec(masked)?.[1]
 }
 
 export function getToolDenial(tool, mcpToolName) {
@@ -154,7 +154,7 @@ export function getToolDenial(tool, mcpToolName) {
 
 export function getShellDenial(command, isSubagent, canApply, mcpToolName) {
   const unquoted = getUnquoted(command)
-  const tool = getDeniedTool(unquoted, isSubagent)
+  const tool = getDeniedTool(unquoted, isSubagent, canApply)
   if (tool !== undefined) return getToolDenial(tool, mcpToolName)
   if (isSubagent && NESTED_SHELL_PATTERN.test(unquoted)) return getToolDenial('bash', mcpToolName)
   if (hasDisposableScript(unquoted)) return DISPOSABLE_SCRIPT_GATE
@@ -162,9 +162,9 @@ export function getShellDenial(command, isSubagent, canApply, mcpToolName) {
   return undefined
 }
 
-export function getGuardedCommand(command, isSubagent) {
+export function getGuardedCommand(command, isSubagent, canApply = false) {
   const unquoted = getUnquoted(command).replace(TAIL_FOLLOW_PATTERN, ' ')
-  const named = (isSubagent ? SUBAGENT_TOOLS : SESSION_TOOLS).filter((tool) => new RegExp('\\b' + tool + '\\b').test(unquoted))
+  const named = (isSubagent && !canApply ? SUBAGENT_TOOLS : SESSION_TOOLS).filter((tool) => new RegExp('\\b' + tool + '\\b').test(unquoted))
   const functions = named.map((tool) => 'function ' + tool + " { echo 'CAROL: " + tool + " is denied, use the saw MCP tool' >&2; return " + DENIAL_EXIT + '; }; ')
   return functions.join('') + command
 }

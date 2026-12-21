@@ -389,8 +389,8 @@ shell tool that a saw verb replaces (`sed`, `awk`, `grep`, `rg`, `find`, `fd`, `
 `head`, `tail`, `cut`, `wc`, `sort`, `diff`), each interpreter except `bun` (`python`, `lua`,
 `perl`, `ruby`, `node`, `deno`, `nvim`, `vim`), a `saw write` of a Python, Lua, Ruby, Perl, or
 shell file, a `>` or `tee` into a project file, and a script in a temporary folder (the write and
-the run), also in a Monitor command. `tail -f` stays: saw has no follow mode. A subagent also
-loses `bun` and `bash -c`. The hook cannot read a script file: the rule governs it.
+the run), also in a Monitor command. `tail -f` stays: saw has no follow mode. Subagents also
+lose `bash -c`, and non-Engineer subagents lose `bun`. The hook cannot read a script file: the rule governs it.
 
 ## Build Environment
 

@@ -180,7 +180,7 @@ function canApply(gate, meta) {
 }
 
 function getCommandOutput(gate, command, meta) {
-  const guarded = gate.getGuardedCommand(command, meta.isSubagent)
+  const guarded = gate.getGuardedCommand(command, meta.isSubagent, canApply(gate, meta))
   const isRewritten = guarded !== command && process.platform !== 'win32'
   return isRewritten ? { decision: 'allow', overwrite: { CommandLine: guarded } } : { decision: 'allow' }
 }
