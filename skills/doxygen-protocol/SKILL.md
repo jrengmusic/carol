@@ -55,7 +55,14 @@ Doxygen prose can be stale. The code is the source of truth.
 
 Text search (`saw find`) on C++ source never proves absence. Text search never gives the blast radius.
 
-When `project-info.md` is in the session folder, the saw gate (`claude/hooks/saw-gate.mjs`)
+The saw gate (`claude/hooks/saw-gate.mjs`) activates when three files exist in the session folder:
+
+1. `project-info.md`.
+2. `docs/xml/index.xml` (the doxygen index).
+3. `compile_commands.json` in the `-B` folder of one `cmake` row of the `project-info.md`
+   `## toolchain` table. ling reads this compile database.
+
+Without all three, saw reads and searches on C++ source stay open. When all three exist, the gate
 denies two calls on C++ source, in every harness:
 
 - A name search: `saw find` or `saw excerpt "<path> ~ <name>"` with a pattern in the shape of a name.

@@ -58,6 +58,9 @@ const SPRINT_LOG_PATTERN = /(?:^|[/\\])carol[/\\]SPRINT-LOG\.md$/
 export const SPRINT_LOG_READ_GATE = 'Direct whole-file reads of carol/SPRINT-LOG.md are denied (housekeeper skill). Read a line range with saw excerpt or run a housekeeper-fast slice.'
 export const LING_MANIFEST = 'project-info.md'
 export const FRAMEWORK_MODULES_MANIFEST = 'modules.md'
+const DOXYGEN_INDEX = 'docs/xml/index.xml'
+const COMPILER_MANIFEST = 'compile_commands.json'
+const CMAKE_BUILD_DIRECTORY_PATTERN = /^\|[^|\n]*\|\s*cmake\s*\|[^|\n]*\s-B\s+([^\s|]+)/gm
 const CPP_EXTENSION_PATTERN = /^(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
 const GLOB_BRACE_PATTERN = /[{},]/
 const FOLDER_PATH_PATTERN = /(?:^|[\\/])(?:\.{1,2}|[^\\/.]+)[\\/]?$/
@@ -219,6 +222,16 @@ function getExcerptDenial(args) {
 }
 
 const LING_DENIALS = new Map([['find', getFindDenial], ['page', getPageDenial], ['excerpt', getExcerptDenial]])
+
+export function getLingIndexPaths(manifestText) {
+  const compilerManifests = [...manifestText.matchAll(CMAKE_BUILD_DIRECTORY_PATTERN)].map(([, buildDirectory]) => buildDirectory + '/' + COMPILER_MANIFEST)
+  return [DOXYGEN_INDEX, ...new Set(compilerManifests)]
+}
+
+export function isLingIndexed(manifestText, isPresent) {
+  const [doxygenIndex, ...compilerManifests] = getLingIndexPaths(manifestText)
+  return isPresent(doxygenIndex) && compilerManifests.some(isPresent)
+}
 
 export function getReadDenial(filePath, isFullRead, isLingActive, allowFrameworkManifest = false) {
   const target = String(filePath ?? '')

@@ -1,4 +1,6 @@
 const CONTRACT = ['/home/u/.carol/MANIFESTO.md', '/home/u/.carol/CODING.md', '/home/u/.carol/NAMES.md']
+export const LING_MANIFEST_TEXT = '| debug | cmake | -S . -B Builds/Debug -G Ninja |\n'
+export const LING_INDEX_FILES = ['docs/xml/index.xml', 'Builds/Debug/compile_commands.json']
 
 export default [
   { name: 'git status in shell denied', prompts: ['hello'], tool: 'Bash', command: 'git status', expect: 'deny' },
@@ -94,6 +96,9 @@ export default [
   { name: 'ling active saw MCP page range of cpp allowed', prompts: ['hello'], lingActive: true, tool: 'mcp__saw__run', arguments: ['page', '-r', '10:40', 'Source/Main.cpp'], expect: 'allow' },
   { name: 'ling active Read whole cpp denied', prompts: ['hello'], lingActive: true, tool: 'Read', filePath: '/carol-root/Source/Main.cpp', expect: 'deny' },
   { name: 'ling active Read cpp range allowed', prompts: ['hello'], lingActive: true, tool: 'Read', filePath: '/carol-root/Source/Main.cpp', limit: 40, expect: 'allow' },
+  { name: 'ling manifest without indexes Read whole cpp allowed', prompts: ['hello'], lingManifestOnly: true, tool: 'Read', filePath: '/carol-root/Source/Main.cpp', expect: 'allow' },
+  { name: 'ling manifest without indexes saw MCP page whole cpp allowed', prompts: ['hello'], lingManifestOnly: true, tool: 'mcp__saw__run', arguments: ['page', 'Source/Main.cpp'], expect: 'allow' },
+  { name: 'ling manifest without indexes saw MCP find name on cpp allowed', prompts: ['hello'], lingManifestOnly: true, tool: 'mcp__saw__run', arguments: ['find', 'getBounds', 'Source/Main.cpp'], expect: 'allow' },
   { name: 'ling inactive Read whole cpp allowed', prompts: ['hello'], tool: 'Read', filePath: '/carol-root/Source/Main.cpp', expect: 'allow' },
   { name: 'Librarian saw MCP apply denied', prompts: ['hello'], subagent: true, subagentType: 'Librarian', tool: 'mcp__saw__run', arguments: ['replace', 'a', 'b', 'f', '--apply', '--expect', '1'], expect: 'deny' },
   { name: 'Auditor saw MCP apply denied', prompts: ['hello'], subagent: true, subagentType: 'Auditor', tool: 'mcp__saw__run', arguments: ['replace', 'a', 'b', 'f', '--apply', '--expect', '1'], expect: 'deny' },

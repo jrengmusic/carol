@@ -426,10 +426,10 @@ MCP call from all other roles.
 On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and `ling`
 (`ling --mcp project-info.md`) gives definitions, references, implementations, and call paths from
 the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives. Text search on
-C++ source never proves absence or gives the blast radius. When `project-info.md` is in the
-session folder, the saw gate denies a name search and a whole-file read of C++ source in every
-harness. Every subagent prompt carries the same instruction. Reading order, index locations, and
-regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
+C++ source never proves absence or gives the blast radius. The saw gate checks for doxygen XML and
+a ling compile database. With both, it denies a name search and a whole-file read of C++ source in
+every harness. Without them, saw reads stay open. Every subagent prompt carries the same instruction.
+Reading order, index locations, regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
 **The doxygen pass is Housekeeper's** (`templateName: "doxygen"`). CONDUCTOR gives the exact
 target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true`,
 `hygieneCommand: "ninja doxygen"`), and validates every generated block against the code before

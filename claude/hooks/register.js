@@ -3,11 +3,13 @@ import {
   LING_MANIFEST,
   FRAMEWORK_MODULES_MANIFEST,
   getGuardedCommand,
+  getLingIndexPaths,
   getReadDenial,
   getRunDenial,
   getShellDenial,
   getToolDenial,
   isApplyAgent,
+  isLingIndexed,
 } from './saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from './sprint-log.mjs'
 import {
@@ -225,7 +227,12 @@ async function getTruthCommandContext($, e) {
 }
 
 async function isLingActive($) {
-  return $.fs.exists((await $.session.cwd()) + '/' + LING_MANIFEST)
+  const directory = await $.session.cwd()
+  const manifest = directory + '/' + LING_MANIFEST
+  const manifestText = (await $.fs.exists(manifest)) ? await $.fs.read(manifest) : ''
+  const indexPaths = getLingIndexPaths(manifestText)
+  const presence = await Promise.all(indexPaths.map((relative) => $.fs.exists(directory + '/' + relative)))
+  return isLingIndexed(manifestText, (relative) => presence[indexPaths.indexOf(relative)])
 }
 
 async function isDiscoverySurface($) {

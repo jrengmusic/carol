@@ -302,7 +302,8 @@ function getBuildDenialFor(sprintGate, payload, state, input, isSubagent, role, 
 
 function isLingActive(gate, payload) {
   const cwd = getWorkspaceDirectory(payload)
-  return cwd !== '' && fs.existsSync(path.join(cwd, gate.LING_MANIFEST))
+  const manifest = path.join(cwd, gate.LING_MANIFEST)
+  return cwd !== '' && fs.existsSync(manifest) && gate.isLingIndexed(fs.readFileSync(manifest, 'utf8'), (relative) => fs.existsSync(path.join(cwd, relative)))
 }
 
 function isDiscoverySurface(gate, payload) {

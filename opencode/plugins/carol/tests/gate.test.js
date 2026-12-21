@@ -66,7 +66,7 @@ async function sendPrompts(carol, prompts) {
 for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === undefined && candidate.contextLinesOnResult === undefined && !NO_COUNTERPART_TOOLS.includes(candidate.tool) && !candidate.prompts.some((prompt) => typeof prompt === 'string' && prompt.startsWith('/workers ')))) {
   test(testCase.name, async () => {
     const rootAgent = (testCase.role ?? testCase.roleFile ?? testCase.agentType ?? '').toLowerCase() || undefined
-    const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription, lingActive: testCase.lingActive === true })
+    const carol = await makeCarol({ rootAgent, childAgent: (testCase.subagentType ?? 'Engineer').toLowerCase(), childTitle: testCase.subagentDescription, lingActive: testCase.lingActive === true, lingManifestOnly: testCase.lingManifestOnly === true })
     const lastText = await sendPrompts(carol, testCase.prompts)
     await readFiles(carol, testCase.reads ?? [])
     if (testCase.isContractChecked) await openContractGate(carol)

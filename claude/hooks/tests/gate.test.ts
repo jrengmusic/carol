@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import cases from './cases'
+import cases, { LING_INDEX_FILES, LING_MANIFEST_TEXT } from './cases'
 import { LING_MANIFEST } from '../saw-gate.mjs'
 
 const ROOT = '/carol-root'
@@ -55,7 +55,8 @@ for (const testCase of cases as any[]) {
     mock.env(on, { CAROL_ROOT: ROOT, ...(testCase.role ? { CAROL_ROLE: testCase.role } : {}), ...(testCase.workerEnvRole ? { CAROL_WORKER_ROLE: testCase.workerEnvRole } : {}) })
     const files = new Map(definitions)
     if (testCase.roleFile !== undefined) files.set(ROLE_FILE, testCase.roleFile)
-    if (testCase.lingActive) files.set(ROOT + '/' + LING_MANIFEST, '')
+    if (testCase.lingActive || testCase.lingManifestOnly) files.set(ROOT + '/' + LING_MANIFEST, LING_MANIFEST_TEXT)
+    if (testCase.lingActive) LING_INDEX_FILES.forEach((relative) => files.set(ROOT + '/' + relative, ''))
     on('fs.exists', ($, e) => ({ value: files.has(e.path) }))
     on('fs.read', ($, e) => ({ value: files.get(e.path) }))
     on('session.cwd', () => ({ value: ROOT }))

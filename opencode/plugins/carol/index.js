@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { FRAMEWORK_MODULES_MANIFEST, LING_MANIFEST, getGuardedCommand, isApplyAgent } from '../../../claude/hooks/saw-gate.mjs'
+import { FRAMEWORK_MODULES_MANIFEST, LING_MANIFEST, getGuardedCommand, isApplyAgent, isLingIndexed } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   AUDIT_COMMAND_PATTERN,
@@ -130,7 +130,9 @@ export default {
     }
 
     function isLingActive(session) {
-      return existsSync(path.join(getSessionDirectory(session), LING_MANIFEST))
+      const directory = getSessionDirectory(session)
+      const manifest = path.join(directory, LING_MANIFEST)
+      return existsSync(manifest) && isLingIndexed(readFileSync(manifest, 'utf8'), (relative) => existsSync(path.join(directory, relative)))
     }
 
     function isDiscoverySurface(session) {
