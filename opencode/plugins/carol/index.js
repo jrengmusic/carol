@@ -332,7 +332,7 @@ export default {
 
     async function getReadDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getReadDenial(event.input?.path, isFullRead(event.input), isLingActive(session), session.parentID === undefined && getRole(session) === DEFAULT_ROLE)
+      return getReadDenial(event.input?.path, isFullRead(event.input), session.parentID === undefined && getRole(session) === DEFAULT_ROLE)
     }
 
     const denials = {

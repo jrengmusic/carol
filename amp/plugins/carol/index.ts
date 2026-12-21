@@ -196,7 +196,7 @@ export default async function (amp: PluginAPI) {
   const getSprintLogMs = () => (existsSync(path.join(directory, SPRINT_LOG)) ? statSync(path.join(directory, SPRINT_LOG)).mtimeMs : 0)
   const readSprintEvents = (state: ReturnType<typeof makeState>) => sprintGate.getSprintEvents(state.sprint, getSprintLogMs())
   const addSprintEvent = (state: ReturnType<typeof makeState>, event: string) => { state.sprint = sprintGate.getSprintWith(state.sprint, getSprintLogMs(), event) }
-  const getUnreadBriefPaths = (state: ReturnType<typeof makeState>) => [...state.unreadBriefPaths].filter((target) => statSync(target, { throwIfNoEntry: false })?.isFile() === true && sawGate.getReadDenial(target, true, false) === undefined)
+  const getUnreadBriefPaths = (state: ReturnType<typeof makeState>) => [...state.unreadBriefPaths].filter((target) => statSync(target, { throwIfNoEntry: false })?.isFile() === true && sawGate.getReadDenial(target, true) === undefined)
 
   function readLiveSubagents(state: ReturnType<typeof makeState>) {
     return state.liveSubagents.logMs === getSprintLogMs() ? state.liveSubagents.agents : []
@@ -256,7 +256,7 @@ export default async function (amp: PluginAPI) {
       const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent, canApply(context)) } }
     },
-    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isLingActive(), isConductor(context)),
+    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isConductor(context)),
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)

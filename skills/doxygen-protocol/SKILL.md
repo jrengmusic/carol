@@ -62,13 +62,13 @@ The saw gate (`claude/hooks/saw-gate.mjs`) activates when three files exist in t
 3. `compile_commands.json` in the `-B` folder of one `cmake` row of the `project-info.md`
    `## toolchain` table. ling reads this compile database.
 
-Without all three, saw reads and searches on C++ source stay open. When all three exist, the gate
-denies two calls on C++ source, in every harness:
+Without all three, saw searches on C++ source stay open. When all three exist, the gate denies a
+name search on C++ source, in every harness: `saw find` or `saw excerpt "<path> ~ <name>"` with a
+pattern in the shape of a name. Ask `ling` instead. `saw find` stays open for text that is not a
+name, such as `// TODO` or `#include`.
 
-- A name search: `saw find` or `saw excerpt "<path> ~ <name>"` with a pattern in the shape of a name.
-  Ask `ling` instead. `saw find` stays open for text that is not a name, such as `// TODO` or `#include`.
-- A whole-file read: `saw page` without `-r`, `saw excerpt <path>` without a range, or a read
-  without a line range. Ask `ling` `documentSymbol`, then read only the lines that it gives.
+The gate never denies a read of C++ source. Ask `ling` `documentSymbol` first, then read the lines
+that it gives.
 
 ## Index locations
 

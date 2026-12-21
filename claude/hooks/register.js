@@ -293,7 +293,7 @@ async function removeBriefPaths($, paths) {
 async function getUnreadBriefPaths($) {
   const unread = await read($, unreadBriefPaths)
   const kinds = await Promise.all(unread.map(async (target) => ((await $.fs.exists(target)) ? (await $.fs.stat(target)).kind : undefined)))
-  return unread.filter((target, index) => kinds.at(index) === FILE_KIND && getReadDenial(target, true, false) === undefined)
+  return unread.filter((target, index) => kinds.at(index) === FILE_KIND && getReadDenial(target, true) === undefined)
 }
 
 async function isConductorSession($, agentId) {
@@ -475,7 +475,7 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isLingActive($), await isConductorSession($, e.agentId))
+    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
     const outcome = await next(e)
     if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])

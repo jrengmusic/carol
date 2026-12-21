@@ -77,7 +77,6 @@ const WALK_ROOT = '.'
 const FIND_SKIPPED_OPTIONS = ['--exclude', '-C', '--context', '-A', '--after-context', '-B', '--before-context', '--after', '--lines', '--max-depth', '-d', '--type', '-t', '--size', '-S', '--changed-within', '--changed-before', '--sort']
 const FIND_VALUE_OPTIONS = new Map([['-e', 'patterns'], ['--pattern', 'patterns'], ['--include', 'includes'], ...FIND_SKIPPED_OPTIONS.map((option) => [option, 'values'])])
 export const LING_SEARCH_GATE = 'A name search on C++ source goes to ling, not to saw (doxygen-protocol skill). Ask the ling MCP tools: workspaceSymbol finds a name, goToDefinition gives its definition, findReferences gives its uses, impact gives the blast radius, and prepareCallHierarchy with incomingCalls or outgoingCalls gives the call paths. Then read the code at the file:line that ling gives, with saw excerpt <path>:<A>-<B>. saw find stays open for text that is not a name, such as "// TODO" or "#include". To search files that are not C++, add --include with their glob.'
-export const LING_READ_GATE = 'A whole-file read of C++ source is denied (doxygen-protocol skill). Ask ling documentSymbol for the symbols and lines, then read only the lines you need with saw excerpt or a ranged read. For broad scope (3 or more files), run batched Housekeeper extraction (caroline --mcp, preset "housekeeper-fast", 4-5 slices per batch) per the housekeeper skill.'
 
 function getPattern(tools) {
   return new RegExp(COMMAND_HEAD + '(' + tools.join('|') + ')' + COMMAND_END)
@@ -207,21 +206,15 @@ function getFindDenial(args) {
   return isNameSearch && isCppTarget(paths, includes) ? LING_SEARCH_GATE : undefined
 }
 
-function getPageDenial(args) {
-  const isRanged = args.some((arg) => PAGE_RANGE_PATTERN.test(arg))
-  return !isRanged && args.some(isCppSource) ? LING_READ_GATE : undefined
-}
-
 function getExcerptDenial(args) {
   const isNameSearch = args.some((arg) => {
     const [file, literal] = arg.split(EXCERPT_LITERAL_SEPARATOR)
     return literal !== undefined && isCppSource(file) && isSymbol(literal, false)
   })
-  if (isNameSearch) return LING_SEARCH_GATE
-  return args.some(isCppSource) ? LING_READ_GATE : undefined
+  return isNameSearch ? LING_SEARCH_GATE : undefined
 }
 
-const LING_DENIALS = new Map([['find', getFindDenial], ['page', getPageDenial], ['excerpt', getExcerptDenial]])
+const LING_DENIALS = new Map([['find', getFindDenial], ['excerpt', getExcerptDenial]])
 
 export function getLingIndexPaths(manifestText) {
   const compilerManifests = [...manifestText.matchAll(CMAKE_BUILD_DIRECTORY_PATTERN)].map(([, buildDirectory]) => buildDirectory + '/' + COMPILER_MANIFEST)
@@ -233,11 +226,10 @@ export function isLingIndexed(manifestText, isPresent) {
   return isPresent(doxygenIndex) && compilerManifests.some(isPresent)
 }
 
-export function getReadDenial(filePath, isFullRead, isLingActive, allowFrameworkManifest = false) {
+export function getReadDenial(filePath, isFullRead, allowFrameworkManifest = false) {
   const target = String(filePath ?? '')
   if (!allowFrameworkManifest && FRAMEWORK_MANIFEST_PATTERN.test(target)) return FRAMEWORK_MANIFEST_GATE
-  if (isFullRead && SPRINT_LOG_PATTERN.test(target)) return SPRINT_LOG_READ_GATE
-  return isLingActive && isFullRead && isCppSource(target) ? LING_READ_GATE : undefined
+  return isFullRead && SPRINT_LOG_PATTERN.test(target) ? SPRINT_LOG_READ_GATE : undefined
 }
 
 export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false) {

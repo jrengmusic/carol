@@ -427,8 +427,8 @@ On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and `ling`
 (`ling --mcp project-info.md`) gives definitions, references, implementations, and call paths from
 the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives. Text search on
 C++ source never proves absence or gives the blast radius. The saw gate checks for doxygen XML and
-a ling compile database. With both, it denies a name search and a whole-file read of C++ source in
-every harness. Without them, saw reads stay open. Every subagent prompt carries the same instruction.
+a ling compile database. With both, it denies a name search on C++ source in every harness. A read
+of C++ source is never denied. Every subagent prompt carries the same instruction.
 Reading order, index locations, regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
 **The doxygen pass is Housekeeper's** (`templateName: "doxygen"`). CONDUCTOR gives the exact
 target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true`,
