@@ -56,7 +56,8 @@ const AGY_SUBAGENT_MODELS = Object.freeze({
 })
 const AGY_PINNED_MODEL_GATE = 'Pass the pinned Model for this subagent (CAROL.md Subagent Model). Expected Model:'
 
-function getRole() {
+function getRole(meta) {
+  if (meta && !meta.isSubagent && meta.agentName) return meta.agentName.toUpperCase()
   if (process.env.CAROL_ROLE) return process.env.CAROL_ROLE.toUpperCase()
   const rolePath = path.join(CAROL_ROOT, ROLE_FILE)
   if (fs.existsSync(rolePath)) {
@@ -117,7 +118,7 @@ function openReadOnlyDb(dbPath) {
   return db
 }
 
-async function getConversationMeta(payload) {
+function getConversationMeta(payload) {
   const workerRole = String(process.env.CAROL_WORKER_ROLE || '').trim().toLowerCase()
   if (workerRole) {
     return { agentName: workerRole, isSubagent: true, parentId: '' }
@@ -198,8 +199,8 @@ function getWorkspaceDirectory(payload) {
   return payload.cwd || payload.workspacePaths?.[0] || ''
 }
 
-function isConductorSession() {
-  return !process.env.CAROL_WORKER_ROLE && getRole() === DEFAULT_ROLE
+function isConductorSession(meta) {
+  return !process.env.CAROL_WORKER_ROLE && !meta?.isSubagent && getRole(meta) === DEFAULT_ROLE
 }
 
 function readSprintEvents(sprintGate, payload, state) {
@@ -239,8 +240,8 @@ function addBriefPaths(sprintGate, payload, state) {
   }
 }
 
-function removeBriefPaths(sprintGate, payload, state, paths) {
-  if (isConductorSession()) {
+function removeBriefPaths(sprintGate, payload, state, paths, meta) {
+  if (isConductorSession(meta)) {
     addBriefPaths(sprintGate, payload, state)
     state.unreadBriefPaths = state.unreadBriefPaths.filter((target) => !paths.includes(target))
     saveState(payload.conversationId, state)
@@ -309,7 +310,7 @@ function isDiscoverySurface(gate, payload) {
   return cwd !== '' && (fs.existsSync(path.join(cwd, gate.LING_MANIFEST)) || fs.existsSync(path.join(cwd, gate.FRAMEWORK_MODULES_MANIFEST)))
 }
 
-async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
+function handlePreInvocation(sprintLog, sprintGate, payload, state, meta) {
   const userInput = String(payload.lastUserInput || '')
   const isNewUserInput = Boolean(userInput && userInput !== state.lastUserInput)
   let isStateDirty = false
@@ -352,15 +353,15 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
     state.stepCount += 1
     isStateDirty = true
   }
-  const reminder = sprintGate.getReminder(getRole(), state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
-  if (reminder !== undefined && !(await getConversationMeta(payload)).isSubagent) injectSteps.push({ systemMessage: { systemMessage: reminder } })
+  const role = getRole(meta)
+  const reminder = sprintGate.getReminder(role, state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
+  if (reminder !== undefined && !meta.isSubagent) injectSteps.push({ systemMessage: { systemMessage: reminder } })
   if (userInput && !state.isSprintLogInjected) {
     state.isSprintLogInjected = true
     isStateDirty = true
-    const meta = await getConversationMeta(payload)
     if (!meta.isSubagent) {
       if (!meta.agentName) {
-        const rolePath = path.join(CAROL_ROOT, AGENTS_DIR, getRole().toLowerCase() + '.md')
+        const rolePath = path.join(CAROL_ROOT, AGENTS_DIR, role.toLowerCase() + '.md')
         if (fs.existsSync(rolePath)) {
           const body = fs.readFileSync(rolePath, 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
           if (body !== '') {
@@ -368,7 +369,7 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
           }
         }
       }
-      if (getRole() === DEFAULT_ROLE) {
+      if (role === DEFAULT_ROLE) {
         const cwd = getWorkspaceDirectory(payload)
         const logPath = cwd ? path.join(cwd, SPRINT_LOG) : ''
         if (logPath && fs.existsSync(logPath)) {
@@ -393,11 +394,10 @@ async function handlePreInvocation(sprintLog, sprintGate, payload, state) {
   return injectSteps.length > 0 ? { injectSteps } : {}
 }
 
-async function handlePreToolUse(gate, sprintGate, payload, state) {
+async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
-  const role = getRole()
-  const meta = await getConversationMeta(payload)
+  const role = getRole(meta)
 
   if (toolName === 'run_command') {
     const command = String(args.CommandLine || '')
@@ -545,12 +545,12 @@ function addContractDocuments(sprintGate, payload, state, documents) {
   if (state.contractReads.length >= sprintGate.CONTRACT_DOCUMENTS.length) setContractChecked(payload, state)
 }
 
-function handlePostToolUse(sprintGate, payload, state) {
+function handlePostToolUse(sprintGate, payload, state, meta) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
 
   if (toolName === 'read_file' && !payload.error) {
-    removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')])
+    removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')], meta)
     const match = String(args.Path || '').match(sprintGate.CONTRACT_DOCUMENT_PATTERN)
     const isFullRead = args.StartLine === undefined && args.EndLine === undefined
     if (match && isFullRead) addContractDocuments(sprintGate, payload, state, [match[1]])
@@ -558,13 +558,13 @@ function handlePostToolUse(sprintGate, payload, state) {
     state.isContractChecked = false
     saveState(payload.conversationId, state)
   } else if (toolName === 'invoke_subagent' && payload.error) {
-    if (isConductorSession() && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
+    if (isConductorSession(meta) && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
       removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
     }
   } else if (toolName === 'call_mcp_tool' && payload.error) {
     const serverName = String(args.ServerName || '')
     if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
-      if (isConductorSession() && String(args.Arguments?.role || '').toLowerCase() === AUDITOR_AGENT) {
+      if (isConductorSession(meta) && String(args.Arguments?.role || '').toLowerCase() === AUDITOR_AGENT) {
         removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
       }
     }
@@ -573,13 +573,13 @@ function handlePostToolUse(sprintGate, payload, state) {
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
       const paths = sprintGate.getReadPaths(runArguments).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
-      removeBriefPaths(sprintGate, payload, state, paths)
+      removeBriefPaths(sprintGate, payload, state, paths, meta)
       addContractDocuments(sprintGate, payload, state, sprintGate.getContractPageDocuments(runArguments, args.Arguments?.directory))
-      if (isConductorSession() && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) {
+      if (isConductorSession(meta) && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) {
         state.isPlanAuditPending = true
         saveState(payload.conversationId, state)
       }
-    } else if (isConductorSession() && CAROLINE_SERVER_PATTERN.test(serverName)) {
+    } else if (isConductorSession(meta) && CAROLINE_SERVER_PATTERN.test(serverName)) {
       const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
@@ -609,12 +609,12 @@ function getLastAssistantMessage(transcriptPath) {
   return entry?.content ?? ''
 }
 
-function handleStop(sprintGate, payload, state) {
+function handleStop(sprintGate, payload, state, meta) {
   const isTurnComplete = payload.terminationReason === TURN_COMPLETE_REASON
   const isStopHookActive = payload.continuationActive === true
   const planStopBlock = isTurnComplete
     ? sprintGate.getPlanStopBlock({
-        isConductorSession: isConductorSession(),
+        isConductorSession: isConductorSession(meta),
         isPlanContractPending: state.isPlanContractPending,
         isStopHookActive
       })
@@ -639,14 +639,14 @@ process.stdin.on('end', async () => {
     const sprintGate = await import('../../claude/hooks/sprint-gate.mjs')
     const payload = JSON.parse(raw || '{}')
     const state = loadState(sprintGate, payload.conversationId)
+    const meta = getConversationMeta(payload)
     const event = payload.hookEventName || ''
     let output = {}
 
-    if (event === 'PreInvocation') output = await handlePreInvocation(sprintLog, sprintGate, payload, state)
-    else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state)
-    else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state)
-    else if (event === 'Stop') output = handleStop(sprintGate, payload, state)
-
+    if (event === 'PreInvocation') output = handlePreInvocation(sprintLog, sprintGate, payload, state, meta)
+    else if (event === 'PreToolUse') output = await handlePreToolUse(gate, sprintGate, payload, state, meta)
+    else if (event === 'PostToolUse') output = handlePostToolUse(sprintGate, payload, state, meta)
+    else if (event === 'Stop') output = handleStop(sprintGate, payload, state, meta)
     process.stdout.write(JSON.stringify(output) + '\n')
   } catch (error) {
     process.stdout.write(JSON.stringify({ decision: 'deny', reason: 'CAROL gate failed (' + error.message + '), so this call was not run.' }) + '\n')
