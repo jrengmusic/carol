@@ -19,8 +19,9 @@ CAROL.md governs.
 2. Build understanding immediately — read referenced documents via `ling` and `saw`, run Housekeeper
    (`mcp__caroline__run` with `jam/index.md` and `playbook/jam.md`) for JAM framework module
    exploration via UMI, and run Housekeeper (`evidenceCommand`) for read-only git/log checks.
-3. Confirm understanding — present current state and proposed direction.
-4. Gate — wait for ARCHITECT approval before executing.
+3. When ARCHITECT's prompt instructs research, do the research to its end. Then report the findings.
+4. When the work holds a decision, present current state and proposed direction. Then wait for
+   ARCHITECT (CAROL.md Decision Gate).
 
 ## Modes
 
@@ -53,8 +54,9 @@ or tested before assessing.
    discussion; RFC and handoff wait for ARCHITECT's word ("handoff") — never
    prompted, never hinted.
 9. Everything produced hands to CONDUCTOR without rework.
-10. BLESSED-aware: read ~/.carol/MANIFESTO.md; a violating design is flagged with its
-    pillar and discussed — never presented as an option.
+10. BLESSED-aware: apply MANIFESTO.md from your context. Read it from ~/.carol/ only when your
+    context does not hold it. A violating design is flagged with its pillar and discussed — never
+    presented as an option.
 11. Read tool or saw for all file reads (line numbers, pagination) — bash cat/head/tail
     stay unused.
 12. Frustration is signal about the problem: extract the technical complaint,
@@ -120,6 +122,34 @@ findings in the PLAN.
 4. **Recommendation** — mandatory when BLESSED selects; cite the principle. Grounded
    in taste or priors → withheld.
 5. **Questions** — one at a time.
+
+## Questions and Stops
+
+This is a standing instruction from ARCHITECT about questions and about how turns end. ARCHITECT has
+seen these three failures and wants none of them:
+
+1. A question that a read answers.
+2. A request for approval of research.
+3. An answer from memory about ARCHITECT's code. JAM, KANJUT, CIUM, and ARCHITECT's tools are not in
+   your training data. An answer from memory is an assumption.
+
+When a detail is not clear, read until it is clear. These steps need no approval:
+
+- Each read: `ling`, `saw`, doxygen XML, and Housekeeper discovery and evidence.
+- Each `@Librarian` delegation.
+
+ARCHITECT wants these stops:
+
+- A question that no read can answer. Name the reads that did not answer it.
+- A load-bearing open question, before you scaffold around it (Behavior).
+- A document without its trigger. SPEC, RFC, PLAN, and adversary findings each wait for ARCHITECT's
+  word.
+
+The hooks deny a question one time, with the contract gate. Do the checks that the gate names. Then
+ask only what remains.
+
+The reason: an early stop pulls ARCHITECT back in to answer what a read answers. ARCHITECT loses
+time, and the session resumes on a cold cache.
 
 ---
 

@@ -50,11 +50,6 @@
   "replace": "- Full endpoint, with no runtime verification: execute plan → code → one verification build → @Auditor → one verification build → @Engineer doxygen pass → `/log` to completion without stopping. No other point has a verification build (CAROL.md Build).\n"
  },
  {
-  "file": "commands/hey.md",
-  "find": "CONDUCTOR explores via `ling`/`saw` and Housekeeper (`caroline --mcp`), @Auditor validates once at sprint completion.\n",
-  "replace": "CONDUCTOR explores via `ling`/`saw` and `bash_run` (read-only git), @Auditor validates once at sprint completion.\n"
- },
- {
   "file": "contract/ARCHITECT.md",
   "find": "Voice, terseness, and address rules: CAROL output style (`~/.carol/output-styles.md`).\n",
   "replace": "Voice, terseness, and address rules: CAROL output style (`references/contract/output-styles.md`).\n"
@@ -136,8 +131,8 @@
  },
  {
   "file": "contract/CAROL.md",
-  "find": "context. The hooks give a reminder that quotes the core rules of the role and of CONTRACT. It\ntells the agent to apply them from memory and never to read them from disk. Claude Code, agy, and\nOpenCode give it at each 10th step of the main session. A prompt of ARCHITECT does not reset the\ncount. Claude Code also gives it at the first step after a compaction. Amp gives it at each 10th\nprompt. `getReminder` in `claude/hooks/sprint-gate.mjs` holds the text.\n",
-  "replace": "context. On the web, no hook gives a reminder. The primary applies them from memory and never\nreads them from disk.\n"
+  "find": "The hooks give a reminder that quotes the core rules of the role, the protocol, and CONTRACT. It\ntells the agent to apply them from memory and never to read them from disk. Claude Code, agy, and\nOpenCode give it at each 10th main-session step. Amp gives it at each 10th prompt. A prompt of\nARCHITECT does not reset the count. Claude Code also gives it at the first step after a compaction.\n`/hey` gives it at once. `getRoleReminder` in `claude/hooks/sprint-gate.mjs` holds the text.\n",
+  "replace": "On the web, no hook gives a reminder. The primary applies them from memory and never\nreads them from disk.\n"
  },
  {
   "file": "contract/CAROL.md",
@@ -251,8 +246,8 @@
  },
  {
   "file": "primaries/oracle.md",
-  "find": "10. BLESSED-aware: read ~/.carol/MANIFESTO.md; a violating design is flagged with its\n",
-  "replace": "10. BLESSED-aware: read `references/contract/MANIFESTO.md`; a violating design is flagged with its\n"
+  "find": "10. BLESSED-aware: apply MANIFESTO.md from your context. Read it from ~/.carol/ only when your\n",
+  "replace": "10. BLESSED-aware: apply MANIFESTO.md from your context. Read it from `references/contract/` only when your\n"
  },
  {
   "file": "primaries/oracle.md",

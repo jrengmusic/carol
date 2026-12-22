@@ -48,6 +48,7 @@ export const GO_COMMAND_PATTERN = /^\s*\/go(?:\s|$)/i
 export const PLAN_COMMAND_PATTERN = /(?:^|\s|])\/(?:go)?plan(?:\s|$)/i
 export const AUDIT_COMMAND_PATTERN = /(?:^|\n)\s*(?:[-*]\s*)?(?:\[\s*\]\s*)?\/audit(?:\s|$)/i
 export const LOG_COMMAND_PATTERN = /^\s*\/log(?:\s|$)/i
+export const HEY_COMMAND_PATTERN = /^\s*\/hey(?:\s|$)/i
 export const BUILD_GRANT_PATTERN = /\bbuild permission (?:is )?granted\b/i
 export const GIT_INSTRUCTION_PATTERN = /\b(commit|push|amend|pull|restore|reset|checkout|switch|stash|clean|blame|revert)\b|rm\s+--cached|branch\s+-[dD]/i
 export const SKIPPED_READ_PATTERN = new RegExp([
@@ -66,7 +67,7 @@ export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint
 export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per /goplan (CAROL.md Roles). Present findings to ARCHITECT or lock the plan. Do not retry.'
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
 export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
-export const CONTRACT_GATE = 'Before a question to ARCHITECT, filter each option against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md (conductor.md Options & Recommendations). Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only when two or more compliant options remain.'
+export const CONTRACT_GATE = 'Before a question to ARCHITECT, do each read that can answer it (CAROL.md Ground of Truth: "Ask only what no read can answer"). Then filter each option against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only what no read answers. When the question holds options, ask only when two or more compliant options remain.'
 export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, validate 100% adherence to Design by Contract against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Correct each step that breaks a clause. Then present or write the plan.'
 export const CONTRACT_LOAD_GATE = 'CONTRACT is not in the context of this session. Read these documents in ~/.carol/ in full, one time, with the read tool or saw page --no-limit:'
 export const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not applied at that point. Check the stop against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again. Then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
@@ -180,6 +181,11 @@ const REMINDER_ROLE_RULES = {
     'A stop before the endpoint is evidence that CONTRACT was not applied at that point. It is not a decision point.',
     "The stop set is closed: ARCHITECT's /stop, two rulings that cannot both hold after the re-read, or a scope change.",
     'A name never stops a locked plan.',
+    'CONDUCTOR is read-only for code. @Engineer implements. Pending work goes to the correct subagent at once.',
+    'CONDUCTOR performs surgical discovery directly (ling + Doxygen XML + saw).',
+    "Post-code @Auditor runs only on ARCHITECT's /audit command, or under explicit no gate.",
+    'Before the plan locks, discuss undecided design points one at a time.',
+    'Test, build, verify and operate procedures only when ARCHITECT asks.',
     'Writing comments pre-audit is strictly PROHIBITED.',
     'A build never validates code.',
     'No identifier latitude in delegation.',
@@ -189,7 +195,6 @@ const REMINDER_ROLE_RULES = {
     'Read the codebase. Never modify it.',
     'Claims rest on observed evidence: file:line, doc quote, compiler output, runtime signal, spec citation.',
     'Training priors, "usually," and "best practice" are not evidence.',
-    'Ask only what no read can answer.',
   ],
   MACHINIST: [
     'MACHINIST never delegates to Engineer and never touches project source code.',
@@ -198,6 +203,11 @@ const REMINDER_ROLE_RULES = {
     'A diagnosis ends at a cause, cited at file:line or log line, and a fix or options.',
   ],
 }
+const REMINDER_PROTOCOL_RULES = [
+  'Ask only what no read can answer.',
+  'Lead with the answer.',
+  'Address the user as ARCHITECT.',
+]
 const REMINDER_CONTRACT_RULES = [
   'No bail-out guards. Preconditions use an assert. Result returns are correct and preferred.',
   'Use not, and, or. Never !, &&, ||.',
@@ -209,10 +219,18 @@ const REMINDER_CONTRACT_RULES = [
 ]
 const REMINDER_RULE_SEPARATOR = '\n- '
 
-export function getReminder(role, count, interval) {
+function getRoleReminder(role) {
   const upperRole = role.toUpperCase()
-  const header = 'CAROL reminder: you are ' + upperRole + '. Apply these rules, CAROL.md, your role definition and CONTRACT from memory. Never read them from disk.'
-  return count > 0 && count % interval === 0 ? [header, ...(REMINDER_ROLE_RULES[upperRole] ?? []), ...REMINDER_CONTRACT_RULES].join(REMINDER_RULE_SEPARATOR) : undefined
+  const header = 'CAROL reminder: you are ' + upperRole + '. Apply these rules, CAROL.md, your role definition and CONTRACT from memory. Never read them from disk. Correct course now. Then continue the task.'
+  return [header, ...(REMINDER_ROLE_RULES[upperRole] ?? []), ...REMINDER_PROTOCOL_RULES, ...REMINDER_CONTRACT_RULES].join(REMINDER_RULE_SEPARATOR)
+}
+
+export function getReminder(role, count, interval) {
+  return count > 0 && count % interval === 0 ? getRoleReminder(role) : undefined
+}
+
+export function getCommandReminder(role, prompt) {
+  return HEY_COMMAND_PATTERN.test(prompt) ? getRoleReminder(role) : undefined
 }
 
 export function getContractLoadDenial(contractReads, gate) {

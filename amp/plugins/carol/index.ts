@@ -302,7 +302,7 @@ export default async function (amp: PluginAPI) {
     [QUESTION_TOOL]: (input, context) => {
       const state = getState(context.rootID)
       if (isConductor(context) && state.isNoGateArmed) return sprintGate.STEP_GATE
-      if (isConductor(context) && !state.isContractChecked) {
+      if (!context.isSubagent && !state.isContractChecked) {
         setContractChecked(state)
         return sprintGate.CONTRACT_GATE
       }
@@ -478,7 +478,8 @@ export default async function (amp: PluginAPI) {
     if (isContinuation) return {}
     applyPrompt(state, event.message)
     state.promptCount += 1
-    const injected = [readSprintLogContext(context, state), readCommandContext(event.message), sprintGate.getReminder(context.role, state.promptCount, sprintGate.REMINDER_PROMPT_INTERVAL)].filter((value) => value !== undefined)
+    const reminder = sprintGate.getCommandReminder(context.role, event.message) ?? sprintGate.getReminder(context.role, state.promptCount, sprintGate.REMINDER_PROMPT_INTERVAL)
+    const injected = [readSprintLogContext(context, state), readCommandContext(event.message), reminder].filter((value) => value !== undefined)
     return injected.length === 0 ? {} : { message: { content: injected.join('\n\n') } }
   })
 

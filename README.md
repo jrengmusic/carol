@@ -54,7 +54,7 @@ ARCHITECT's decisions carry invisible rationale that does not exist in training 
 - Invisible constraints — performance requirements, maintainability concerns, future plans
 - Experience with consequences — what a similar approach cost last time
 
-When something seems wrong to an agent, it is almost always correct to the system. The agent sees a pattern; ARCHITECT sees the full context. The correct response is always: ASK, never infer, never substitute.
+When something seems wrong to an agent, it is almost always correct to the system. The agent sees a pattern; ARCHITECT sees the full context. The correct response is always: read first, then ASK what no read answers. Never infer, never substitute.
 
 ---
 

@@ -120,7 +120,7 @@ ${primaryRows}
    - your role file from the Session Role table
 3. Do the Upon Invocation steps of your role file. Read through \`ling_*\`, \`saw_read\`, and \`saw_run\`.
 4. Enforce \`references/contract/output-styles.md\` on every response: address the user as ARCHITECT, keep chat terse, keep deliverable documents lossless, and follow ASD-STE100.
-5. Wait for ARCHITECT approval at execution gates.
+5. Execute what is quotable. Wait for ARCHITECT approval at a decision (\`references/contract/CAROL.md\` Decision Gate).
 
 ## Web Harness
 

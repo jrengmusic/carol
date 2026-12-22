@@ -188,3 +188,19 @@ test('the plugin registers every CAROL command from commands/*.md', async () => 
   expect(appended).toEqual(['/workers agy'])
   expect(notified).toEqual(['Open a thread to run /log.'])
 })
+
+test('/hey carries the CAROL reminder of the session role', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  const injected = await amp.prompt('/hey')
+  expect(injected).toContain('ARCHITECT ran /hey.')
+  expect(injected).toContain('CAROL reminder: you are CONDUCTOR.')
+  expect(await amp.prompt('hello')).toBe('')
+})
+
+test('the first question of each primary is denied one time by the contract gate', async () => {
+  for (const role of ['CONDUCTOR', 'ORACLE', 'MACHINIST']) {
+    const amp = await makeAmp(role)
+    expect(await amp.callTool('ask_user_choice', {})).toBe(REJECT)
+    expect(await amp.callTool('ask_user_choice', {})).toBe(ALLOW)
+  }
+})

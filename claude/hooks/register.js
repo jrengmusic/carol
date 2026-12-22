@@ -38,6 +38,7 @@ import {
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
+  getCommandReminder,
   getReminder,
   REMINDER_STEP_INTERVAL,
   getSkippedReadBlock,
@@ -150,10 +151,6 @@ function getFeedbackText(outcome) {
 
 async function isNoGateRun($) {
   return (await read($, isNoGateArmed)) && (await getRole($)) === DEFAULT_ROLE
-}
-
-async function isContractUnchecked($) {
-  return (await getRole($)) === DEFAULT_ROLE && !(await read($, isContractChecked))
 }
 
 async function setContractChecked($) {
@@ -362,7 +359,8 @@ export function register(on) {
     await update($, sessionAgentType, () => e.agent_type ?? '')
     const sprintLogContext = await getInitialSprintLogContext($, e)
     const truthContext = await getTruthCommandContext($, e)
-    const injected = [sprintLogContext, truthContext].filter((value) => value !== undefined)
+    const commandReminder = e.agent_id === undefined ? getCommandReminder(await getRole($), e.prompt ?? '') : undefined
+    const injected = [sprintLogContext, truthContext, commandReminder].filter((value) => value !== undefined)
     const result = await next(e)
     return injected.length === 0
       ? result
@@ -451,7 +449,7 @@ export function register(on) {
 
   on('tool.call', { tool: ['AskUserQuestion', 'EnterPlanMode', 'ExitPlanMode'] }, async ($, e, next) => {
     if (await isNoGateRun($)) return { deny: STEP_GATE }
-    if (e.tool === QUESTION_TOOL && (await isContractUnchecked($))) {
+    if (e.tool === QUESTION_TOOL && !(await read($, isContractChecked))) {
       await setContractChecked($)
       return { deny: CONTRACT_GATE }
     }

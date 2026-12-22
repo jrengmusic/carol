@@ -4,8 +4,8 @@ import { makeCarol } from './harness.js'
 
 const MODEL_REFERENCES = {
   haiku: 'anthropic/claude-haiku-5-5',
-  sonnet: 'anthropic/claude-sonnet-5-5',
-  opus: 'anthropic/claude-opus-5-5',
+  sonnet: 'anthropic/claude-sonnet-5-6',
+  opus: 'anthropic/claude-opus-5-6',
 }
 const CONTRACT_GATED_TOOL = 'AskUserQuestion'
 const QUESTION_TOOLS = [CONTRACT_GATED_TOOL, 'EnterPlanMode', 'ExitPlanMode']
@@ -228,5 +228,15 @@ test('the 10th model request of the main session carries the CAROL reminder', as
   await carol.prompt('again')
   for (let count = 15; count < 20; ++count) expect(await carol.getSystem()).toEqual([])
   expect((await carol.getSystem()).length).toBe(1)
+  await carol.close()
+})
+
+test('/hey gives the CAROL reminder on the next model request', async () => {
+  const carol = await makeCarol({ rootAgent: 'oracle' })
+  await carol.prompt('hello')
+  expect(await carol.getSystem()).toEqual([])
+  await carol.prompt('/hey')
+  expect((await carol.getSystem()).at(0)).toStartWith('CAROL reminder: you are ORACLE.')
+  expect(await carol.getSystem()).toEqual([])
   await carol.close()
 })

@@ -10,6 +10,7 @@ import {
   BUILD_GRANT_PATTERN,
   CONTRACT_GATE,
   GO_COMMAND_PATTERN,
+  HEY_COMMAND_PATTERN,
   LOG_COMMAND_PATTERN,
   PLAN_AUDIT_EVENT,
   EMPTY_SPRINT,
@@ -204,7 +205,7 @@ export default {
       const rootSession = await getRootSession(await ctx.session.get({ sessionID: event.sessionID }))
       if (isNoGateRun(rootSession)) return STEP_GATE
       const state = getState(rootSession.id)
-      if (getRole(rootSession) === DEFAULT_ROLE && !state.isContractChecked) {
+      if (!state.isContractChecked) {
         setContractChecked(state)
         return CONTRACT_GATE
       }
@@ -500,6 +501,7 @@ export default {
       }
       const text = getCommandLine(root, event.prompt.text) ?? event.prompt.text
       if (NO_GATE_PATTERN.test(text)) armNoGate(state)
+      if (HEY_COMMAND_PATTERN.test(text)) state.stepCount = REMINDER_STEP_INTERVAL - 1
       if (PLAN_COMMAND_PATTERN.test(text)) {
         state.isContractChecked = false
         state.isPlanContractPending = true

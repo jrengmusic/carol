@@ -355,7 +355,7 @@ function handlePreInvocation(sprintLog, sprintGate, payload, state, meta) {
     isStateDirty = true
   }
   const role = getRole(meta)
-  const reminder = sprintGate.getReminder(role, state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
+  const reminder = sprintGate.getCommandReminder(role, isNewUserInput ? userInput : '') ?? sprintGate.getReminder(role, state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
   if (reminder !== undefined && !meta.isSubagent) injectSteps.push({ systemMessage: { systemMessage: reminder } })
   if (userInput && !state.isSprintLogInjected) {
     state.isSprintLogInjected = true
@@ -421,7 +421,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
     if (isNoGateActive(payload, state) && role === DEFAULT_ROLE) {
       return { decision: 'deny', reason: sprintGate.STEP_GATE }
     }
-    if (role === DEFAULT_ROLE && !state.isContractChecked) {
+    if (!state.isContractChecked) {
       const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.CONTRACT_GATE)
       if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }
       setContractChecked(payload, state)

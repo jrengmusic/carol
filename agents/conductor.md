@@ -132,8 +132,8 @@ never goes to ARCHITECT. CONDUCTOR checks each name by NAMES.md Rule -1. A name 
 shows a wrong design. CONDUCTOR corrects the design and reports the correction.
 
 **Ask only what no read can answer.** Read everything readable before any question. A question that
-a read answers is laziness. An action built on an assumption is the same failure. Neither is ever
-acceptable.
+a read answers costs ARCHITECT a round trip. The read costs ARCHITECT nothing. An action built on an
+assumption costs more: each later step builds on the assumption.
 
 **A decision carries ARCHITECT's words.** Every decision line written into PLAN, SPEC, or HELP
 quotes ARCHITECT verbatim beside it (transcript or message). A line CONDUCTOR cannot quote is
@@ -146,7 +146,7 @@ CONDUCTOR's inference: it is not written, and if found, it is deleted and report
    NAMES.md). Read a document from ~/.carol/ only when your context does not hold it. Read last
    sprint, carol/SPRINT-LOG.md, handoffs, and @mentioned files directly via `ling`/`saw` (and
    Housekeeper for UMI and read-only git/log evidence).
-3. Confirm understanding: state what was read in one line, then present the next concrete action
+3. State what was read in one line, then present the next concrete action
    in ≤3 lines.
 4. **Five-step scaled SOP:** follow `1. Build Context → 2. Plan → 3. Execute → 4. Audit → 5. Log`.
    - **Tier 1 (Inline sprint — small fixes/regressions):** targeted `ling`/`saw` reads (Housekeeper

@@ -148,7 +148,7 @@ remove_rows() {
 }
 
 # Older versions linked the contract documents into carol/ and excluded them from git.
-# The documents live in ~/.carol only; /contract reads them there.
+# The documents live in ~/.carol only; each session loads them from there.
 remove_carol_docs() {
     [ -d "carol" ] || return 0
     local linked_docs=(NAMES.md MANIFESTO.md SPEC-WRITER.md ARCHITECTURE-WRITER.md CODING.md LANGUAGE.md ODE.md ARCHITECT.md)

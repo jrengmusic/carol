@@ -127,3 +127,20 @@ test('/truth injects truth.md body into additionalContext on every matching prom
   const third: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/truthful', agent_type: '' })
   expect(third.additionalContext).toBeUndefined()
 })
+
+test('/hey injects the CAROL reminder of the session role', async ($, on) => {
+  mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'MACHINIST' })
+  on('fs.exists', () => ({ value: false }))
+  on('classic.UserPromptSubmit', () => ({}))
+
+  const first: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/hey', agent_type: 'MACHINIST' })
+  expect(first.additionalContext?.length).toBe(1)
+  expect(first.additionalContext[0]).toContain('CAROL reminder: you are MACHINIST.')
+  expect(first.additionalContext[0]).toContain('Ask only what no read can answer.')
+
+  const second: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/heyday', agent_type: 'MACHINIST' })
+  expect(second.additionalContext).toBeUndefined()
+
+  const third: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/hey', agent_id: 'sub1', agent_type: 'engineer' })
+  expect(third.additionalContext).toBeUndefined()
+})
