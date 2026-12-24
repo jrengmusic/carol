@@ -496,7 +496,7 @@ export function register(on) {
       if (reuseDenial !== undefined) return { deny: reuseDenial }
     }
     if (agentType === AUDITOR_AGENT) {
-      const scopeDenial = getAuditScopeDenial(e.prompt)
+      const scopeDenial = getAuditScopeDenial(e.prompt, await read($, isPlanAuditPending))
       if (scopeDenial !== undefined) return { deny: scopeDenial }
     }
     const denial = await getDelegationDenial($, agentType, e.agentId)
@@ -525,7 +525,7 @@ export function register(on) {
       return { deny: MACHINIST_ENGINEER_GATE }
     }
     if (targetRole === AUDITOR_AGENT) {
-      const scopeDenial = getAuditScopeDenial(e.prompt)
+      const scopeDenial = getAuditScopeDenial(e.prompt, await read($, isPlanAuditPending))
       if (scopeDenial !== undefined) return { deny: scopeDenial }
     }
     const denial = await getDelegationDenial($, targetRole, e.agentId)

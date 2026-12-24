@@ -449,7 +449,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       if (reuseDenial !== undefined) return { decision: 'deny', reason: reuseDenial }
     }
     if (targetRole === AUDITOR_AGENT) {
-      const scopeDenial = sprintGate.getAuditScopeDenial(args.Prompt)
+      const scopeDenial = sprintGate.getAuditScopeDenial(args.Prompt, state.isPlanAuditPending)
       if (scopeDenial !== undefined) return { decision: 'deny', reason: scopeDenial }
     }
     const isConductorMain = !meta.isSubagent && role === DEFAULT_ROLE
@@ -491,7 +491,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
         return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
       }
       if (targetRole === AUDITOR_AGENT) {
-        const scopeDenial = sprintGate.getAuditScopeDenial(args.Arguments?.prompt)
+        const scopeDenial = sprintGate.getAuditScopeDenial(args.Arguments?.prompt, state.isPlanAuditPending)
         if (scopeDenial !== undefined) return { decision: 'deny', reason: scopeDenial }
       }
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE

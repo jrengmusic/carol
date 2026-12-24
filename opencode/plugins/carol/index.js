@@ -273,7 +273,7 @@ export default {
     async function getSubagentDenial(event) {
       const agentID = await getTargetAgent(event)
       if (agentID === AUDITOR_AGENT) {
-        const scopeDenial = getAuditScopeDenial(event.input?.prompt)
+        const scopeDenial = getAuditScopeDenial(event.input?.prompt, getState(event.sessionID).isPlanAuditPending)
         if (scopeDenial !== undefined) return scopeDenial
       }
       return (await getModelDenialFor(event, agentID)) ?? getDelegationDenial(event, agentID)

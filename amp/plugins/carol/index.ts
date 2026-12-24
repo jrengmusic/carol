@@ -223,7 +223,7 @@ export default async function (amp: PluginAPI) {
     const delegates = delegatesByRole.get(context.role) ?? []
     if (!delegates.includes(role)) return getDelegateGate(role, delegates)
     if (role === AUDITOR_ROLE) {
-      const scopeDenial = sprintGate.getAuditScopeDenial(prompt)
+      const scopeDenial = sprintGate.getAuditScopeDenial(prompt, state.isPlanAuditPending)
       if (scopeDenial !== undefined) return scopeDenial
     }
     if (!isConductor(context)) return undefined

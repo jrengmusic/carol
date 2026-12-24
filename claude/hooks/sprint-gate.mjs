@@ -29,7 +29,7 @@ const SHELL_COMMAND_PREFIX = '(?:(?:\\w+=\\S*|sudo|exec|time|nohup|command|env|x
 const SHELL_COMMAND_HEAD = SHELL_COMMAND_START + SHELL_COMMAND_PREFIX + '(?:\\S*/)?'
 const GIT_COMMAND_PATTERN = new RegExp(SHELL_COMMAND_HEAD + 'git(?:\\s|$)')
 const MULTI_CONCERN_PATTERN = /[;\n]/
-const PLAN_WRITE_PATTERN = /(?:^|[/\\])(?:PLAN(?:-[^/\\]+)?|implementation_plan)\.md$/i
+const PLAN_WRITE_PATTERN = /(?:^|[/\\])(?:PLAN(?:-[^/\\]+)?|implementation_plan|\.claude[/\\]plans[/\\][^/\\]+)\.md$/i
 
 export const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 export const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
@@ -275,9 +275,9 @@ export function getAuditScopeFiles(prompt) {
   return [...new Set(files)]
 }
 
-export function getAuditScopeDenial(prompt) {
+export function getAuditScopeDenial(prompt, isPlanAuditPending = false) {
   const files = getAuditScopeFiles(prompt)
-  if (files.length <= MAX_AUDIT_FILES_PER_SLICE) return undefined
+  if (isPlanAuditPending || files.length <= MAX_AUDIT_FILES_PER_SLICE) return undefined
   return AUDIT_SCOPE_GATE + ' ' + files.length + ' (' + files.join(', ') + ')'
 }
 

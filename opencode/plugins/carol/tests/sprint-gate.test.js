@@ -29,6 +29,7 @@ import {
   getPlanStopBlock,
   getSubagentModelDenial,
   getSubagentReuseDenial,
+  isPlanWrite,
 } from '../../../../claude/hooks/sprint-gate.mjs'
 
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
@@ -382,6 +383,8 @@ test('getAuditScopeFiles and getAuditScopeDenial enforce max 6 target files per 
   const broadPrompt = Array.from({ length: 20 }, (_, i) => `Source/File${i}.cpp`).join(' ')
   expect(getAuditScopeFiles(broadPrompt).length).toBe(20)
   expect(getAuditScopeDenial(broadPrompt)).toStartWith(AUDIT_SCOPE_GATE)
+  expect(getAuditScopeDenial(broadPrompt, true)).toBeUndefined()
+  expect(isPlanWrite(['write', '/home/a/.claude/plans/rolling-snail.md'])).toBe(true)
 })
 
 test('getAuditDenial allows up to 6 narrow slices before post-audit build, denies after build or on 7th slice', () => {
