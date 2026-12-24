@@ -2,6 +2,11 @@
 description: Write commit message (in chat), log sprint to carol/SPRINT-LOG.md, drain paid debts from DEBT.md
 ---
 
+**Open items come first.** An open item is unfinished work, an unresolved finding, or a check that did not run.
+Resolve every open item before you log. The hooks deny a sprint entry that holds one.
+Only ARCHITECT defers an item. A deferred item has its DEBT ID under *Debts Deferred*.
+Unfinished work that ARCHITECT moves to a later session is a handoff (`/handoff`), not a sprint entry.
+
 Do all three, no approval gate between them:
 
 **1. Write commit message in CHAT ONLY.**
@@ -18,7 +23,7 @@ after logging is a new sprint.
 
 **Adversary report.** When `ADVERSARY-<subject>.md` exists at the root, read it first (`adversary-writer` skill).
 - **Status** is `Open` or `Audited` → do not log. Report which session has not finished.
-- **Status** is `Reported` → read the report. Delete the brief. Then write the entry from the report: put the adversary session in *Agents Participated*, its files in *Files Modified*, its resolved findings in *Problems Solved*, and its open items in *State for Continuation*.
+- **Status** is `Reported` → read the report. Resolve each of its open items. Delete the brief. Then write the entry from the report: put the adversary session in *Agents Participated*, its files in *Files Modified*, and its resolved findings in *Problems Solved*.
 
 ~~~markdown
 ## Sprint [N]: [Objective] ✅
@@ -36,15 +41,12 @@ after logging is a new sprint.
 - [x] BLESSED principles followed
 - [x] NAMES.md adhered
 - [x] MANIFESTO.md principles applied
-- [ ] *(if any unchecked, explain why)*
 
 ### Problems Solved
-- [description and solution]
+- [description and solution, and each fact that a later session needs, with file:line]
 
 ### State for Continuation
-- [What a future agent must verify against the codebase before acting —
-  file:line, build/test status. Cite what to check, not what to assume.]
-- *(or)* "None — sprint fully closed, nothing open."
+- None — sprint fully closed, nothing open.
 
 ### Debts Paid
 - `DEBT-YYYYMMDDTHHMMSS` — [one-line resolution]

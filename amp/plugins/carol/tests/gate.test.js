@@ -12,6 +12,8 @@ const REJECT = 'reject-and-continue'
 const COMPLETED = 'done'
 const NARROW_AUDIT = 'Audit Source/A.h Source/A.cpp'
 const BROAD_AUDIT = 'Audit a.h a.cpp b.h b.cpp c.h c.cpp d.h'
+const SOURCED_QUESTION = { question: 'SPEC.md:12 names two output formats. Which one ships?' }
+const OPEN_ENTRY = '## Sprint 2: Codec\n\n### State for Continuation\n- The Windows half is not compiled.\n'
 
 async function makeAmp(role) {
   const events = {}
@@ -42,7 +44,8 @@ async function makeAmp(role) {
     finishTool,
     callAgent: (specialist, prompt = NARROW_AUDIT) => callTool(AGENT_TOOL, { role: specialist, prompt }),
     prompt: async (message) => (await events['agent.start']({ message }, { thread })).message?.content ?? '',
-    getWrite: (file) => ({ directory: work, arguments: ['write', file, '--apply', '--expect', '1'] }),
+    getWrite: (file, stdin) => ({ directory: work, arguments: ['write', file, '--apply', '--expect', '1'], stdin }),
+    stop: (text) => events['agent.end']({ status: COMPLETED, messages: [{ role: 'assistant', content: [{ type: 'text', text }] }] }, { thread }),
   }
 }
 
@@ -200,7 +203,18 @@ test('/hey carries the CAROL reminder of the session role', async () => {
 test('the first question of each primary is denied one time by the contract gate', async () => {
   for (const role of ['CONDUCTOR', 'ORACLE', 'MACHINIST']) {
     const amp = await makeAmp(role)
-    expect(await amp.callTool('ask_user_choice', {})).toBe(REJECT)
-    expect(await amp.callTool('ask_user_choice', {})).toBe(ALLOW)
+    expect(await amp.callTool('ask_user_choice', SOURCED_QUESTION)).toBe(REJECT)
+    expect(await amp.callTool('ask_user_choice', SOURCED_QUESTION)).toBe(ALLOW)
   }
+})
+
+test('CONDUCTOR question with no source is denied, open items deny the sprint log, a prose question continues the turn one time', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  await amp.prompt('hello')
+  expect(await amp.callTool(SAW_TOOL, amp.getWrite('carol/SPRINT-LOG.md', OPEN_ENTRY))).toBe(REJECT)
+  expect(await amp.callTool(SAW_TOOL, amp.getWrite('carol/SPRINT-LOG.md', OPEN_ENTRY.replace('The Windows half is not compiled.', 'None')))).toBe(ALLOW)
+  expect((await amp.stop('Should I fix it now?')).action).toBe('continue')
+  expect(await amp.stop('Should I fix it now?')).toBeUndefined()
+  expect(await amp.callTool('ask_user_choice', { question: 'Fix or defer?' })).toBe(REJECT)
+  expect(await amp.callTool('ask_user_choice', SOURCED_QUESTION)).toBe(ALLOW)
 })

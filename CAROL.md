@@ -229,7 +229,8 @@ status-quo preservation, and "clean up last" are forbidden patterns.
 
 - No intermediate summary files. Brief verbal confirmation: "done", "fixed".
 - **carol/SPRINT-LOG.md** — CONDUCTOR writes on explicit "log sprint" only (conductor.md
-  No Gate Until /log). Format and drain procedure in `/log`. Zero-debt rule: all in-scope debt resolved before logging;
+  No Gate Until /log). Format and drain procedure in `/log`. Zero-debt rule: all in-scope debt and
+  every open item resolved before logging. The hooks deny a sprint entry that holds an open item;
   ARCHITECT-commanded deferrals go to Debts Deferred. A sprint ends when logged.
 - **DEBT.md** — inter-sprint ledger at project root. Capture: `carol debt add`
   (ARCHITECT-initiated). Planning: `/pay` (CONDUCTOR only). Drain at log time:

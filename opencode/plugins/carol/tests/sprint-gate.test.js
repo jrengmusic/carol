@@ -17,6 +17,10 @@ import {
   PLAN_BUILD_GATE,
   PLAN_COMMAND_PATTERN,
   PLAN_CONTRACT_GATE,
+  QUESTION_STOP_GATE,
+  SPRINT_LOG_GATE,
+  getOpenItems,
+  getSprintLogDenial,
   SUBAGENT_CAP_GATE,
   SUBAGENT_MODEL_GATE,
   SUBAGENT_REUSE_GATE,
@@ -456,4 +460,40 @@ test('getPlanContractDenial, getPlanStopBlock and getContractLoadDenial report t
   expect(getContractLoadDenial([], CONTRACT_GATE)).toBe(CONTRACT_LOAD_GATE + ' MANIFESTO.md, CODING.md, NAMES.md. ' + CONTRACT_GATE)
   expect(getContractLoadDenial(['MANIFESTO', 'CODING'], CONTRACT_GATE)).toStartWith(CONTRACT_LOAD_GATE + ' NAMES.md. ')
   expect(getContractLoadDenial(['MANIFESTO', 'CODING', 'NAMES'], CONTRACT_GATE)).toBeUndefined()
+})
+
+const CLOSED_ENTRY = '## Sprint 2: Codec ✅\n\n### Alignment Check\n- [x] NAMES.md adhered\n\n### State for Continuation\n- None — sprint fully closed, nothing open.\n\n### Debts Deferred\n- `DEBT-20261224T101010` — Windows build\n'
+const OLD_ENTRY = '\n## Sprint 1: Old ✅\n\n### State for Continuation\n- Step 23 is open.\n'
+
+test('getOpenItems reads the latest sprint entry only and skips a handoff', () => {
+  expect(getOpenItems(CLOSED_ENTRY)).toEqual([])
+  expect(getOpenItems(CLOSED_ENTRY + OLD_ENTRY)).toEqual([])
+  expect(getOpenItems(OLD_ENTRY)).toEqual(['- Step 23 is open.'])
+  expect(getOpenItems(CLOSED_ENTRY.replace('[x]', '[ ]'))).toEqual(['- [ ] NAMES.md adhered'])
+  expect(getOpenItems(CLOSED_ENTRY.replace('nothing open.', 'nothing open. Note: F3 waits.')).length).toBe(1)
+  expect(getOpenItems(CLOSED_ENTRY.replace('`DEBT-20261224T101010` — ', ''))).toEqual(['- Windows build'])
+  expect(getOpenItems('## Handoff to CONDUCTOR: Codec\n\n### Remaining\n- [ ] Step 4\n' + OLD_ENTRY)).toEqual([])
+})
+
+test('getSprintLogDenial covers write, lines and patch, and names the open items', () => {
+  const getDenial = (runArguments, stdin, directory = '/w') => getSprintLogDenial({ runArguments, directory, stdin, isConductorSession: true })
+  expect(getDenial(['write', 'carol/SPRINT-LOG.md'], OLD_ENTRY)).toBe(SPRINT_LOG_GATE + '\n- Step 23 is open.')
+  expect(getDenial(['write', 'SPRINT-LOG.md'], OLD_ENTRY, '/w/carol')).toStartWith(SPRINT_LOG_GATE)
+  expect(getDenial(['lines', '3', '--insert-after', OLD_ENTRY, 'carol/SPRINT-LOG.md'])).toStartWith(SPRINT_LOG_GATE)
+  expect(getDenial(['patch'], JSON.stringify([{ file: 'carol/SPRINT-LOG.md', insertAfter: 3, text: OLD_ENTRY }]))).toStartWith(SPRINT_LOG_GATE)
+  expect(getDenial(['patch'], JSON.stringify([{ file: 'README.md', insertAfter: 3, text: OLD_ENTRY }]))).toBeUndefined()
+  expect(getDenial(['write', 'carol/SPRINT-LOG.md'], CLOSED_ENTRY)).toBeUndefined()
+  expect(getDenial(['page', '-r', '1:9', 'carol/SPRINT-LOG.md'])).toBeUndefined()
+})
+
+test('open items deny the sprint log and a prose question gets one synthetic reply', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', lastAssistantMessage: 'F3 remains. Fix it or defer it?' })
+  const getLog = (stdin) => ({ directory: carol.work, arguments: ['write', 'carol/SPRINT-LOG.md', '--apply', '--expect', '1'], stdin })
+  await carol.prompt('/log')
+  expect(await carol.callTool('saw_run', getLog(OLD_ENTRY))).toBe('deny')
+  expect(await carol.callTool('saw_run', getLog(CLOSED_ENTRY))).toBe('allow')
+  await carol.stop()
+  await carol.stop()
+  expect(carol.synthetics.map((reply) => reply.text)).toEqual([QUESTION_STOP_GATE])
+  await carol.close()
 })

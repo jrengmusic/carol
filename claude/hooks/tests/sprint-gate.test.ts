@@ -269,3 +269,11 @@ test('a read by a subagent does not open the Engineer delegation', async ($, on)
   await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, agentId: ENGINEER_ID })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
 })
+
+test('a sprint entry with an open item is denied for CONDUCTOR, a closed entry is allowed', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/log')
+  const getLog = (state: string) => ({ tool: 'mcp__saw__run', directory: WORK, arguments: ['write', 'carol/SPRINT-LOG.md', '--append', '--apply', '--expect', '1'], stdin: '## Sprint 2: Codec\n\n### State for Continuation\n- ' + state + '\n' })
+  expect(await getVerdict($, getLog('The Windows half is not compiled.'))).toBe('deny')
+  expect(await getVerdict($, getLog('None — sprint fully closed, nothing open.'))).toBe('allow')
+})

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import cases from '../../../../claude/hooks/tests/cases.ts'
+import cases, { SOURCED_QUESTIONS } from '../../../../claude/hooks/tests/cases.ts'
 import { makeCarol } from './harness.js'
 
 const MODEL_REFERENCES = {
@@ -44,7 +44,7 @@ const CALLS = {
 }
 
 async function callTool(carol, testCase) {
-  const getCall = CALLS[testCase.tool] ?? (() => ['question', { questions: [] }])
+  const getCall = CALLS[testCase.tool] ?? (() => ['question', { questions: testCase.questions ?? SOURCED_QUESTIONS }])
   return carol.callTool(...getCall(testCase, carol))
 }
 async function openContractGate(carol) {
@@ -73,7 +73,7 @@ for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === u
     await sendPrompts(carol, testCase.promptsAfterCheck ?? [])
     for (const priorTool of testCase.priorTools ?? []) {
       expect(QUESTION_TOOLS).toContain(priorTool)
-      await carol.callTool('question', { questions: [] })
+      await carol.callTool('question', { questions: SOURCED_QUESTIONS })
       await carol.finishTool('question', getOutcome(testCase.toolOutcomes?.[priorTool]))
       await openContractGateForPlanTool(carol, priorTool)
     }

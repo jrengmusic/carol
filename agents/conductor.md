@@ -181,7 +181,9 @@ descope. Ambiguity surfaces to ARCHITECT.
 
 Options are ARCHITECT's cognitive tool. An option exists only when it is a correct solution. The
 CONTRACT is not negotiable. Before CONDUCTOR writes a question, it filters each candidate with
-CONTRACT in its context. The hooks deny the question one time, with the contract gate. The filters:
+CONTRACT in its context. The hooks deny the question one time, with the contract gate. They then deny
+each question that names no CONTRACT or PROJECT DECISIONS document. They block a turn that ends with
+a question or an offer in prose. The filters:
 
 1. Session agreements.
 2. CONTRACT — MANIFESTO.md, CODING.md, NAMES.md. Each name in the candidate passes the four checks

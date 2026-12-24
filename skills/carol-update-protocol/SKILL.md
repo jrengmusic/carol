@@ -29,7 +29,7 @@ Before you write any edit, audit all touched clauses and hooks against existing 
 
 1. Search `~/.carol/` for every reference to the changed concept, preset, tool, or gate.
 2. Remove stale or conflicting text in the same edit.
-3. Check every new hook gate against active gates: `CONTRACT_GATE`, `CONTRACT_LOAD_GATE`, `PLAN_CONTRACT_GATE`, `STEP_GATE`, `LING_SEARCH_GATE`, `FRAMEWORK_MANIFEST_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, `AUDIT_ONCE_GATE`, `AUDIT_CAP_GATE`, and `AUDIT_SCOPE_GATE`.
+3. Check every new hook gate against active gates: `CONTRACT_GATE`, `CONTRACT_LOAD_GATE`, `PLAN_CONTRACT_GATE`, `STEP_GATE`, `QUESTION_STOP_GATE`, `QUESTION_SOURCE_GATE`, `SPRINT_LOG_GATE`, `LING_SEARCH_GATE`, `FRAMEWORK_MANIFEST_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, `AUDIT_ONCE_GATE`, `AUDIT_CAP_GATE`, and `AUDIT_SCOPE_GATE`.
 4. Confirm no gate blocks another gate's required action (for example, the first-load reads of `MANIFESTO.md`, `CODING.md`, and `NAMES.md` in agy).
 
 ## 3. Cross-Harness Parity

@@ -38,6 +38,8 @@ import {
   getPlanStopBlock,
   getPlanWriteDenial,
   getReadPaths,
+  getQuestionSourceDenial,
+  getQuestionStopBlock,
   getCommandReminder,
   getReminder,
   REMINDER_STEP_INTERVAL,
@@ -46,6 +48,7 @@ import {
   getSprintWith,
   getSprintWithout,
   getSprintWithoutLast,
+  getSprintLogDenial,
   getSubagentReuseDenial,
   isDiscoveryCall,
   isPlanWrite,
@@ -419,6 +422,16 @@ export function register(on) {
     }
     const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
     if (skippedReadBlock !== undefined) return { block: skippedReadBlock }
+    const questionStopBlock = getQuestionStopBlock({
+      lastAssistantMessage: e.last_assistant_message ?? '',
+      isConductorSession: (await getRole($)) === DEFAULT_ROLE,
+      isNoGateArmed: await read($, isNoGateArmed),
+      isStopHookActive: e.stop_hook_active,
+    })
+    if (questionStopBlock !== undefined) {
+      await setContractChecked($)
+      return { block: questionStopBlock }
+    }
     if (!wasNoGate && (await read($, isCompactArmed)) && (await getRole($)) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(e.last_assistant_message ?? '')) {
       await update($, isCompactArmed, () => false)
       await update($, isCompactPending, () => true)
@@ -453,6 +466,8 @@ export function register(on) {
       await setContractChecked($)
       return { deny: CONTRACT_GATE }
     }
+    const sourceDenial = e.tool === QUESTION_TOOL ? getQuestionSourceDenial({ questions: e.questions, isConductorSession: await isConductorSession($, e.agentId) }) : undefined
+    if (sourceDenial !== undefined) return { deny: sourceDenial }
     if (e.tool === ENTER_PLAN_TOOL && (await getRole($)) === DEFAULT_ROLE) {
       await update($, isContractChecked, () => false)
       await update($, isPlanContractPending, () => true)
@@ -600,6 +615,8 @@ export function register(on) {
     const isSubagent = await isSubagentCall($, e.agentId)
     const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($), await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
+    const logDenial = getSprintLogDenial({ runArguments: e.arguments, directory: e.directory, stdin: e.stdin, isConductorSession: await isConductorSession($, e.agentId) })
+    if (logDenial !== undefined) return { deny: logDenial }
     const planDenial = getPlanWriteDenial({
       runArguments: e.arguments ?? [],
       isConductorSession: await isConductorSession($, e.agentId),

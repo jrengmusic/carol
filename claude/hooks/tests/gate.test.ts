@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import cases, { LING_INDEX_FILES, LING_MANIFEST_TEXT } from './cases'
+import cases, { LING_INDEX_FILES, LING_MANIFEST_TEXT, SOURCED_QUESTIONS } from './cases'
 import { LING_MANIFEST } from '../saw-gate.mjs'
 
 const ROOT = '/carol-root'
@@ -46,7 +46,7 @@ function getToolInput(testCase: any) {
   if (testCase.tool === 'mcp__worker__run') {
     return { tool: 'mcp__worker__run', role: testCase.workerRole ?? 'librarian', prompt: 'x', ...(testCase.workerBackend ? { backend: testCase.workerBackend } : {}) }
   }
-  return { tool: testCase.tool, questions: [] }
+  return { tool: testCase.tool, questions: testCase.questions ?? SOURCED_QUESTIONS }
 }
 
 for (const testCase of cases as any[]) {
@@ -96,7 +96,7 @@ for (const testCase of cases as any[]) {
     }
 
     for (const priorTool of testCase.priorTools ?? []) {
-      await $.tool.call({ tool: priorTool, questions: [] })
+      await $.tool.call({ tool: priorTool, questions: SOURCED_QUESTIONS })
     }
 
     const outcome: any = await $.tool.call(getToolInput(testCase))

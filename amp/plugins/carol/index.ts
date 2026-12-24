@@ -262,6 +262,8 @@ export default async function (amp: PluginAPI) {
       const state = getState(context.rootID)
       const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive(), isConductor(context))
       if (denial !== undefined) return denial
+      const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: String(input.directory ?? directory), stdin: input.stdin, isConductorSession: isConductor(context) })
+      if (logDenial !== undefined) return logDenial
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
         isConductorSession: isConductor(context),
@@ -306,7 +308,7 @@ export default async function (amp: PluginAPI) {
         setContractChecked(state)
         return sprintGate.CONTRACT_GATE
       }
-      return undefined
+      return sprintGate.getQuestionSourceDenial({ questions: input, isConductorSession: isConductor(context) })
     },
     [AGENT_TOOL]: (input, context, toolUseID) => {
       if (String(input.role ?? '').toLowerCase() === LIBRARIAN_ROLE) return LIBRARIAN_WORKER_GATE
@@ -503,8 +505,10 @@ export default async function (amp: PluginAPI) {
       isPlanContractPending: state.isPlanContractPending,
       isStopHookActive,
     })
-    if (planStopBlock !== undefined) setContractChecked(state)
-    const block = planStopBlock ?? sprintGate.getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
+    const skippedReadBlock = planStopBlock === undefined ? sprintGate.getSkippedReadBlock({ lastAssistantMessage, isStopHookActive }) : undefined
+    const questionStopBlock = sprintGate.getQuestionStopBlock({ lastAssistantMessage, isConductorSession: isConductor(context), isNoGateArmed: state.isNoGateArmed, isStopHookActive })
+    const block = planStopBlock ?? skippedReadBlock ?? questionStopBlock
+    if (block !== undefined && block !== skippedReadBlock) setContractChecked(state)
     if (block === undefined) return
     state.isStopHookActive = true
     state.continuation = block

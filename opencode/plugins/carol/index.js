@@ -26,6 +26,8 @@ import {
   getGitCallDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
+  getQuestionSourceDenial,
+  getQuestionStopBlock,
   getReadPaths,
   getReminder,
   REMINDER_STEP_INTERVAL,
@@ -34,6 +36,7 @@ import {
   getSprintWith,
   getSprintWithout,
   getSprintWithoutLast,
+  getSprintLogDenial,
   getSubagentReuseDenial,
   isDiscoveryCall,
   isPlanWrite,
@@ -209,7 +212,7 @@ export default {
         setContractChecked(state)
         return CONTRACT_GATE
       }
-      return undefined
+      return getQuestionSourceDenial({ questions: event.input, isConductorSession: getRole(rootSession) === DEFAULT_ROLE })
     }
 
     function canApply(event, session) {
@@ -319,6 +322,8 @@ export default {
       const isConductorSession = session.parentID === undefined && getRole(session) === DEFAULT_ROLE
       const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session), isConductorSession)
       if (denial !== undefined) return denial
+      const logDenial = getSprintLogDenial({ runArguments, directory: event.input?.directory, stdin: event.input?.stdin, isConductorSession })
+      if (logDenial !== undefined) return logDenial
       const state = getState(session.id)
       const planDenial = getPlanWriteDenial({
         runArguments,
@@ -441,6 +446,18 @@ export default {
       if (skippedReadBlock !== undefined) {
         state.isStopHookActive = true
         await ctx.session.synthetic({ sessionID, text: skippedReadBlock })
+        return
+      }
+      const questionStopBlock = getQuestionStopBlock({
+        lastAssistantMessage,
+        isConductorSession: getRole(session) === DEFAULT_ROLE,
+        isNoGateArmed: state.isNoGateArmed,
+        isStopHookActive,
+      })
+      if (questionStopBlock !== undefined) {
+        setContractChecked(state)
+        state.isStopHookActive = true
+        await ctx.session.synthetic({ sessionID, text: questionStopBlock })
         return
       }
       if (!wasNoGate && state.isCompactArmed && getRole(session) === DEFAULT_ROLE && RUNTIME_REPORT_PATTERN.test(lastAssistantMessage)) {

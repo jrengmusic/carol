@@ -1,6 +1,7 @@
 const CONTRACT = ['/home/u/.carol/MANIFESTO.md', '/home/u/.carol/CODING.md', '/home/u/.carol/NAMES.md']
 export const LING_MANIFEST_TEXT = '| debug | cmake | -S . -B Builds/Debug -G Ninja |\n'
 export const LING_INDEX_FILES = ['docs/xml/index.xml', 'Builds/Debug/compile_commands.json']
+export const SOURCED_QUESTIONS = [{ question: 'SPEC.md:12 names two output formats. Which one ships?' }]
 
 export default [
   { name: 'git status in shell denied', prompts: ['hello'], tool: 'Bash', command: 'git status', expect: 'deny' },
@@ -211,6 +212,8 @@ export default [
   { name: 'contract check survives the next ARCHITECT prompt', prompts: ['go ahead'], role: 'CONDUCTOR', isContractChecked: true, promptsAfterCheck: ['next'], tool: 'AskUserQuestion', expect: 'allow' },
   { name: 'contract check survives a task notification', prompts: ['go ahead'], role: 'CONDUCTOR', isContractChecked: true, promptsAfterCheck: [{ text: 'agent done', origin: 'task-notification' }], tool: 'AskUserQuestion', expect: 'allow' },
   { name: 'contract check resets after AskUserQuestion', prompts: ['go ahead'], role: 'CONDUCTOR', isContractChecked: true, priorTools: ['AskUserQuestion'], tool: 'AskUserQuestion', expect: 'deny' },
+  { name: 'CONDUCTOR AskUserQuestion with no source denied after the contract gate', prompts: ['go ahead'], role: 'CONDUCTOR', isContractChecked: true, tool: 'AskUserQuestion', questions: [{ question: 'Fix it or defer it?' }], expect: 'deny' },
+  { name: 'MACHINIST AskUserQuestion with no source allowed after the contract gate', prompts: ['go ahead'], role: 'MACHINIST', isContractChecked: true, tool: 'AskUserQuestion', questions: [{ question: 'Which host?' }], expect: 'allow' },
   { name: 'CONDUCTOR EnterPlanMode without contract check allowed', prompts: ['go ahead'], role: 'CONDUCTOR', tool: 'EnterPlanMode', expect: 'allow' },
   { name: 'MACHINIST first AskUserQuestion denied by the contract gate', prompts: ['go ahead'], role: 'MACHINIST', tool: 'AskUserQuestion', expect: 'deny' },
   { name: 'MACHINIST AskUserQuestion after the contract gate allowed', prompts: ['go ahead'], role: 'MACHINIST', isContractChecked: true, tool: 'AskUserQuestion', expect: 'allow' },

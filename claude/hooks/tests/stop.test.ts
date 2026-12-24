@@ -29,6 +29,13 @@ const stopCases = [
   { name: 'skipped read, continuation: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'One gap remains: I have not read whether juce::FixedSizeFunction accepts a lambda.', expect: 'allow' },
   { name: 'code behavior "not read in place": Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Colours are copied, not read in place.', expect: 'allow' },
   { name: 'scope report "was not read or modified": Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Touched: nothing else. PLAN-stage-4b.md was not read or modified.', expect: 'allow' },
+  { name: 'CONDUCTOR prose question: Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Two findings remain. Should I fix them in this sprint?', expect: 'block' },
+  { name: 'CONDUCTOR prose question under no gate: Stop blocked', role: 'CONDUCTOR', prompt: 'no gate', hasLog: false, logMs: 0, active: false, message: 'F3 needs your ruling.', expect: 'block' },
+  { name: 'CONDUCTOR offer to continue: Stop blocked', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'I continue with step 4 unless ARCHITECT prefers otherwise.', expect: 'block' },
+  { name: 'CONDUCTOR prose question, continuation: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: true, message: 'Which format ships?', expect: 'allow' },
+  { name: 'question mark in code and in a quote: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Per your ruling, `a ? b : c` is gone.\n> why is it slow?\n\nFixed at A.cpp:9.', expect: 'allow' },
+  { name: 'runtime report endpoint: Stop allowed', role: 'CONDUCTOR', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Implementation complete. Waiting for ARCHITECT runtime report.', expect: 'allow' },
+  { name: 'MACHINIST prose question: Stop allowed', role: 'MACHINIST', prompt: 'hello', hasLog: false, logMs: 0, active: false, message: 'Which host?', expect: 'allow' },
 ]
 
 for (const stopCase of stopCases) {

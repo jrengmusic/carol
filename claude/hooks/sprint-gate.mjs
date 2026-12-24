@@ -1,3 +1,5 @@
+import { extractLatestSprintEntry } from './sprint-log.mjs'
+
 const CAST_TOOL = 'cast'
 const MAX_QUERY_WORDS = 16
 const MAX_QUERY_CHARS = 120
@@ -30,6 +32,33 @@ const SHELL_COMMAND_HEAD = SHELL_COMMAND_START + SHELL_COMMAND_PREFIX + '(?:\\S*
 const GIT_COMMAND_PATTERN = new RegExp(SHELL_COMMAND_HEAD + 'git(?:\\s|$)')
 const MULTI_CONCERN_PATTERN = /[;\n]/
 const PLAN_WRITE_PATTERN = /(?:^|[/\\])(?:PLAN(?:-[^/\\]+)?|implementation_plan|\.claude[/\\]plans[/\\][^/\\]+)\.md$/i
+const WRITE_VERB = 'write'
+const LINES_VERB = 'lines'
+const PATCH_VERB = 'patch'
+const SPRINT_LOG_PATTERN = /[\\/]carol[\\/]SPRINT-LOG\.md$/
+const HANDOFF_ENTRY_PATTERN = /^## Handoff\b/
+const SECTION_PATTERN = /^### (.+?)[ \t]*$/
+const BLANK_LINE_PATTERN = /^\s*(?:---\s*)?$/
+const BULLET_PATTERN = /^[-*]\s/
+const UNCHECKED_ITEM_PATTERN = /^\s*[-*] \[ \]/
+const NOTHING_OPEN_PATTERN = /^\s*(?:[-*]\s+)?["“]?None(?: [—–-] sprint fully closed, nothing open)?\.?["”]?\s*$/i
+const DEBT_ID_PATTERN = /\bDEBT-\d{8}T\d{6}\b/
+const OPEN_ITEM_SECTIONS = new Map([
+  ['State for Continuation', (line) => !NOTHING_OPEN_PATTERN.test(line)],
+  ['Debts Deferred', (line) => BULLET_PATTERN.test(line) && !NOTHING_OPEN_PATTERN.test(line) && !DEBT_ID_PATTERN.test(line)],
+])
+const QUOTED_TEXT_PATTERN = /```[\s\S]*?(?:```|$(?![\s\S]))|`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|^[ \t]*[>#|].*$/gm
+const QUESTION_SOURCE_PATTERN = /\b(?:MANIFESTO|CODING|NAMES|CAROL|SPEC|ARCHITECTURE|PLAN[\w-]*)\.md\b/
+const STOP_QUESTION_PATTERN = new RegExp([
+  '\\?(?=[\\s*_)]|$)',
+  '\\blet me know\\b',
+  '\\bsay the word\\b',
+  '\\b(?:do|would) you (?:want|prefer|like)\\b',
+  '\\b(?:shall|should) I\\b',
+  '\\bunless (?:you|ARCHITECT)\\b',
+  "\\b(?:needs?|awaits?|awaiting|waiting for|pending|it is|it['’]s) (?:your|ARCHITECT(?:['’]s)?) (?:call|ruling|decision|choice|answer|confirmation|disposition)\\b",
+  '\\bARCHITECT (?:decides|chooses)\\b',
+].join('|'), 'im')
 
 export const CONTRACT_DOCUMENTS = ['MANIFESTO', 'CODING', 'NAMES']
 export const CONTRACT_DOCUMENT_PATTERN = new RegExp('[\\\\/]\\.carol[\\\\/](' + CONTRACT_DOCUMENTS.join('|') + ')\\.md$')
@@ -67,6 +96,9 @@ export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
 export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
 export const CONTRACT_GATE = 'Before a question to ARCHITECT, do each read that can answer it (CAROL.md Ground of Truth: "Ask only what no read can answer"). Then filter each option against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only what no read answers. When the question holds options, ask only when two or more compliant options remain.'
+export const QUESTION_STOP_GATE = 'Your turn ends with a question or an offer to ARCHITECT. ' + CONTRACT_GATE + ' When CONTRACT or a read gives the answer, do the work now, in this turn. A question that remains goes into the question tool.'
+export const QUESTION_SOURCE_GATE = 'This question names no source (conductor.md No Disposition Requests: "No quote, no question"). Quote the line of CONTRACT or PROJECT DECISIONS that does not cover the case, with its file name. When that line answers the question, execute it. Do not ask.'
+export const SPRINT_LOG_GATE = 'The sprint entry holds open items, so the sprint is not finished (CAROL.md Documentation). Resolve each item now. Then write "None — sprint fully closed, nothing open." under State for Continuation. Do not delete, reword or move an item to pass this gate. A fact that needs no work goes under Problems Solved. Only ARCHITECT defers an item: it then has its DEBT ID under Debts Deferred. Open items:'
 export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, validate 100% adherence to Design by Contract against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Correct each step that breaks a clause. Then present or write the plan.'
 export const CONTRACT_LOAD_GATE = 'CONTRACT is not in the context of this session. Read these documents in ~/.carol/ in full, one time, with the read tool or saw page --no-limit:'
 export const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not applied at that point. Check the stop against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again. Then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
@@ -187,6 +219,7 @@ const REMINDER_ROLE_RULES = {
     'A build never validates code.',
     'No identifier latitude in delegation.',
     "Deferral is ARCHITECT's word only.",
+    'Never log a sprint that has an open item. Resolve the item first.',
   ],
   ORACLE: [
     'Read the codebase. Never modify it.',
@@ -333,4 +366,50 @@ export function getSubagentModelDenial(expectedModel, passedModel) {
 
 export function getSkippedReadBlock({ lastAssistantMessage, isStopHookActive }) {
   return !isStopHookActive && SKIPPED_READ_PATTERN.test(lastAssistantMessage) ? SKIPPED_READ_GATE : undefined
+}
+
+export function getQuestionStopBlock({ lastAssistantMessage, isConductorSession, isNoGateArmed, isStopHookActive }) {
+  if (!isConductorSession || isStopHookActive) return undefined
+  if (!STOP_QUESTION_PATTERN.test(lastAssistantMessage.replace(QUOTED_TEXT_PATTERN, ''))) return undefined
+  return isNoGateArmed ? STEP_GATE : QUESTION_STOP_GATE
+}
+
+export function getQuestionSourceDenial({ questions, isConductorSession }) {
+  return isConductorSession && !QUESTION_SOURCE_PATTERN.test(JSON.stringify(questions ?? '')) ? QUESTION_SOURCE_GATE : undefined
+}
+
+function isSprintLog(directory, target) {
+  return SPRINT_LOG_PATTERN.test(getAbsolutePath(directory, String(target ?? '')))
+}
+
+function getPatchText(stdin, directory) {
+  try {
+    return JSON.parse(stdin).filter((edit) => isSprintLog(directory, edit.file)).map((edit) => String(edit.text ?? '')).join('\n')
+  } catch {}
+  return ''
+}
+
+function getSprintLogText(runArguments, directory, stdin) {
+  const [verb, ...rest] = Array.isArray(runArguments) ? runArguments.map(String) : []
+  if (verb === PATCH_VERB) return getPatchText(stdin, directory)
+  const isLogWrite = [WRITE_VERB, LINES_VERB].includes(verb) && rest.some((argument) => isSprintLog(directory, argument))
+  return isLogWrite ? [...rest, stdin].join('\n') : ''
+}
+
+export function getOpenItems(text) {
+  const entry = extractLatestSprintEntry(text) ?? text
+  if (HANDOFF_ENTRY_PATTERN.test(entry)) return []
+  let section = ''
+  return entry.split(/\r?\n/).filter((line) => {
+    const heading = line.match(SECTION_PATTERN)?.[1]
+    section = heading ?? section
+    if (heading !== undefined || BLANK_LINE_PATTERN.test(line)) return false
+    return UNCHECKED_ITEM_PATTERN.test(line) || OPEN_ITEM_SECTIONS.get(section)?.(line) === true
+  }).map((line) => line.trim())
+}
+
+export function getSprintLogDenial({ runArguments, directory, stdin, isConductorSession }) {
+  if (!isConductorSession) return undefined
+  const openItems = getOpenItems(getSprintLogText(runArguments, directory, String(stdin ?? '')))
+  return openItems.length === 0 ? undefined : SPRINT_LOG_GATE + '\n' + openItems.join('\n')
 }

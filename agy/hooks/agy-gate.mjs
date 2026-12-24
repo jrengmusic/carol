@@ -427,7 +427,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       setContractChecked(payload, state)
       return { decision: 'deny', reason: sprintGate.CONTRACT_GATE }
     }
-    return { decision: 'allow' }
+    const sourceDenial = sprintGate.getQuestionSourceDenial({ questions: args, isConductorSession: isConductorSession(meta) })
+    return sourceDenial === undefined ? { decision: 'allow' } : { decision: 'deny', reason: sourceDenial }
   }
 
   if (toolName === 'invoke_subagent') {
@@ -511,6 +512,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
       const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload), isConductorMain)
       if (denial !== undefined) return { decision: 'deny', reason: denial }
+      const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: args.Arguments?.directory, stdin: args.Arguments?.stdin, isConductorSession: isConductorMain })
+      if (logDenial !== undefined) return { decision: 'deny', reason: logDenial }
       if (isConductorMain && sprintGate.isPlanWrite(runArguments) && !state.isContractChecked) {
         const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.PLAN_CONTRACT_GATE)
         if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }
@@ -626,8 +629,20 @@ function handleStop(sprintGate, payload, state, meta) {
     setContractChecked(payload, state)
     return { decision: 'continue', reason: planStopBlock }
   }
-  const skippedReadBlock = isTurnComplete ? sprintGate.getSkippedReadBlock({ lastAssistantMessage: getLastAssistantMessage(payload.transcriptPath), isStopHookActive }) : undefined
-  return skippedReadBlock === undefined ? {} : { decision: 'continue', reason: skippedReadBlock }
+  if (!isTurnComplete) return {}
+  const lastAssistantMessage = getLastAssistantMessage(payload.transcriptPath)
+  const skippedReadBlock = sprintGate.getSkippedReadBlock({ lastAssistantMessage, isStopHookActive })
+  if (skippedReadBlock !== undefined) return { decision: 'continue', reason: skippedReadBlock }
+  const questionStopBlock = sprintGate.getQuestionStopBlock({
+    lastAssistantMessage,
+    isConductorSession: isConductorSession(meta),
+    isNoGateArmed: isNoGateActive(payload, state),
+    isStopHookActive
+  })
+  if (questionStopBlock === undefined) return {}
+  const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, questionStopBlock)
+  if (loadDenial === undefined) setContractChecked(payload, state)
+  return { decision: 'continue', reason: loadDenial ?? questionStopBlock }
 }
 
 let raw = ''
