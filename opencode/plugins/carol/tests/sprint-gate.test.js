@@ -262,11 +262,10 @@ test('/stop disarms no gate', async () => {
   await carol.close()
 })
 
-test('caroline slices: batch over 6 denied, 5 slices with housekeeper-fast allowed', async () => {
+test('caroline slices: one call with many housekeeper-fast slices allowed', async () => {
   const carol = await makeCarol()
   const makeSlices = (count) => Array.from({ length: count }, (_, i) => ({ slice: 's' + i, instruction: 'x', steps: [] }))
-  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper-fast', slices: makeSlices(7) })).toBe('deny')
-  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper-fast', slices: makeSlices(5) })).toBe('allow')
+  expect(await carol.callTool('caroline_run', { directory: carol.work, preset: 'housekeeper-fast', slices: makeSlices(30) })).toBe('allow')
   await carol.close()
 })
 

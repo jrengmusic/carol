@@ -12,11 +12,11 @@ Housekeeper runs on `caroline --mcp` using `~/.config/caroline/models.md`, `~/.c
 Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper. Never narrow scope by assumption or inference.
 
 1. **Read thoroughly:** Broad objectives and mid-sprint pivots touch many SSOT files. Extract every affected file before you design or delegate.
-2. **Slice small:** Give each slice one concern or one file (`<= 2,500` prompt tokens). Run sequential batches until you cover the full scope.
+2. **Slice small, call one time:** Give each slice one concern or one file (`<= 2,500` prompt tokens). Put all slices of the scope in one `run` call. Each `run` call makes the primary read its whole context again.
 3. **Never one-shot broad scope:** Keep each `query` to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Hooks deny broad queries.
 4. **Never bypass after a timeout:** If a call times out, check `caroline` `status`, narrow the query or slice, and loop. Never replace discovery with direct reads of `jam/modules.md`, `jam/index.md`, or raw headers. Hooks deny direct manifest reads by every role except CONDUCTOR. Hooks block `PLAN-*.md` writes until Housekeeper discovery succeeds.
 5. **Respect the reliability boundary:** Use Housekeeper for closed-enum routing and verbatim extraction. Never use Housekeeper for comments, doxygen, code auditing, or violation hunting.
-6. **Repair at the right layer:** Wait for each batch to finish. Fix pipeline failures in `caroline` or its template.
+6. **Repair at the right layer:** Wait for each call to finish. Fix pipeline failures in `caroline` or its template.
 
 ## Duties and Presets
 
@@ -31,9 +31,9 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
 3. **Batched Broad-Scope Extraction (`preset: "housekeeper-fast"`):**
    - Trigger at sprint init and whenever a mid-sprint blocker or discussion widens scope to 3 or more files.
    - Pass `directory`, `preset: "housekeeper-fast"` (`reasoning: false`, `temp: 0.0`), and `slices`.
-   - Put one file and one narrow verbatim JSON `schema` in each slice (classes, base classes, overrides, types, flags, or signatures).
-   - Batch **4–5 slices per `run` call** (~80–110s each). Hooks deny `slices.length > 6` and deny `preset: "housekeeper"` on multi-slice calls.
-   - Run batches back-to-back until every file in scope is extracted. Read exact `file:line` targets via `saw excerpt` only when designing or validating edits.
+   - Put one file and one narrow verbatim JSON `schema` in each slice (classes, base classes, overrides, types, flags, or signatures). The schema keeps each result below the output limit of the preset. One failed slice fails the whole call.
+   - Put every file in scope in one `run` call. caroline runs the slices one at a time. Hooks deny `preset: "housekeeper"` on multi-slice calls.
+   - A long call moves to the background in Claude Code. Wait for its notification. Read exact `file:line` targets via `saw excerpt` only when designing or validating edits.
 
 4. **Syntactic Compliance (`templateName: "compliance"` or `"reformat"`):**
    - Pass `directory`, `templateName`, `targetFiles` (one file per call), `ledgerPath`, and `applyPatch: false` (dry-run) or `true`.

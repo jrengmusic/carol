@@ -1,5 +1,4 @@
 const CAST_TOOL = 'cast'
-const MAX_EXTRACTION_SLICES = 6
 const MAX_QUERY_WORDS = 16
 const MAX_QUERY_CHARS = 120
 const MAX_QUERY_COMMAS = 1
@@ -72,8 +71,7 @@ export const PLAN_CONTRACT_GATE = 'Before you present or write a plan, validate 
 export const CONTRACT_LOAD_GATE = 'CONTRACT is not in the context of this session. Read these documents in ~/.carol/ in full, one time, with the read tool or saw page --no-limit:'
 export const STEP_GATE = 'No gate until /log: this run ends at the sprint log. A text-only end of turn is a report, not the endpoint. Per CAROL.md Step Gate, a stop before the log is evidence that CONTRACT was not applied at that point. Check the stop against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again. Then read the implicated code at file:line. Correct course with the CONTRACT clause that covers it, and do the next step. Stop only for the closed stop set in CAROL.md Step Gate. If a subagent is still running, end the turn and wait for it.'
 export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before the next delegation or verification build (conductor.md Design by Contract Filter: "Read every file in the brief at the reported lines"). Files to read:'
-export const SLICE_BATCH_GATE = 'A caroline slices call accepts at most 6 slices to stay under the 180s MCP timeout (housekeeper skill). Split the scope into sequential 4-5 slice batches.'
-export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning on multiple slices hits the 180s MCP timeout.'
+export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning spends the output limit of each slice, and one failed slice fails the whole call.'
 export const QUERY_BREADTH_GATE = 'Keep each Housekeeper query to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Split broad discovery into sequential single-concern calls. Be patient; accuracy is non-negotiable (housekeeper skill).'
 export const PLAN_DISCOVERY_GATE = 'Run Housekeeper discovery (caroline --mcp) and let it succeed before writing PLAN-*.md. A timeout requires narrowing the query and looping, never bypassing discovery (housekeeper skill).'
 export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
@@ -144,7 +142,6 @@ export function isPlanWrite(runArguments) {
 
 export function getSliceBatchDenial(input) {
   if (!Array.isArray(input?.slices)) return undefined
-  if (input.slices.length > MAX_EXTRACTION_SLICES) return SLICE_BATCH_GATE
   if (input.slices.length > 1 && input.preset === REASONING_PRESET) return SLICE_PRESET_GATE
   return undefined
 }

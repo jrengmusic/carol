@@ -14,7 +14,7 @@ Deterministic local-model worker served by `caroline --mcp`. Runs identically ac
 
 1. **UMI framework discovery (`preset: "housekeeper"`):** Owns `jam/index.md` via `query`, `indexPath`, and `playbookPath`.
 2. **Project and reference exploration (`preset: "housekeeper"`):** Explores the current project or reference projects via `directory` and `query` (omitting `indexPath`).
-3. **Batched broad-scope extraction (`preset: "housekeeper-fast"`):** Extracts verbatim classes, bases, overrides, types, flags, and signatures across 3 or more files in 4–5 slice batches.
+3. **Batched broad-scope extraction (`preset: "housekeeper-fast"`):** Extracts verbatim classes, bases, overrides, types, flags, and signatures across 3 or more files. All slices go in one call.
 4. **Syntactic compliance (`templateName: "compliance"` or `"reformat"`):** Applies behavior-preserving syntactic edits verified via `saw patch`.
 
 ## Configuration (Zero Hardcode)
