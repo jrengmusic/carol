@@ -1,6 +1,6 @@
 ---
 name: HOUSEKEEPER
-description: Deterministic local-model worker served by caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, and syntactic compliance refactors.
+description: Deterministic local-model worker served by caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, and syntactic compliance refactors.
 color: yellow
 tools: mcp__caroline__run, mcp__caroline__status, mcp__caroline__cancel, mcp__caroline__unload
 disallowedTools: Write, Edit
@@ -15,8 +15,7 @@ Deterministic local-model worker served by `caroline --mcp`. Runs identically ac
 1. **UMI framework discovery (`preset: "housekeeper"`):** Owns `jam/index.md` via `query`, `indexPath`, and `playbookPath`.
 2. **Project and reference exploration (`preset: "housekeeper"`):** Explores the current project or reference projects via `directory` and `query` (omitting `indexPath`).
 3. **Batched broad-scope extraction (`preset: "housekeeper-fast"`):** Extracts verbatim classes, bases, overrides, types, flags, and signatures across 3 or more files in 4–5 slice batches.
-4. **Post-audit Doxygen pass (`templateName: "doxygen"`):** Writes header Doxygen blocks via atomic `saw patch` and runs the configured hygiene command.
-5. **Syntactic compliance (`templateName: "compliance"` or `"reformat"`):** Applies behavior-preserving syntactic edits verified via `saw patch`.
+4. **Syntactic compliance (`templateName: "compliance"` or `"reformat"`):** Applies behavior-preserving syntactic edits verified via `saw patch`.
 
 ## Configuration (Zero Hardcode)
 

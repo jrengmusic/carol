@@ -47,7 +47,7 @@ const SAW_ROWS = [
   [['bun', 'bash'], '["find", "<pattern>", "<path>"], ["json", "<filter>", "<file>"], ["fields", "<spec>", "<path>"], ["page", "<path>"]'],
 ]
 const SAW_CALLS = new Map(SAW_ROWS.flatMap(([tools, mcp]) => tools.map((tool) => [tool, mcp])))
-export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits Doxygen and compliance patches through caroline --mcp). Report what must change.'
+export const APPLY_GATE = 'This subagent does not edit files. Only Engineer runs saw with --apply among specialist subagents (Housekeeper commits compliance patches through caroline --mcp). Report what must change.'
 export const DISPOSABLE_SCRIPT_GATE = 'A disposable script is denied (CAROL.md Destructive-Edit Discipline). saw gives this result with no script. Read what saw can do, one time: call the saw MCP tool with ["--help"], then ["<verb>", "--help"] for the verb that you need. After that, use saw from your context. Do not ask for permission to write or run a script.'
 export const SCRIPT_RUNTIME_GATE = 'This script language is denied (CAROL.md Runtime). Every script is TypeScript or JavaScript, run by bun: write a .ts file in the project. Edit an existing shell file with saw patch, replace, or lines. The Lua files of ~/.config/nvim stay open.'
 const FRAMEWORK_MANIFEST_PATTERN = /[/\\](?:jam|user_modules)[/\\]+(?:\.[/\\]+)*(?:modules|index|user-modules-info)\.md(?::\d+(?:-\d+)?)?$/

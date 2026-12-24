@@ -1,37 +1,59 @@
 ---
 name: doxygen-writer
-description: Writes doxygen blocks in C++ headers in the dedicated post-audit pass via Housekeeper (caroline --mcp templateName="doxygen") using ~/.config/caroline/templates/doxygen.md.
+description: The post-audit Doxygen pass that CONDUCTOR writes itself at the end of a sprint. Gives the content rules (why, how, when, example), the tags, the escapes, and the verification for C++ header documentation.
 ---
 
 # Doxygen Writer
 
 This skill governs the post-audit Doxygen pass.
 
-- Do not copy the style of an earlier doxygen block.
-- Do not guess. Write no rationale that a read of the code does not support.
+## Writer and timing
 
-## Contract
+- CONDUCTOR writes each block itself, with `saw`. It never gives the pass to Housekeeper, `@Engineer`, or `@Auditor`.
+- The pass runs at the end of a sprint. It runs after the audit fixes and before `/log` (CAROL.md Code Hygiene).
 
-- **Writer:** Housekeeper (`caroline --mcp`, `templateName: "doxygen"`, `preset: "doxygen"`), invoked by CONDUCTOR with one header per call (`targetFiles: ["Source/Foo.h"]`) and `hygieneCommand: "ninja doxygen"`. Formatting layout and escape rules live in `~/.config/caroline/templates/doxygen.md` (zero hardcode).
-- **Small-Slice Loop & Patience:** Run one header per call in a loop, wait for each run to finish, and validate before moving to the next header. Never batch many headers into one call. Never bypass Housekeeper to `@Engineer` or `@Auditor` because a run takes time or needs a second pass.
-- **Validator & 1–2 Line Fix Authority:** CONDUCTOR reads every generated block against the header and `.cpp` implementation before accepting the pass. When a generated block has a 1–2 line prose inaccuracy, CONDUCTOR fixes those 1–2 lines directly via `saw` (dry-run → `--apply --expect N`). For missing blocks or major omissions, narrow the slice and re-run Housekeeper; if the pipeline itself breaks, fix `caroline` or `~/.config/caroline/templates/doxygen.md`.
-- **Timing:** CAROL.md Code Hygiene (post-audit pass only).
-- **Content:** CODING.md COMMENTS. The code is the source of truth. A block never excuses a contract violation — fix the code, not the prose.
+## Quality
 
-## Tags & Mechanics
+- Be thorough and comprehensive. Document each declaration in each audited header.
+- Write prose that is equal to the JUCE documentation or better.
+- Never write what the code does. The code must explain itself. Delete a sentence that a reader gets from the declaration.
+- Document the rationale:
+  - **Why:** the problem that the symbol solves, and the constraint that gives it this shape.
+  - **How:** the order of calls, ownership, lifetime, threads, and preconditions.
+  - **When:** the case that needs the symbol, the case that does not, and the sibling to use then.
+- Give an example. Each class, and each function with a call order that is not obvious, has a `@code{.cpp}` block. The example uses the real API.
+- Content: CODING.md COMMENTS. The code is the source of truth. A block never excuses a contract violation: fix the code, not the prose.
+- Do not guess. Write no rationale that a read does not support.
 
-- `@brief`: one sentence — why the symbol exists.
-- Body: domain/implementation rationale only when `@brief` does not cover it.
-- `@param`: exact match to the C++ signature parameter names.
-- `@return`: what the caller receives.
-- **Zero warnings:** `hygieneCommand` (`ninja doxygen`) must finish with zero warnings/errors.
-- **Header only:** Document in `.h` only (`headerOnly: true` in `templates/doxygen.md`).
-- **Escape markup:** Handled deterministically by `## escapes` in `~/.config/caroline/templates/doxygen.md` (`\<`, `\>`, `\\x1b`, `@code`/`@endcode`).
+## Established pattern
+
+Read these blocks before you write. They are in `~/Documents/Poems/dev/jam/`.
+
+| File | Shows |
+| :--- | :--- |
+| `jam_data_structures/model/jam_Model.h` (class block) | Why the class exists, when to use it, an example with threads. |
+| `jam_core/containers/jam_StateExchange.h` (class block) | Mechanism rationale, concurrency invariants, an example. |
+| `jam_core/text/jam_String.h` (class block) | When to use a sibling type, preconditions, an example. |
+
+A one-line block that only repeats its declaration is not the pattern. Replace such a block in an audited header.
+
+## Tags and mechanics
+
+- `@brief`: one sentence. It says why the symbol exists.
+- Body: the why, how, and when.
+- `@param`: the exact signature name. Give the contract that the type cannot give: unit, range, ownership, lifetime.
+- `@return`: what the caller can rely on, and in which condition.
+- `@pre`, `@see`: the precondition, and the sibling.
+- **Header only:** document in `.h` only.
+- **Escapes** outside `@code`: `\<`, `\>`, `\\x1b`.
 - **No `@copydoc` to external targets.**
+- **Zero warnings:** `ninja doxygen` finishes with no warning and no error.
 
-## Delivery
+## Procedure
 
-1. For each audited header, invoke `mcp__caroline__run` with `templateName: "doxygen"`, `targetFiles: ["<header>"]`, `ledgerPath`, `applyPatch: true`, and `hygieneCommand: "ninja doxygen"`.
-2. Read every generated block against the header and `.cpp`, fix any 1–2 line prose inaccuracies directly via `saw`, and confirm zero Doxygen warnings.
-3. Call `mcp__caroline__unload` when the pass completes.
-4. Report the changed headers in chat; do not repeat the blocks in chat.
+1. List the audited headers.
+2. For one header, read the header, its `.cpp`, and the call sites (`ling` `findReferences`).
+3. Write the blocks of that header.
+4. Do steps 2 and 3 for each next header.
+5. Run `ninja doxygen`. Fix each warning. Run it again until it is clean.
+6. Report the changed headers in chat. Do not repeat the blocks in chat.

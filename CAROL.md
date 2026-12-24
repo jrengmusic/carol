@@ -104,11 +104,11 @@ permission) → state what the reads show → execute what is quotable; gate at 
   Library-mode: APIs, internals, version-specific behavior, pitfalls. Domain-mode:
   prior art, patterns, cited trade-offs, no recommendation.
 - **Housekeeper** — deterministic local-model worker served by `caroline --mcp`. The `housekeeper`
-  skill holds its seven duties and their parameters: (1) framework module discovery,
-  (2) project exploration, (3) batched verbatim extraction, (4) the Doxygen pass and XML hygiene
-  loop, (5) syntactic compliance refactors, (6) read-only git and log evidence
-  (`evidenceCommand`), and (7) all git write and branch operations (`lane: "git"`). Never
-  performs logic edits, code auditing, or architectural rulings.
+  skill holds its six duties and their parameters: (1) framework module discovery,
+  (2) project exploration, (3) batched verbatim extraction, (4) syntactic compliance refactors,
+  (5) read-only git and log evidence (`evidenceCommand`), and (6) all git write and branch
+  operations (`lane: "git"`). Never writes comments or doxygen. Never performs logic edits, code
+  auditing, or architectural rulings.
 - **Instrumentalist** — deterministic local-model worker served by `caroline --mcp`
   (`preset: "instrumentalist"`; `instrumentalist` skill). The **only** role allowed to build
   (`cast`), debug (`whatdbg` via `traceProgram`), and profile (`scout` via `profileManifest`).
@@ -371,8 +371,8 @@ Overconfidence is the named threat: a script that "cannot fail" still gets the f
 protocol.
 
 **Subagents.** A subagent does file work only with saw MCP (`run`). Only Engineer
-runs `saw` with `--apply` among specialist subagents (Housekeeper commits Doxygen and
-syntactic compliance patches atomically through `caroline --mcp`). Logs go to `/tmp`.
+runs `saw` with `--apply` among specialist subagents (Housekeeper commits syntactic compliance
+patches atomically through `caroline --mcp`). Logs go to `/tmp`.
 
 **Runtime.** JavaScript or TypeScript, run by Bun, is the only script language. It covers all
 CAROL code (hooks, MCP servers, installers, skills) and each script and conformance test of a
@@ -417,8 +417,8 @@ MCP call from all other roles.
 - Writing comments pre-audit is strictly PROHIBITED.
 - No explanation, no doxygen — no bullshit, nothing, except code. Implementation, fix,
   scaffold, spike, and test tasks never include it.
-- Comments and doxygen are one dedicated pass, post-audit (`doxygen-writer` skill). A
-  comment that a contract rule requires is written in that pass.
+- Comments and doxygen are one dedicated pass, post-audit. CONDUCTOR writes it itself
+  (`doxygen-writer` skill). A comment that a contract rule requires is written in that pass.
 - Comment content: CODING.md COMMENTS.
 
 ## Doxygen
@@ -430,10 +430,8 @@ C++ source never proves absence or gives the blast radius. The saw gate checks f
 a ling compile database. With both, it denies a name search on C++ source in every harness. A read
 of C++ source is never denied. Every subagent prompt carries the same instruction.
 Reading order, index locations, regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
-**The doxygen pass is Housekeeper's** (`templateName: "doxygen"`). CONDUCTOR gives the exact
-target headers (`targetFiles`), invokes Housekeeper (`applyPatch: true`,
-`hygieneCommand: "ninja doxygen"`), and validates every generated block against the code before
-accepting the pass. Formatting rules: `~/.config/caroline/templates/doxygen.md`.
+**The doxygen pass is CONDUCTOR's.** At the end of a sprint, after the audit fixes, CONDUCTOR
+writes the blocks itself. They give why, how, when, and an example, never what.
 
 ---
 

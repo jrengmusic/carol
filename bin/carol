@@ -496,7 +496,7 @@ cmd_help() {
     echo -e "${MAGENTA}Secondary Agents:${NC}"
     echo -e "  ${CYAN}Engineer${NC}      Code implementation (BLESSED-compliant, flags pre-existing violations)"
     echo -e "  ${CYAN}Auditor${NC}       QA/QC validation"
-    echo -e "  ${CYAN}Housekeeper${NC}   Local UMI, Doxygen, and syntactic compliance (caroline --mcp)"
+    echo -e "  ${CYAN}Housekeeper${NC}   Local UMI and syntactic compliance (caroline --mcp)"
     echo -e "  ${CYAN}Instrumentalist${NC} Local build, debug, profile, and read-only evidence (caroline --mcp)"
     echo -e "${MAGENTA}Slash Commands:${NC}"
     echo -e "  ${YELLOW}/conductor${NC}   Activate CONDUCTOR (default on init)"

@@ -1,6 +1,6 @@
 ---
 name: housekeeper
-description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, post-audit Doxygen, syntactic compliance refactors, read-only git/log evidence, and all git operations.
+description: Deterministic local-model worker via caroline --mcp (configured in ~/.config/caroline/models.md and presets.md) for UMI discovery, project exploration, batched broad-scope verbatim extraction, syntactic compliance refactors, read-only git/log evidence, and all git operations.
 ---
 
 # Housekeeper Protocol (`caroline --mcp`)
@@ -15,8 +15,8 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
 2. **Slice small:** Give each slice one concern or one file (`<= 2,500` prompt tokens). Run sequential batches until you cover the full scope.
 3. **Never one-shot broad scope:** Keep each `query` to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Hooks deny broad queries.
 4. **Never bypass after a timeout:** If a call times out, check `caroline` `status`, narrow the query or slice, and loop. Never replace discovery with direct reads of `jam/modules.md`, `jam/index.md`, or raw headers. Hooks deny direct manifest reads by every role except CONDUCTOR. Hooks block `PLAN-*.md` writes until Housekeeper discovery succeeds.
-5. **Respect the reliability boundary:** Use Housekeeper for closed-enum routing, verbatim extraction, and mechanical Doxygen. Never use Housekeeper for code auditing or violation hunting.
-6. **Repair at the right layer:** Wait for each batch to finish. Fix 1–2 line Doxygen prose slips directly via `saw`. Fix pipeline failures in `caroline` or its template.
+5. **Respect the reliability boundary:** Use Housekeeper for closed-enum routing and verbatim extraction. Never use Housekeeper for comments, doxygen, code auditing, or violation hunting.
+6. **Repair at the right layer:** Wait for each batch to finish. Fix pipeline failures in `caroline` or its template.
 
 ## Duties and Presets
 
@@ -35,19 +35,15 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
    - Batch **4–5 slices per `run` call** (~80–110s each). Hooks deny `slices.length > 6` and deny `preset: "housekeeper"` on multi-slice calls.
    - Run batches back-to-back until every file in scope is extracted. Read exact `file:line` targets via `saw excerpt` only when designing or validating edits.
 
-4. **Post-Audit Doxygen Pass (`templateName: "doxygen"`):**
-   - Pass `directory`, `templateName: "doxygen"`, `targetFiles: ["Source/Foo.h"]` (one header per call), `ledgerPath: "/tmp/doxygen-ledger.md"`, `applyPatch: true`, and optional `hygieneCommand: "ninja doxygen"`.
-   - Validate every generated block against the header and implementation.
-
-5. **Syntactic Compliance (`templateName: "compliance"` or `"reformat"`):**
+4. **Syntactic Compliance (`templateName: "compliance"` or `"reformat"`):**
    - Pass `directory`, `templateName`, `targetFiles` (one file per call), `ledgerPath`, and `applyPatch: false` (dry-run) or `true`.
    - Use for mechanical syntax formatting only, never for semantic or audit checks.
 
-6. **Read-Only Git and Log Evidence (`evidenceCommand`):**
+5. **Read-Only Git and Log Evidence (`evidenceCommand`):**
    - Pass `directory`, `evidenceCommand` (`git-status`, `git-log`, `git-show`, `git-diff`, or `log-check`), optional `evidenceArgs` / `evidencePath` / `evidencePattern`, and `reportPath`.
    - Deterministic C++ parsers compute exact counts, redact `Author:`, attach `--stat` caveats, and write verbatim evidence.
 
-7. **Git Operations (`lane: "git"`):**
+6. **Git Operations (`lane: "git"`):**
    - Pass `directory`, `lane: "git"`, and `fields` (`operation`, plus `message`, `remote`, `paths`, `edits`, `expect`, or `args`).
    - Supported operations (`~/.config/caroline/lanes/git.md`): `commit-push`, `commit`, `amend`, `push`, `pull`, `force-push-lease`, `rm-cached`, `blame`, `checkout`, `switch`, `reset`, `stash`, `clean`, `branch-delete`, `restore`, `revert`, and `gitignore`.
    - Shell git is denied. MACHINIST runs `lane: "git"` freely. CONDUCTOR and ORACLE require ARCHITECT's explicit instruction in a prompt of the session. Specialist subagents cannot run git.

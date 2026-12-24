@@ -22,7 +22,7 @@ const PRIMARY_FILES = [
 ];
 
 const SPECIALIST_FILES = [
-  { role: 'Engineer', duty: 'implementation, fixes, code edits, and post-audit Doxygen slices', src: 'agents/engineer.md', dst: 'specialists/engineer.md' },
+  { role: 'Engineer', duty: 'implementation, fixes, and code edits', src: 'agents/engineer.md', dst: 'specialists/engineer.md' },
   { role: 'Auditor', duty: 'pre-plan Goldfish review of PLAN-*.md during /goplan (1 fresh worker) and post-code QA/QC audit in narrow slices (6 files or fewer, max 3 concurrent)', src: 'agents/auditor.md', dst: 'specialists/auditor.md' },
   { role: 'Librarian', duty: 'library and domain research', src: 'agents/librarian.md', dst: 'specialists/librarian.md' }
 ];
@@ -149,7 +149,7 @@ Subagents run in the cloud through the host subagent tool (Claude: \`Agent\`; Ge
 
 ${specialistLines}
 
-**CONDUCTOR is strictly read-only for project source code.** Never author, edit, or refactor project source code in the primary thread (except trivial 1–2 line fixes per \`conductor.md\`). Delegate every implementation, bug fix, refactor, and post-audit Doxygen slice to \`@Engineer\`.
+**CONDUCTOR is strictly read-only for project source code.** Never author, edit, or refactor project source code in the primary thread (except trivial 1–2 line fixes per \`conductor.md\`). Delegate every implementation, bug fix, and refactor to \`@Engineer\`. CONDUCTOR writes the post-audit doxygen blocks itself.
 
 Follow these rules on every subagent call:
 
@@ -182,12 +182,12 @@ ${contractLines}
 
 - All primaries use \`saw_read\` for file search, reads, excerpts, JSON, counts, sorts, and diffs (including \`jam/index.md\` and Doxygen XML).
 - Never write a disposable script, and never call another tool, for a result that \`saw\` gives. Amplifier denies a script in a temporary folder: the write and the run.
-- \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly.
+- \`saw_run\` edits (always dry-run first before \`--apply --expect N\`): **MACHINIST** edits framework and config files directly; **ORACLE** edits its own documents only (\`RFC*.md\`, \`SPEC.md\`, \`PLAN-*.md\`, \`ADVERSARY-*.md\`); **CONDUCTOR** edits project docs only (\`PLAN-*.md\`, \`SPEC.md\`, \`ARCHITECTURE.md\`, \`SPRINT-LOG.md\`, \`ADVERSARY-*.md\`, \`RFC*.md\`) and lands verbatim \`@Engineer\` patches when \`@Engineer\` lacks MCP access. CONDUCTOR never authors project source code directly, except the post-audit doxygen blocks.
 - The primary uses \`ling_*\` for C++ AST navigation before text search (\`references/skills/doxygen-protocol.md\`).
 - The primary calls \`whatdbg_*\` for native debugging (\`references/skills/trace.md\`) and \`scout_run\` for profiling (\`references/skills/profile.md\`) directly over Amplifier MCP.
 - The primary uses \`bash_run\` for \`cast\` builds, tests, \`ninja doxygen\`, read-only \`git\` (\`status\`, \`log\`, \`diff\`, \`show\`), and instructed mutating \`git\`. \`CAROL.md\` Git rules govern.
 - \`CAROL.md\` Build governs every build. A build never validates code. A build is complete only when it is clean: no error and no warning. A sprint builds and tests only its own project. \`scout\` profile builds and \`whatdbg\` debug builds run iteratively with no grant. The words \`build permission granted\` open iterative \`cast\` builds until the session ends. Without that grant, final verification (\`cast\`) has two builds per sprint: one before post-code \`@Auditor\` and one after it.
-- Never write comments or doxygen pre-audit. Run the post-audit doxygen pass via \`@Engineer\` on cloud in narrow header slices (\`references/skills/doxygen-writer.md\`), validate every block against the code, and verify with \`ninja doxygen\` via \`bash_run\`.
+- Never write comments or doxygen pre-audit. CONDUCTOR writes the post-audit doxygen blocks itself (\`references/skills/doxygen-writer.md\`) and verifies with \`ninja doxygen\` via \`bash_run\`.
 `;
 }
 
