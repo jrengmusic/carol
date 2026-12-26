@@ -25,6 +25,9 @@ const SCRIPT_EXTENSION_PATTERN = /\.(?:[cm]?js|ts|py|lua|sh|bash|zsh|rb|pl)$/i
 const FOREIGN_SCRIPT_EXTENSION_PATTERN = /\.(?:py|lua|sh|bash|zsh|rb|pl)$/i
 const NVIM_LUA_PATTERN = /[\\/]\.config[\\/]nvim[\\/].*\.lua$/i
 const RUNNER_PATTERN = new RegExp(COMMAND_HEAD + '(?:' + RUNNER_TOOLS.join('|') + ')\\s+([^;&|\\n]*)', 'g')
+const TOOL_GLOB_PATTERN = /(?:^|[\s;&|(={}])(?:[^\s;&|()]*\/)?bin\/([^\s;&|()\/]*(?:[*?]|\[[^\]\s]+\])[^\s;&|()\/]*)/g
+const GLOB_TOKEN_PATTERN = /\[[^\]]+\]|[^A-Za-z0-9]/g
+const GLOB_TOKENS = new Map([['*', '.*'], ['?', '.']])
 
 const APPLY_AGENT = 'engineer'
 const DENIAL_EXIT = 2
@@ -144,9 +147,16 @@ export function isApplyAgent(agentType) {
   return String(agentType ?? '').toLowerCase() === APPLY_AGENT
 }
 
+function getGlobTool(unquoted, tools) {
+  const globs = [...unquoted.matchAll(TOOL_GLOB_PATTERN)].map((match) => match[1]).filter((glob) => /[A-Za-z]/.test(glob))
+  const patterns = globs.map((glob) => new RegExp('^' + glob.replace(GLOB_TOKEN_PATTERN, (token) => GLOB_TOKENS.get(token) ?? (token.length > 1 ? token.replace('[!', '[^') : '\\' + token)) + '$'))
+  return tools.find((tool) => patterns.some((pattern) => pattern.test(tool)))
+}
+
 function getDeniedTool(unquoted, isSubagent, canApply = false) {
   const masked = unquoted.replace(TAIL_FOLLOW_PATTERN, ' ')
-  return (isSubagent && !canApply ? SUBAGENT_PATTERN : SESSION_PATTERN).exec(masked)?.[1]
+  const isRestricted = isSubagent && !canApply
+  return (isRestricted ? SUBAGENT_PATTERN : SESSION_PATTERN).exec(masked)?.[1] ?? getGlobTool(unquoted, isRestricted ? SUBAGENT_TOOLS : SESSION_TOOLS)
 }
 
 export function getToolDenial(tool, mcpToolName) {

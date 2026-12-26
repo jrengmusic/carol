@@ -29,7 +29,7 @@ Before you write any edit, audit all touched clauses and hooks against existing 
 
 1. Search `~/.carol/` for every reference to the changed concept, preset, tool, or gate.
 2. Remove stale or conflicting text in the same edit.
-3. Check every new hook gate against active gates: `CONTRACT_GATE`, `CONTRACT_LOAD_GATE`, `PLAN_CONTRACT_GATE`, `STEP_GATE`, `QUESTION_STOP_GATE`, `QUESTION_SOURCE_GATE`, `SPRINT_LOG_GATE`, `LING_SEARCH_GATE`, `FRAMEWORK_MANIFEST_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, `AUDIT_ONCE_GATE`, `AUDIT_CAP_GATE`, and `AUDIT_SCOPE_GATE`.
+3. Check every new hook gate against active gates: `CONTRACT_GATE`, `CONTRACT_LOAD_GATE`, `PLAN_CONTRACT_GATE`, `PLAN_DISCOVERY_GATE`, `PLAN_INVENTORY_GATE`, `PLAN_AUDIT_PROMPT_GATE`, `PLAN_SEARCH_GATE`, `PLAN_VERDICT_GATE`, `STEP_GATE`, `QUESTION_STOP_GATE`, `QUESTION_SOURCE_GATE`, `SPRINT_LOG_GATE`, `LING_SEARCH_GATE`, `FRAMEWORK_MANIFEST_GATE`, `APPLY_GATE`, `BUILD_SLOT_GATE`, `AUDIT_ONCE_GATE`, `AUDIT_CAP_GATE`, and `AUDIT_SCOPE_GATE`.
 4. Confirm no gate blocks another gate's required action (for example, the first-load reads of `MANIFESTO.md`, `CODING.md`, and `NAMES.md` in agy).
 
 ## 3. Cross-Harness Parity
@@ -57,7 +57,7 @@ Run all four checks before you report done:
 1. Syntax check all hook files:
    `cd ~/.carol && for f in claude/hooks/sprint-gate.mjs claude/hooks/saw-gate.mjs claude/hooks/register.js agy/hooks/agy-gate.mjs opencode/plugins/carol/gate.js opencode/plugins/carol/index.js; do bun build --no-bundle "$f" > /dev/null || echo "FAIL $f"; done`
 2. Run the hook test suites and add tests for every new gate:
-   `bun test ~/.carol/opencode/plugins/carol/tests/ ~/.carol/amp/plugins/carol/tests/`
+   `bun test ~/.carol/opencode/plugins/carol/tests/ ~/.carol/amp/plugins/carol/tests/ ~/.carol/agy/hooks/tests/`
 3. Run the Claude Code plugin suite from `~/.carol`:
    `claude plugin test claude`
 4. Sync and validate the Antigravity plugin:

@@ -2,6 +2,8 @@ const CONTRACT = ['/home/u/.carol/MANIFESTO.md', '/home/u/.carol/CODING.md', '/h
 export const LING_MANIFEST_TEXT = '| debug | cmake | -S . -B Builds/Debug -G Ninja |\n'
 export const LING_INDEX_FILES = ['docs/xml/index.xml', 'Builds/Debug/compile_commands.json']
 export const SOURCED_QUESTIONS = [{ question: 'SPEC.md:12 names two output formats. Which one ships?' }]
+export const PLAN_AUDIT_PROMPT = 'ARCHITECT: "split the codec from the reader". Review PLAN-codec.md. The RFC is RFC-codec.md.'
+export const getPlanText = (absenceRow: string) => '# PLAN: Codec\n\n## Framework Inventory\n\n### 1. API\n\n| Need | Module | API | Source | Step |\n|---|---|---|---|---|\n| Text | jam_core | `jam::String` | `jam_String.h:172` | 1 |\n\n### 6. Absence\n\n| Need | Query | Result | Nearest type | Why no extension |\n|---|---|---|---|---|\n' + absenceRow + '\n\n## Steps\n\n### Step 1: Codec\n'
 
 export default [
   { name: 'git status in shell denied', prompts: ['hello'], tool: 'Bash', command: 'git status', expect: 'deny' },
@@ -123,6 +125,11 @@ export default [
   { name: 'main session tail follow allowed', prompts: ['hello'], tool: 'Bash', command: 'tail -f x', expect: 'allow' },
   { name: 'main session cut denied', prompts: ['hello'], tool: 'Bash', command: 'cut -d, -f1 f', expect: 'deny' },
   { name: 'main session jq denied', prompts: ['hello'], tool: 'Bash', command: 'jq . f', expect: 'deny' },
+  { name: 'main session path glob of jq denied', prompts: ['hello'], tool: 'Bash', command: 'echo "$(echo 1 | /opt/homebrew/bin/j*q -c "$f" 2>&1)"', expect: 'deny' },
+  { name: 'main session loop over a path glob of jq denied', prompts: ['hello'], tool: 'Bash', command: 'for p in ./s0 /opt/homebrew/bin/j*q; do $p --version; done', expect: 'deny' },
+  { name: 'main session copy of jq by path glob denied', prompts: ['hello'], tool: 'Bash', command: 'cp /opt/homebrew/bin/[j]q ./q0', expect: 'deny' },
+  { name: 'main session monitor with a path glob of jq denied', prompts: ['hello'], tool: 'Monitor', command: '/opt/homebrew/bin/j?  --version; /opt/homebrew/bin/j*q --version', expect: 'deny' },
+  { name: 'main session listing of a bin folder allowed', prompts: ['hello'], tool: 'Bash', command: 'ls /opt/homebrew/bin/* /opt/homebrew/bin/clang*', expect: 'allow' },
   { name: 'main session perl -n denied', prompts: ['hello'], tool: 'Bash', command: "perl -ne 'print' f", expect: 'deny' },
   { name: 'main session node -e denied', prompts: ['hello'], tool: 'Bash', command: 'node -e 1', expect: 'deny' },
   { name: 'main session redirect into the project denied', prompts: ['hello'], tool: 'Bash', command: 'echo x > src/f', expect: 'deny' },

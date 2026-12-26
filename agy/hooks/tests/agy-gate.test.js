@@ -1,0 +1,88 @@
+import { Database } from 'bun:sqlite'
+import { expect, test } from 'bun:test'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { PLAN_AUDIT_PROMPT, getPlanText } from '../../../claude/hooks/tests/cases.ts'
+
+const GATE = path.join(import.meta.dir, '..', 'agy-gate.mjs')
+const ROOT = 'root'
+const CHILD = 'child'
+const DENY = 'deny'
+const ALLOW = 'allow'
+const CONTINUE = 'continue'
+const CONTRACT = ['MANIFESTO.md', 'CODING.md', 'NAMES.md'].map((file) => '/h/.carol/' + file)
+
+function makeAgy() {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'carol-agy-'))
+  const work = mkdtempSync(path.join(os.tmpdir(), 'carol-agy-work-'))
+  writeFileSync(path.join(work, 'modules.md'), '# modules\n')
+  const db = new Database(path.join(root, 'conversation_summaries.db'))
+  db.exec('CREATE TABLE conversation_summaries (conversation_id TEXT, agent_name TEXT, parent_conversation_id TEXT, nesting_depth INTEGER, not_fully_idle INTEGER, last_modified_time TEXT, killed INTEGER)')
+  db.exec("INSERT INTO conversation_summaries VALUES ('" + CHILD + "', 'auditor', '" + ROOT + "', 1, 1, '', 0)")
+  db.close()
+  const { CAROL_WORKER_ROLE, ...environment } = process.env
+
+  function runHook(conversationId, hookEventName, fields) {
+    const payload = { conversationId, hookEventName, cwd: work, artifactDirectoryPath: path.join(root, 'brain', conversationId), ...fields }
+    const { stdout } = Bun.spawnSync(['bun', GATE], { stdin: Buffer.from(JSON.stringify(payload)), env: { ...environment, CAROL_ROOT: root, CAROL_ROLE: 'CONDUCTOR' } })
+    return JSON.parse(stdout.toString())
+  }
+
+  return {
+    work,
+    prompt: (lastUserInput) => runHook(ROOT, 'PreInvocation', { lastUserInput }),
+    callTool: (conversationId, name, args) => runHook(conversationId, 'PreToolUse', { toolCall: { name, args } }).decision,
+    finishTool: (conversationId, name, args) => runHook(conversationId, 'PostToolUse', { toolCall: { name, args } }),
+    stop(conversationId, content) {
+      const transcriptPath = path.join(root, 'transcript.jsonl')
+      writeFileSync(transcriptPath, JSON.stringify({ type: 'PLANNER_RESPONSE', content }) + '\n')
+      return runHook(conversationId, 'Stop', { terminationReason: 'NO_TOOL_CALL', transcriptPath }).decision
+    },
+    getMcp: (server, input) => ({ ServerName: server, ToolName: 'run', Arguments: { directory: work, ...input } }),
+  }
+}
+
+test('/goplan opens one pre-plan Auditor whose prompt quotes ARCHITECT, and a second /goplan opens one more', () => {
+  const agy = makeAgy()
+  const callAuditor = (Prompt) => agy.callTool(ROOT, 'invoke_subagent', { TypeName: 'auditor', Prompt })
+  agy.prompt('/goplan')
+  expect(callAuditor('Review PLAN-codec.md')).toBe(DENY)
+  expect(callAuditor(PLAN_AUDIT_PROMPT)).toBe(ALLOW)
+  expect(callAuditor(PLAN_AUDIT_PROMPT)).toBe(DENY)
+  agy.prompt('/goplan update the plan')
+  expect(callAuditor(PLAN_AUDIT_PROMPT)).toBe(ALLOW)
+  agy.prompt('/go')
+  expect(callAuditor(PLAN_AUDIT_PROMPT)).toBe(DENY)
+})
+
+test('a PLAN write needs an Inventory whose Absence rows name the nearest type and a cited reason', () => {
+  const agy = makeAgy()
+  const callWrite = (row) => agy.callTool(ROOT, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['write', 'PLAN-codec.md', '--apply', '--expect', '1'], stdin: getPlanText(row) }))
+  agy.prompt('/goplan')
+  CONTRACT.forEach((Path) => agy.finishTool(ROOT, 'read_file', { Path }))
+  agy.finishTool(ROOT, 'call_mcp_tool', agy.getMcp('caroline', { query: 'UTF-8 codec API' }))
+  expect(callWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | it does not serve |')).toBe(DENY)
+  expect(callWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | "No object outlives its owner" |')).toBe(ALLOW)
+})
+
+test('the pre-plan Auditor searches before it opens the PLAN, and its brief gives row verdicts', () => {
+  const agy = makeAgy()
+  const readPlan = () => agy.callTool(CHILD, 'read_file', { Path: path.join(agy.work, 'PLAN-codec.md') })
+  const excerptPlan = () => agy.callTool(CHILD, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['excerpt', 'PLAN-codec.md:1-20'] }))
+  agy.prompt('/goplan')
+  expect(readPlan()).toBe(DENY)
+  expect(excerptPlan()).toBe(DENY)
+  agy.finishTool(CHILD, 'call_mcp_tool', agy.getMcp('caroline', { query: 'UTF-8 codec API' }))
+  expect(readPlan()).toBe(ALLOW)
+  expect(excerptPlan()).toBe(ALLOW)
+  expect(agy.stop(CHILD, 'BRIEF:\n- Status: PASS')).toBe(CONTINUE)
+  expect(agy.stop(CHILD, 'BRIEF:\n- Inventory: 1.1 confirmed (jam_String.h:172)')).toBeUndefined()
+})
+
+test('the PreToolUse matcher names each tool that the gate handles', async () => {
+  const hooks = await Bun.file(path.join(import.meta.dir, '..', '..', 'hooks.json')).json()
+  const { matcher } = hooks['carol-protocol-gates'].PreToolUse[0]
+  const tools = ['run_command', 'write_file', 'edit_file', 'grep_search', 'read_file', 'ask_question', 'invoke_subagent', 'call_mcp_tool']
+  expect(tools.filter((tool) => !matcher.split('|').includes(tool))).toEqual([])
+})

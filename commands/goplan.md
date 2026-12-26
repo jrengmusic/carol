@@ -11,7 +11,7 @@ description: Produce BLESSED-compliant incremental execution plan (consumes RFC.
 1. Load the `plan-writer` skill. Follow its steps 1 to 4 exactly (RFC, CONTRACT validation against `MANIFESTO.md`, `CODING.md`, and `NAMES.md` in your context, SPEC.md, Housekeeper UMI/project shortlist + CONDUCTOR `ling`/`saw` 6-layer Inventory).
 2. **Enter plan mode** — invoke `EnterPlanMode` before writing.
 3. Follow `plan-writer` step 5 exactly: write `PLAN-[objective].md` at the project root in the skill's format. Validate 100% Design by Contract adherence against CONTRACT in your context (hooks deny `ExitPlanMode`, plan writes, and plan presentation one time each, with the contract gate).
-4. **Pre-plan Goldfish Audit:** writing `PLAN-[objective].md` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.
+4. **Pre-plan Goldfish Audit:** `/goplan` unlocks 1 fresh `@Auditor` (does not consume post-code audit or build slots). Invoke `@Auditor` to review `PLAN-[objective].md` (Comprehension, Codebase/Inventory Fit via Housekeeper + `ling`, Contract & Extend/Extract vs Absence challenge, Zoom Out). Resolve validated findings in `PLAN-[objective].md`.
 5. **Present the plan** to ARCHITECT for approval — do not begin execution. ARCHITECT can run `/adversary plan` before approval (`adversary-writer` skill). At approval, delete any harness plan file and any plan-mode `ADVERSARY-*.md` (delegate `rm` to @Engineer). The plan at the project root is the plan.
 
 ### Execution (CONDUCTOR)

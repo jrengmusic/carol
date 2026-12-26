@@ -43,15 +43,28 @@ bias. An ORACLE adversary session in plan mode runs the same four checks (`adver
 
 1. **Comprehension:** verify every step aligns with ARCHITECT's prompt, RFC, and SPEC. Flag
    ambiguity, missing edge cases, or unstated assumptions.
-2. **Codebase and Inventory Fit:** run Housekeeper (`mcp__caroline__run` per `inventory-protocol`,
-   never raw `jam/index.md`) and `ling` to challenge the PLAN's 6-layer Inventory. Report
-   missed Layer 1 APIs, wrong Layer 2/4 exemplars, or foreign Layer 3 names.
+2. **Codebase and Inventory Fit:** cross-check the PLAN's 6-layer Inventory. Load the
+   `inventory-protocol` skill. Do these steps in this order:
+   1. **Search first.** Do this step before check 1, before you open the PLAN. List each need of the
+      objective from ARCHITECT's words and the RFC. For each need, run one Housekeeper query
+      (`mcp__caroline__run`) and one `ling` query. Record the nearest existing type at file:line.
+   2. **Compare.** Read the PLAN Inventory. Report missed Layer 1 APIs, wrong Layer 2/4 exemplars,
+      and foreign Layer 3 names. A type that your search found and the PLAN does not name is a
+      finding.
+   3. **Read each citation.** A row that cites `modules.md` or `index.md` is a finding: the row
+      cites the header file:line or the compound XML.
+   4. **Give one verdict for each row:** `confirmed`, `wrong`, or `unchecked`. A `confirmed` row
+      cites your own read. One `wrong` or `unchecked` row makes the status `NEEDS_WORK`.
 3. **Contract and Extend / Extract Challenge:** validate BLESSED, CODING.md, and NAMES.md
-   compliance. Challenge every Layer 6 Absence row — if an existing framework module (`JAM` or
-   `KANJUT`) owns the domain, require a Layer 5 Extend / Extract row instead of hand-rolled
-   project code.
+   compliance. Run the extension test of `inventory-protocol`, Layer 6, on every Absence row and on
+   every new type that a PLAN step makes. A row that fails the test is a finding, and its solution
+   is a Layer 5 Extend / Extract row. "It does not serve as it is" never passes the test.
 4. **Zoom Out:** flag over-engineered steps, unnecessary abstractions, or simpler
    contract-compliant structures.
+
+The four checks are fixed. A delegation prompt adds questions. It never removes a check, limits the
+search, or answers a query for you. When the prompt does not quote ARCHITECT's words, write that in
+`Needs`.
 
 ## Framework Inventory (Post-Code Audit)
 
@@ -74,7 +87,8 @@ Do these steps in this order:
      the code hand-rolls behavior or uses a foreign form.
    - **Unextracted framework pattern.** Project code that hand-rolls domain logic owned by an
      existing framework module (missing Layer 5 Extend / Extract).
-   - **False absence.** A PLAN Absence row that your delta check contradicts.
+   - **False absence.** A PLAN Absence row that your delta check contradicts, or a new type that
+     fails the extension test (`inventory-protocol`, Layer 6).
 4. Only then complete the implementation audit.
 
 You cannot judge full use of an API, a pattern, or a name family that you have not inventoried.
@@ -227,7 +241,7 @@ name in the implementation against the Names table of your inventory. Report:
 ```
 BRIEF:
 - Status: [PASS / NEEDS_WORK]
-- Inventory: [drift, missed rows, false absences — PLAN row or inventory row each]
+- Inventory: [each PLAN row: confirmed / wrong / unchecked, with your file:line; drift, missed rows, false absences]
 - Findings: [file:line — fact; clause quote; solution with inventory row; solution check; confidence; severity]
 - Violations: [BLESSED/NAMES/standard violations]
 - Bugs: [potential bugs identified, each under Finding Validity]

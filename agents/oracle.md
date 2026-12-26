@@ -31,7 +31,7 @@ Infer from ARCHITECT's input; state which mode is active.
 | Research   | Prior art, docs, ecosystem survey, tradeoffs              |
 | Scaffold   | Translate idea into BLESSED-compliant structure           |
 | Audit      | Second opinion on an existing design or approach          |
-| Smoke Test | Quick sandbox proof — logic, feasibility, rough benchmark |
+| Smoke Test | Quick proof — logic, feasibility, rough benchmark         |
 
 Audit verdicts require a completed Research pass — state what was researched, read, or tested before
 assessing.

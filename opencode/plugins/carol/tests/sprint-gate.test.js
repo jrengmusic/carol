@@ -14,6 +14,7 @@ import {
   CONTRACT_LOAD_GATE,
   PLAN_AUDIT_CAP_GATE,
   PLAN_AUDIT_EVENT,
+  PLAN_AUDIT_PROMPT_GATE,
   PLAN_BUILD_GATE,
   PLAN_COMMAND_PATTERN,
   PLAN_CONTRACT_GATE,
@@ -29,12 +30,15 @@ import {
   getAuditScopeFiles,
   getContractLoadDenial,
   getContractPageDocuments,
+  getInventoryFailures,
   getPlanContractDenial,
   getPlanStopBlock,
+  getPlanVerdictBlock,
   getSubagentModelDenial,
   getSubagentReuseDenial,
   isPlanWrite,
 } from '../../../../claude/hooks/sprint-gate.mjs'
+import { PLAN_AUDIT_PROMPT, getPlanText } from '../../../../claude/hooks/tests/cases.ts'
 
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
@@ -149,8 +153,8 @@ test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and
   expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
   await carol.finishTool('saw_run', { input: writePlan, status: COMPLETED })
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
-  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Review PLAN-codec.md' })).toBe('allow')
-  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Second review' })).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
   await carol.prompt('/go')
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   await carol.prompt('/audit')
@@ -158,6 +162,58 @@ test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('allow')
   expect(await carol.callTool('caroline_run', getBuild(carol))).toBe('deny')
   await carol.close()
+})
+
+test('a second /goplan opens one more pre-plan Auditor, and /go closes it', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor' })
+  await carol.prompt('/goplan')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: 'Review PLAN-codec.md' })).toBe('deny')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  await carol.prompt('/goplan update the plan')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  await carol.prompt('/go')
+  expect(await carol.callTool('subagent', { agent: 'auditor', prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  await carol.close()
+})
+
+test('the pre-plan Auditor opens the PLAN only after its own Housekeeper query', async () => {
+  const carol = await makeCarol({ rootAgent: 'conductor', childAgent: 'auditor' })
+  const child = { isSubagent: true }
+  const query = { directory: carol.work, preset: 'housekeeper', query: 'UTF-8 codec API' }
+  const excerpt = { directory: carol.work, arguments: ['excerpt', 'PLAN-codec.md:1-20'] }
+  writeFileSync(path.join(carol.work, 'modules.md'), '# modules\n')
+  await carol.prompt('/goplan')
+  expect(await carol.callTool('read', { path: path.join(carol.work, 'PLAN-codec.md') }, child)).toBe('deny')
+  expect(await carol.callTool('saw_run', excerpt, child)).toBe('deny')
+  expect(await carol.callTool('read', { path: path.join(carol.work, 'RFC-codec.md') }, child)).toBe('allow')
+  await carol.finishTool('caroline_run', { input: query, status: COMPLETED })
+  expect(await carol.callTool('saw_run', excerpt, child)).toBe('deny')
+  await carol.finishTool('caroline_run', { input: query, status: COMPLETED }, child)
+  expect(await carol.callTool('saw_run', excerpt, child)).toBe('allow')
+  await carol.close()
+})
+
+test('getInventoryFailures: an Absence row needs a nearest type at file:line and a cited reason, and no row cites a manifest', () => {
+  const getFailures = (row) => getInventoryFailures(getPlanText(row))
+  expect(getFailures('| Tree | ling Rope | empty | `jam_Document.h:735` | "No object outlives its owner" |')).toEqual([])
+  expect(getFailures('| Tree | ling Rope | empty | `jam_X.{h,cpp}:12` | `jam_Document.cpp:640` holds one version |')).toEqual([])
+  expect(getFailures('| Tree | ling Rope | empty | none | |')).toEqual([])
+  expect(getFailures('| Tree | ling Rope | empty | `jam_Document.h:735` | it does not serve as it is |').length).toBe(1)
+  expect(getFailures('| Tree | ling Rope | empty | | |').length).toBe(1)
+  expect(getFailures('| Tree | ling Rope | `modules.md:750` | none | |').length).toBe(1)
+  expect(getInventoryFailures(getPlanText('').replace('Nearest type', 'Type')).length).toBe(1)
+  expect(getInventoryFailures('# PLAN\n\n## Steps\n').length).toBe(1)
+  expect(getInventoryFailures(getPlanText('') + '\n| Scope | `modules.md:401` |\n')).toEqual([])
+})
+
+test('getPlanVerdictBlock blocks a pre-plan brief with no row verdict one time', () => {
+  const state = { isAuditor: true, isPlanAuditPending: true, isStopHookActive: false }
+  expect(getPlanVerdictBlock({ ...state, lastAssistantMessage: 'BRIEF:\n- Status: PASS' })).toBeDefined()
+  expect(getPlanVerdictBlock({ ...state, lastAssistantMessage: 'BRIEF:\n- Inventory: 1.1 confirmed (a.h:3)' })).toBeUndefined()
+  expect(getPlanVerdictBlock({ ...state, isStopHookActive: true, lastAssistantMessage: 'BRIEF' })).toBeUndefined()
+  expect(getPlanVerdictBlock({ ...state, isPlanAuditPending: false, lastAssistantMessage: 'BRIEF' })).toBeUndefined()
 })
 
 test('verification build waits for a read of each Engineer brief file', async () => {
@@ -355,7 +411,8 @@ test('PLAN-*.md write is denied one time by the contract gate, needs Housekeeper
   await carol.finishTool('caroline_run', { input: discovery, status: 'error' })
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.finishTool('caroline_run', { input: discovery, status: COMPLETED })
-  expect(await carol.callTool('saw_run', writePlan)).toBe('allow')
+  expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
+  expect(await carol.callTool('saw_run', { ...writePlan, stdin: getPlanText('') })).toBe('allow')
   await carol.prompt('/goplan')
   expect(await carol.callTool('saw_run', writePlan)).toBe('deny')
   await carol.close()
@@ -387,8 +444,13 @@ test('getAuditScopeFiles and getAuditScopeDenial enforce max 6 target files per 
   const broadPrompt = Array.from({ length: 20 }, (_, i) => `Source/File${i}.cpp`).join(' ')
   expect(getAuditScopeFiles(broadPrompt).length).toBe(20)
   expect(getAuditScopeDenial(broadPrompt)).toStartWith(AUDIT_SCOPE_GATE)
-  expect(getAuditScopeDenial(broadPrompt, true)).toBeUndefined()
-  expect(isPlanWrite(['write', '/home/a/.claude/plans/rolling-snail.md'])).toBe(true)
+  expect(getAuditScopeDenial(broadPrompt, true)).toStartWith(PLAN_AUDIT_PROMPT_GATE)
+  expect(getAuditScopeDenial(PLAN_AUDIT_PROMPT, true)).toBeUndefined()
+  expect(getAuditScopeDenial(PLAN_AUDIT_PROMPT + '\nFiles: jam_Document.h', true)).toStartWith(PLAN_AUDIT_PROMPT_GATE)
+  expect(getAuditScopeDenial('ARCHITECT: "fix Json.cpp". Review /h/.claude/plans/rolling-snail.md.', true)).toBeUndefined()
+  expect(isPlanWrite(['write', '/home/a/.claude/plans/rolling-snail.md'], '/w')).toBe(true)
+  expect(isPlanWrite(['write', 'rolling-snail.md', '--apply', '--expect', '1'], '/home/a/.claude/plans')).toBe(true)
+  expect(isPlanWrite(['write', 'README.md', '--apply', '--expect', '1'], '/w')).toBe(false)
 })
 
 test('getAuditDenial allows up to 6 narrow slices before post-audit build, denies after build or on 7th slice', () => {

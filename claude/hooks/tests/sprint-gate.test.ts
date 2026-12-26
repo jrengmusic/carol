@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { PLAN_AUDIT_PROMPT, getPlanText } from './cases'
 
 const ROOT = '/carol-root'
 const WORK = '/work'
@@ -10,6 +11,8 @@ const SOURCE_FILE = WORK + '/Source/A.cpp'
 const REPOSITORY_FOLDER = WORK + '/remote.git'
 const MANIFEST = WORK + '/benchmark/job.md'
 const ENGINEER_ID = 'eng1'
+const AUDITOR_ID = 'aud1'
+const FRAMEWORK_MANIFEST = WORK + '/modules.md'
 const ENDPOINT_LINE = 'Implementation complete. Waiting for ARCHITECT runtime report.'
 
 const CAST_STEP = { tool: 'cast', operation: 'cast/spell.md --debug' }
@@ -45,10 +48,11 @@ function arrange(on: any, role: string, files: Map<string, string>, clock: { log
   on('fs.read', ($: any, e: any) => ({ value: files.get(e.path) }))
   on('fs.stat', ($: any, e: any) => ({ value: { kind: e.path === REPOSITORY_FOLDER ? 'dir' : 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
   on('session.cwd', () => ({ value: WORK }))
-  on('agent.list', () => ({ value: [{ id: ENGINEER_ID, type: 'Engineer', description: '' }] }) as any)
+  on('agent.list', () => ({ value: [{ id: ENGINEER_ID, type: 'Engineer', description: '' }, { id: AUDITOR_ID, type: 'Auditor', description: '' }] }) as any)
   on('agent.report', ($: any, e: any) => ({ text: e.text }))
   on('classic.UserPromptSubmit', () => ({}))
   on('classic.Stop', () => ({}))
+  on('classic.SubagentStop', () => ({}))
   on('prompt.submit', ($: any, e: any) => ({ text: e.text }))
   on('tool.call', ($: any, e: any) => toolOutcomes[e.tool] ?? { result: 'ALLOWED' })
 }
@@ -164,14 +168,67 @@ test('/goplan unlocks 1 pre-plan Goldfish Auditor, blocks plan-phase builds, and
   expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK })).toBe('deny')
   expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK })).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('deny')
-  expect(await getVerdict($, { ...AUDITOR, prompt: 'Review PLAN-codec.md' })).toBe('allow')
-  expect(await getVerdict($, { ...AUDITOR, prompt: 'Second review' })).toBe('deny')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
   await submitPrompt($, '/go')
   expect(await getVerdict($, BUILD)).toBe('allow')
   await submitPrompt($, '/audit')
   expect(await getVerdict($, { ...AUDITOR, prompt: 'Audit Source/A.cpp' })).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('allow')
   expect(await getVerdict($, BUILD)).toBe('deny')
+})
+
+test('a plan-mode draft written by bare file name in ~/.claude/plans unlocks the pre-plan Auditor', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/goplan')
+  const writeDraft = { tool: 'mcp__saw__run', arguments: ['write', 'rolling-snail.md', '--apply', '--expect', '1'], directory: '/home/a/.claude/plans' }
+  expect(await getVerdict($, writeDraft)).toBe('deny')
+  expect(await getVerdict($, writeDraft)).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: 'ARCHITECT: "split the codec". Review /home/a/.claude/plans/rolling-snail.md' })).toBe('allow')
+})
+
+test('/goplan opens the pre-plan Auditor for a plan revised in place, and a second /goplan opens one more', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
+  await submitPrompt($, '/goplan update the plan')
+  expect(await getVerdict($, { tool: 'mcp__saw__run', arguments: ['replace', 'a', 'b', 'PLAN-codec.md', '--apply', '--expect', '1'], directory: WORK })).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  await submitPrompt($, '/goplan update the plan')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('allow')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  await submitPrompt($, '/go')
+  expect(await getVerdict($, { ...AUDITOR, prompt: PLAN_AUDIT_PROMPT })).toBe('deny')
+  expect(await getVerdict($, BUILD)).toBe('allow')
+})
+
+test('a PLAN write needs an Inventory whose Absence rows name the nearest type and a cited reason', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles().set(FRAMEWORK_MANIFEST, ''), { logMs: 0 })
+  await submitPrompt($, '/goplan')
+  const getWrite = (row: string) => ({ tool: 'mcp__saw__run', arguments: ['write', '--apply', '--expect', '1', 'PLAN-codec.md'], directory: WORK, stdin: getPlanText(row) })
+  expect(await getVerdict($, QUERY)).toBe('allow')
+  expect(await getVerdict($, getWrite(''))).toBe('deny')
+  expect(await getVerdict($, getWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | it does not serve |'))).toBe('deny')
+  expect(await getVerdict($, getWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | "No object outlives its owner" |'))).toBe('allow')
+})
+
+test('the pre-plan Auditor searches before it opens the PLAN, and its brief gives row verdicts', async ($, on) => {
+  arrange(on, 'CONDUCTOR', getFiles().set(FRAMEWORK_MANIFEST, ''), { logMs: 0 })
+  await submitPrompt($, '/goplan')
+  const readPlan = { tool: 'Read', file_path: WORK + '/PLAN-codec.md', agentId: AUDITOR_ID }
+  const excerptPlan = { tool: 'mcp__saw__run', arguments: ['excerpt', 'PLAN-codec.md:1-20'], directory: WORK, agentId: AUDITOR_ID }
+  const stop = async (message: string) => ((await $.classic.SubagentStop({ session_id: 't', hook_event_name: 'SubagentStop', cwd: WORK, stop_hook_active: false, agent_id: AUDITOR_ID, agent_transcript_path: '/work/a.jsonl', agent_type: 'Auditor', last_assistant_message: message })) as any).block
+  expect(await getVerdict($, readPlan)).toBe('deny')
+  expect(await getVerdict($, excerptPlan)).toBe('deny')
+  expect(await getVerdict($, { ...readPlan, agentId: ENGINEER_ID })).toBe('allow')
+  expect(await getVerdict($, QUERY)).toBe('allow')
+  expect(await getVerdict($, readPlan)).toBe('deny')
+  expect(await getVerdict($, { ...QUERY, agentId: AUDITOR_ID })).toBe('allow')
+  expect(await getVerdict($, readPlan)).toBe('allow')
+  expect(await getVerdict($, excerptPlan)).toBe('allow')
+  expect(await stop('BRIEF:\n- Status: PASS')).toBeDefined()
+  expect(await stop('BRIEF:\n- Inventory: 1.1 confirmed (jam_String.h:172)')).toBeUndefined()
+  await submitPrompt($, '/go')
+  expect(await stop('BRIEF:\n- Status: PASS')).toBeUndefined()
 })
 
 test('ExitPlanMode is denied one time by the contract gate after /plan and broad Auditor scope is denied', async ($, on) => {

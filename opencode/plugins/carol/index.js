@@ -24,8 +24,10 @@ import {
   getBriefReadDenial,
   getBuildDenial,
   getGitCallDenial,
+  getPlanReadDenial,
   getPlanStopBlock,
   getPlanWriteDenial,
+  getRunTargets,
   getQuestionSourceDenial,
   getQuestionStopBlock,
   getReadPaths,
@@ -39,6 +41,7 @@ import {
   getSprintLogDenial,
   getSubagentReuseDenial,
   isDiscoveryCall,
+  isQueryCall,
   isPlanWrite,
   isSlotBuild,
 } from '../../../claude/hooks/sprint-gate.mjs'
@@ -87,7 +90,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, isSearchReady: false, unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getUnreadBriefPaths(state) {
@@ -177,9 +180,9 @@ export default {
       state.sprint = getSprintWith(state.sprint, getSprintLogMs(session), event)
     }
 
-    function clearAuditEvents(session) {
+    function clearAuditEvents(session, event = AUDIT_EVENT) {
       const state = getState(session.id)
-      state.sprint = getSprintWithout(state.sprint, getSprintLogMs(session), AUDIT_EVENT)
+      state.sprint = getSprintWithout(state.sprint, getSprintLogMs(session), event)
     }
 
     function removeLastSprintEvent(session, event) {
@@ -316,17 +319,30 @@ export default {
       return denial
     }
 
+    async function getPlanReadDenialFor(session, targets) {
+      const rootSession = await getRootSession(session)
+      return getPlanReadDenial({
+        targets,
+        isAuditor: session.parentID !== undefined && (session.agent ?? '').toLowerCase() === AUDITOR_AGENT,
+        isPlanAuditPending: getState(rootSession.id).isPlanAuditPending,
+        isDiscoverySurface: isDiscoverySurface(session),
+        isSearchReady: getState(session.id).isSearchReady,
+      })
+    }
+
     async function getRunDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const runArguments = event.input?.arguments ?? []
       const isConductorSession = session.parentID === undefined && getRole(session) === DEFAULT_ROLE
-      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session), isConductorSession)
+      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session), isConductorSession) ?? (await getPlanReadDenialFor(session, getRunTargets(runArguments, event.input?.directory)))
       if (denial !== undefined) return denial
       const logDenial = getSprintLogDenial({ runArguments, directory: event.input?.directory, stdin: event.input?.stdin, isConductorSession })
       if (logDenial !== undefined) return logDenial
       const state = getState(session.id)
       const planDenial = getPlanWriteDenial({
         runArguments,
+        directory: event.input?.directory,
+        stdin: event.input?.stdin,
         isConductorSession,
         isDiscoverySurface: isDiscoverySurface(session),
         isDiscoveryReady: state.isDiscoveryReady,
@@ -338,7 +354,7 @@ export default {
 
     async function getReadDenialFor(event) {
       const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getReadDenial(event.input?.path, isFullRead(event.input), session.parentID === undefined && getRole(session) === DEFAULT_ROLE)
+      return getReadDenial(event.input?.path, isFullRead(event.input), session.parentID === undefined && getRole(session) === DEFAULT_ROLE) ?? getPlanReadDenialFor(session, [String(event.input?.path ?? '')])
     }
 
     const denials = {
@@ -374,7 +390,7 @@ export default {
         const paths = getReadPaths(runArguments).map((target) => getAbsolutePath(event.input?.directory, target))
         paths.forEach((target) => getState(event.sessionID).unreadBriefPaths.delete(target))
         const session = await ctx.session.get({ sessionID: event.sessionID })
-        if (session.parentID === undefined && getRole(session) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) {
+        if (session.parentID === undefined && getRole(session) === DEFAULT_ROLE && isPlanWrite(runArguments, event.input?.directory) && runArguments.includes('--apply')) {
           getState(event.sessionID).isPlanAuditPending = true
         }
       }
@@ -405,6 +421,7 @@ export default {
       const manifest = input.manifest === undefined ? '' : getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && existsSync(manifest) ? readFileSync(manifest, 'utf8') : ''
       if (isDiscoveryCall(input, manifestText)) getState(rootSession.id).isDiscoveryReady = true
+      if (isQueryCall(input)) getState(event.sessionID).isSearchReady = true
     }
 
     const finishes = {
@@ -526,7 +543,8 @@ export default {
       if (GOPLAN_COMMAND_PATTERN.test(text)) {
         state.isCompactArmed = true
         state.isDiscoveryReady = false
-        state.isPlanAuditPending = false
+        state.isPlanAuditPending = true
+        clearAuditEvents(session, PLAN_AUDIT_EVENT)
       }
       if (GIT_INSTRUCTION_PATTERN.test(text)) state.isGitInstructed = true
       if (BUILD_GRANT_PATTERN.test(text)) state.isBuildGranted = true

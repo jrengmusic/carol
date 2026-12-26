@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import plugin from '../index.ts'
+import { PLAN_AUDIT_PROMPT } from '../../../../claude/hooks/tests/cases.ts'
 
 const AGENT_TOOL = 'carol_agent'
 const SAW_TOOL = 'mcp__saw__run'
@@ -34,12 +35,19 @@ async function makeAmp(role) {
     agent: async () => ({ definition: { kind: 'agent-definition', name: role } }),
     parentThreadID: async () => null,
   }
-  const callTool = async (tool, input) => (await events['tool.call']({ tool, toolUseID: tool, input }, { thread })).action
-  const finishTool = (tool, input, status = COMPLETED) => events['tool.result']({ tool, toolUseID: tool, input, status, output: '' }, { thread })
+  const auditorThread = {
+    id: 'T-auditor',
+    agent: async () => ({ definition: { kind: 'agent-definition', name: 'Auditor' } }),
+    parentThreadID: async () => thread.id,
+  }
+  const callTool = async (tool, input, caller = thread) => (await events['tool.call']({ tool, toolUseID: tool, input }, { thread: caller })).action
+  const finishTool = (tool, input, status = COMPLETED, caller = thread) => events['tool.result']({ tool, toolUseID: tool, input, status, output: '' }, { thread: caller })
   return {
     modes,
     commands,
+    work,
     thread,
+    auditorThread,
     callTool,
     finishTool,
     callAgent: (specialist, prompt = NARROW_AUDIT) => callTool(AGENT_TOOL, { role: specialist, prompt }),
@@ -82,15 +90,32 @@ test('CONDUCTOR spawns a post-code Auditor only after /audit', async () => {
   expect(await amp.callAgent('auditor')).toBe(ALLOW)
 })
 
-test('/goplan: the PLAN write is denied one time by the contract gate, then unlocks one pre-plan Auditor', async () => {
+test('/goplan: the PLAN write is denied one time by the contract gate, one pre-plan Auditor runs, and a second /goplan opens one more', async () => {
   const amp = await makeAmp('CONDUCTOR')
   const write = amp.getWrite('PLAN-codec.md')
   await amp.prompt('/goplan')
   expect(await amp.callTool(SAW_TOOL, write)).toBe(REJECT)
   expect(await amp.callTool(SAW_TOOL, write)).toBe(ALLOW)
   await amp.finishTool(SAW_TOOL, write)
-  expect(await amp.callAgent('auditor', 'Review PLAN-codec.md')).toBe(ALLOW)
-  expect(await amp.callAgent('auditor', 'Second review')).toBe(REJECT)
+  expect(await amp.callAgent('auditor', 'Review PLAN-codec.md')).toBe(REJECT)
+  expect(await amp.callAgent('auditor', PLAN_AUDIT_PROMPT)).toBe(ALLOW)
+  expect(await amp.callAgent('auditor', PLAN_AUDIT_PROMPT)).toBe(REJECT)
+  await amp.prompt('/goplan update the plan')
+  expect(await amp.callAgent('auditor', PLAN_AUDIT_PROMPT)).toBe(ALLOW)
+  expect(await amp.callAgent('auditor', PLAN_AUDIT_PROMPT)).toBe(REJECT)
+})
+
+test('the pre-plan Auditor opens the PLAN only after its own Housekeeper query', async () => {
+  const amp = await makeAmp('CONDUCTOR')
+  const readPlan = { path: path.join(amp.work, 'PLAN-codec.md') }
+  const query = { directory: amp.work, preset: 'housekeeper', query: 'UTF-8 codec API' }
+  writeFileSync(path.join(amp.work, 'modules.md'), '# modules\n')
+  await amp.prompt('/goplan')
+  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(REJECT)
+  await amp.finishTool('mcp__caroline__run', query)
+  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(REJECT)
+  await amp.finishTool('mcp__caroline__run', query, COMPLETED, amp.auditorThread)
+  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(ALLOW)
 })
 
 test('the 10th prompt carries the CAROL reminder', async () => {

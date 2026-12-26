@@ -19,7 +19,7 @@ const BRIEF_SEPARATOR_PATTERN = /[\s`'"()[\],]+/
 const TRAILING_MARK_PATTERN = /[.:;]+$/
 const FILE_PATH_PATTERN = /\.[A-Za-z0-9]+$/
 const AUDIT_FILE_EXTENSION_PATTERN = /[A-Za-z0-9_-]\.(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm|js|mjs|cjs|ts|tsx|jsx|py|lua|sh|zsh|bash|json|jsonc|toml|yaml|yml|md|cmake|txt|xml|sql|css|html|rs|go|swift|kt|java)$/i
-const AUDIT_META_FILE_PATTERN = /^(?:MANIFESTO|CODING|NAMES|CAROL|SPEC|ARCHITECTURE|DEBT|README|SPRINT-LOG|SKILL|PLAN(?:-[^/\\]+)?|RFC(?:-[^/\\]+)?|user-modules-info|modules|index|project-info)\.md$/i
+const AUDIT_META_FILE_PATTERN = /^(?:MANIFESTO|CODING|NAMES|CAROL|SPEC|ARCHITECTURE|DEBT|README|SPRINT-LOG|SKILL|auditor|PLAN(?:-[^/\\]+)?|RFC(?:-[^/\\]+)?|user-modules-info|modules|index|project-info)\.md$/i
 const URL_PATTERN = /^https?:\/\//i
 const ABSOLUTE_PATTERN = /^(?:[\\/]|[A-Za-z]:)/
 const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
@@ -35,6 +35,21 @@ const PLAN_WRITE_PATTERN = /(?:^|[/\\])(?:PLAN(?:-[^/\\]+)?|implementation_plan|
 const WRITE_VERB = 'write'
 const LINES_VERB = 'lines'
 const PATCH_VERB = 'patch'
+const APPEND_OPTION = '--append'
+const INVENTORY_SECTION_PATTERN = /^## Framework Inventory\b[\s\S]*?(?=^## |$(?![\s\S]))/m
+const ABSENCE_SECTION_PATTERN = /^#{3,} [^\n]*\bAbsence\b[\s\S]*?(?=^#{2,} |$(?![\s\S]))/m
+const MANIFEST_CITATION_PATTERN = /\b(?:modules|index|user-modules-info)\.md\b/
+const LOCATION_PATTERN = /[A-Za-z}`)]:\d+/
+const REASON_PATTERN = /[A-Za-z}`)]:\d+|"[^"]+"|“[^”]+”/
+const TABLE_ROW_PATTERN = /^\s*\|/
+const TABLE_RULE_PATTERN = /^[\s|:+-]+$/
+const TABLE_EDGE_PATTERN = /^\s*\||(?<!\\)\|\s*$/g
+const TABLE_CELL_SEPARATOR = /(?<!\\)\|/
+const NEAREST_TYPE_COLUMN = 'Nearest type'
+const NO_EXTENSION_COLUMN = 'Why no extension'
+const NO_TYPE_PATTERN = /^none\b/i
+const ARCHITECT_QUOTE_PATTERN = /"[^"]+"|“[^”]+”|^[ \t]*>.*$/gm
+const VERDICT_PATTERN = /\b(?:confirmed|wrong|unchecked)\b/i
 const SPRINT_LOG_PATTERN = /[\\/]carol[\\/]SPRINT-LOG\.md$/
 const HANDOFF_ENTRY_PATTERN = /^## Handoff\b/
 const SECTION_PATTERN = /^### (.+?)[ \t]*$/
@@ -94,7 +109,7 @@ export const AUDIT_ONCE_GATE = 'The post-audit build already ran for this sprint
 export const AUDIT_CAP_GATE = 'At most 6 narrow Auditor slices run in one sprint (CAROL.md Roles). Do not retry.'
 export const PLAN_AUDIT_CAP_GATE = 'At most 1 pre-plan Goldfish Auditor runs per /goplan (CAROL.md Roles). Present findings to ARCHITECT or lock the plan. Do not retry.'
 export const AUDIT_SCOPE_GATE = 'Auditor scope is too broad (max 6 files per slice). Broad scopes hit the 10m timeout in agy and the 15m watchdog in Claude Code. Divide the audit into narrower slices of 6 files or fewer (CAROL.md Roles). Files in prompt:'
-export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). Run /audit, use explicit no gate, or write PLAN-*.md during /goplan for pre-plan review.'
+export const AUDIT_INSTRUCTION_GATE = 'CONDUCTOR cannot summon post-code Auditor before execution ends (CAROL.md Roles). It runs on /audit of ARCHITECT or under explicit no gate. The pre-plan Auditor runs once during /goplan, before the plan locks.'
 export const CONTRACT_GATE = 'Before a question to ARCHITECT, do each read that can answer it (CAROL.md Ground of Truth: "Ask only what no read can answer"). Then filter each option against CONTRACT in your context: MANIFESTO.md, CODING.md and NAMES.md. Do not read them again: read a document from ~/.carol/ only when your context does not hold it. Delete each option that breaks CONTRACT: a revert to a past state, a patch that violates CONTRACT, and a question about a name (NAMES.md Rule -1). One option remains: execute it, because it is not a question. No option remains: research until one compliant solution exists. Ask only what no read answers. When the question holds options, ask only when two or more compliant options remain.'
 export const QUESTION_STOP_GATE = 'Your turn ends with a question or an offer to ARCHITECT. ' + CONTRACT_GATE + ' When CONTRACT or a read gives the answer, do the work now, in this turn. A question that remains goes into the question tool.'
 export const QUESTION_SOURCE_GATE = 'This question names no source (conductor.md No Disposition Requests: "No quote, no question"). Quote the line of CONTRACT or PROJECT DECISIONS that does not cover the case, with its file name. When that line answers the question, execute it. Do not ask.'
@@ -106,6 +121,10 @@ export const BRIEF_READ_GATE = 'Read each file of the last Engineer brief before
 export const SLICE_PRESET_GATE = 'Multi-slice extraction uses preset "housekeeper-fast" (reasoning: false), not "housekeeper" (housekeeper skill). Reasoning spends the output limit of each slice, and one failed slice fails the whole call.'
 export const QUERY_BREADTH_GATE = 'Keep each Housekeeper query to one narrow concern (16 words or fewer, 120 characters or fewer, no multi-item lists). Split broad discovery into sequential single-concern calls. Be patient; accuracy is non-negotiable (housekeeper skill).'
 export const PLAN_DISCOVERY_GATE = 'Run Housekeeper discovery (caroline --mcp) and let it succeed before writing PLAN-*.md. A timeout requires narrowing the query and looping, never bypassing discovery (housekeeper skill).'
+export const PLAN_INVENTORY_GATE = 'The Framework Inventory of this PLAN does not pass (inventory-protocol skill, Layer 6 and Layer 1). Each Absence row names the nearest existing type at file:line, and gives the reason why no extension is possible: a quoted CONTRACT clause or code at file:line. When no such reason exists, write a Layer 5 Extend / Extract row. Cite the header file:line or the compound XML, never modules.md or index.md. Correct these points, then write the PLAN again:'
+export const PLAN_AUDIT_PROMPT_GATE = 'The pre-plan Auditor searches for itself (conductor.md, Pre-plan @Auditor prompt). Quote the words of ARCHITECT in double quotes. Give the PLAN path and the RFC path. Name no source file outside a quote. Correct these points:'
+export const PLAN_SEARCH_GATE = 'Search before you open the PLAN (auditor.md, Pre-Plan Goldfish Review, check 2). List each need from the words of ARCHITECT and the RFC. Run one Housekeeper query (caroline run with query) for each need, and one ling query. The PLAN opens after the first query succeeds.'
+export const PLAN_VERDICT_GATE = 'The brief gives no verdict for the Inventory rows (auditor.md, Pre-Plan Goldfish Review, check 2). List each PLAN Inventory row under Inventory as confirmed, wrong or unchecked, with your own file:line. Then send the complete BRIEF again.'
 export const SUBAGENT_REUSE_GATE = 'Reuse the live subagent to keep the prompt cache warm (CAROL.md Subagent Reuse). Message the idle session with send_message (agy), SendMessage (Claude Code), or subagent sessionID (OpenCode). Live idle session:'
 export const SUBAGENT_CAP_GATE = 'Run at most 3 live subagents at once, and at most 3 per role (CAROL.md Subagent Reuse). Reuse or finish a live subagent before you spawn another.'
 export const SUBAGENT_MODEL_GATE = 'Pass the model tier from the agent definition, or omit Model to inherit it (CAROL.md Subagent Model). Expected tier:'
@@ -166,10 +185,57 @@ export function getGitCallDenial({ input, manifestText, isGitInstructed, isSubag
   return GIT_WRITE_GATE
 }
 
-export function isPlanWrite(runArguments) {
+export function isPlanWrite(runArguments, directory) {
   const list = Array.isArray(runArguments) ? runArguments.map(String) : []
   if (list[0] !== 'write') return false
-  return list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && PLAN_WRITE_PATTERN.test(arg))
+  return list.slice(1).some((arg) => !OPTION_PATTERN.test(arg) && PLAN_WRITE_PATTERN.test(getAbsolutePath(directory, arg)))
+}
+
+function getTableRows(text) {
+  return text.split(/\r?\n/)
+    .filter((line) => TABLE_ROW_PATTERN.test(line) && !TABLE_RULE_PATTERN.test(line))
+    .map((line) => line.replace(TABLE_EDGE_PATTERN, '').split(TABLE_CELL_SEPARATOR).map((cell) => cell.trim()))
+}
+
+function getAbsenceFailures(section) {
+  const [header = [], ...rows] = getTableRows(section)
+  const nearest = header.indexOf(NEAREST_TYPE_COLUMN)
+  const reason = header.indexOf(NO_EXTENSION_COLUMN)
+  if (nearest === -1 || reason === -1) return ['The Absence table needs the columns "' + NEAREST_TYPE_COLUMN + '" and "' + NO_EXTENSION_COLUMN + '".']
+  const isProven = (row) => NO_TYPE_PATTERN.test(row[nearest] ?? '') || (LOCATION_PATTERN.test(row[nearest] ?? '') && REASON_PATTERN.test(row[reason] ?? ''))
+  return rows.filter((row) => !isProven(row)).map((row) => 'Absence row with no nearest type or no cited reason: ' + row.join(' | '))
+}
+
+export function getInventoryFailures(text) {
+  const inventory = text.match(INVENTORY_SECTION_PATTERN)?.[0]
+  if (inventory === undefined) return ['The PLAN has no "## Framework Inventory" section.']
+  const manifestRows = getTableRows(inventory).map((row) => row.join(' | ')).filter((row) => MANIFEST_CITATION_PATTERN.test(row)).map((row) => 'Row that cites a framework manifest: ' + row)
+  const absence = inventory.match(ABSENCE_SECTION_PATTERN)?.[0]
+  return [...manifestRows, ...(absence === undefined ? ['The Framework Inventory has no "### 6. Absence" table.'] : getAbsenceFailures(absence))]
+}
+
+function getPlanInventoryDenial(runArguments, stdin) {
+  const failures = runArguments.includes(APPEND_OPTION) ? [] : getInventoryFailures(String(stdin ?? ''))
+  return failures.length === 0 ? undefined : PLAN_INVENTORY_GATE + '\n' + failures.join('\n')
+}
+
+function getPathArguments(options) {
+  return options
+    .filter((argument) => !OPTION_PATTERN.test(argument))
+    .map((argument) => argument.split(EXCERPT_LITERAL_SEPARATOR)[0].replace(LINE_RANGE_PATTERN, ''))
+}
+
+export function getRunTargets(runArguments, directory) {
+  return getPathArguments(runArguments.map(String).slice(1)).map((target) => getAbsolutePath(directory, target))
+}
+
+export function getPlanReadDenial({ targets, isAuditor, isPlanAuditPending, isDiscoverySurface, isSearchReady }) {
+  const isSearchDue = isAuditor && isPlanAuditPending && isDiscoverySurface && !isSearchReady
+  return isSearchDue && targets.some((target) => PLAN_WRITE_PATTERN.test(target)) ? PLAN_SEARCH_GATE : undefined
+}
+
+export function getPlanVerdictBlock({ lastAssistantMessage, isAuditor, isPlanAuditPending, isStopHookActive }) {
+  return isAuditor && isPlanAuditPending && !isStopHookActive && !VERDICT_PATTERN.test(lastAssistantMessage) ? PLAN_VERDICT_GATE : undefined
 }
 
 export function getSliceBatchDenial(input) {
@@ -190,8 +256,12 @@ export function getQueryBreadthDenial(input) {
   return undefined
 }
 
+export function isQueryCall(input) {
+  return typeof input?.query === 'string' && input.query.trim() !== ''
+}
+
 export function isDiscoveryCall(input, manifestText) {
-  if (typeof input?.query === 'string' && input.query.trim() !== '') return true
+  if (isQueryCall(input)) return true
   return Array.isArray(input?.slices) && input.slices.length > 0 && !isVerificationBuild(input, manifestText)
 }
 
@@ -276,11 +346,12 @@ export function getPlanStopBlock({ isConductorSession, isPlanContractPending, is
   return isConductorSession && isPlanContractPending && !isStopHookActive ? PLAN_CONTRACT_GATE : undefined
 }
 
-export function getPlanWriteDenial({ runArguments, isConductorSession, isDiscoverySurface, isDiscoveryReady, isContractChecked }) {
-  if (!isConductorSession || !isPlanWrite(runArguments)) return undefined
+export function getPlanWriteDenial({ runArguments, directory, stdin, isConductorSession, isDiscoverySurface, isDiscoveryReady, isContractChecked }) {
+  if (!isConductorSession || !isPlanWrite(runArguments, directory)) return undefined
   const contractDenial = getPlanContractDenial(isContractChecked)
   if (contractDenial !== undefined) return contractDenial
-  return isDiscoverySurface && !isDiscoveryReady ? PLAN_DISCOVERY_GATE : undefined
+  if (!isDiscoverySurface) return undefined
+  return isDiscoveryReady ? getPlanInventoryDenial(runArguments, stdin) : PLAN_DISCOVERY_GATE
 }
 
 export function getBuildDenial({ input, manifestText, events, isConductorSession, isBuildGranted, isPlanAuditPending = false, unreadBriefPaths = [] }) {
@@ -308,9 +379,23 @@ export function getAuditScopeFiles(prompt) {
   return [...new Set(files)]
 }
 
+function getPlanAuditPromptDenial(prompt) {
+  const text = String(prompt ?? '')
+  const unquoted = text.replace(ARCHITECT_QUOTE_PATTERN, ' ')
+  const isPlanNamed = text.split(BRIEF_SEPARATOR_PATTERN).some((token) => PLAN_WRITE_PATTERN.test(token.replace(TRAILING_MARK_PATTERN, '')))
+  const files = getAuditScopeFiles(unquoted).filter((file) => !PLAN_WRITE_PATTERN.test(file))
+  const failures = [
+    ...(unquoted === text ? ['The prompt quotes no words of ARCHITECT.'] : []),
+    ...(isPlanNamed ? [] : ['The prompt gives no PLAN path.']),
+    ...(files.length === 0 ? [] : ['The prompt names source files: ' + files.join(', ')]),
+  ]
+  return failures.length === 0 ? undefined : PLAN_AUDIT_PROMPT_GATE + '\n' + failures.join('\n')
+}
+
 export function getAuditScopeDenial(prompt, isPlanAuditPending = false) {
+  if (isPlanAuditPending) return getPlanAuditPromptDenial(prompt)
   const files = getAuditScopeFiles(prompt)
-  if (isPlanAuditPending || files.length <= MAX_AUDIT_FILES_PER_SLICE) return undefined
+  if (files.length <= MAX_AUDIT_FILES_PER_SLICE) return undefined
   return AUDIT_SCOPE_GATE + ' ' + files.length + ' (' + files.join(', ') + ')'
 }
 
@@ -339,7 +424,7 @@ export function getBriefPaths(text) {
 export function getReadPaths(runArguments) {
   const [verb, ...rest] = runArguments.map(String)
   if (!READ_VERBS.has(verb)) return []
-  return rest.filter((argument) => !OPTION_PATTERN.test(argument)).map((argument) => argument.split(EXCERPT_LITERAL_SEPARATOR)[0].replace(LINE_RANGE_PATTERN, ''))
+  return getPathArguments(rest)
 }
 
 export function getBriefReadDenial(unreadPaths) {

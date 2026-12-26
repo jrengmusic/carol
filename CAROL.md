@@ -380,9 +380,7 @@ CAROL code (hooks, MCP servers, installers, skills) and each script and conforma
 project (`bun test`). No agent writes Python, Lua, Ruby, Perl, or a new shell file, or runs Lua
 through `nvim`. Shell is for one-line commands, and a saw edit changes an existing shell file. The
 Lua files of `~/.config/nvim` are configuration. A benchmark profiles the project's own target
-with `scout` (Profiling), and a test uses `bun test`. Neither one writes a C++ program. The one
-exception is a JAM module hardening harness in `~/Documents/Poems/dev/sandbox/`. `cast` builds it,
-as it builds every C++ program.
+with `scout` (Profiling), and a test uses `bun test`. Neither one writes a C++ program.
 
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of all four harness hooks and of
 `amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, CLI `saw`, each

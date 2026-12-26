@@ -68,7 +68,7 @@ What exists for each need of the objective.
 
 - **Need:** what the objective does, in plain words.
 - **API:** the exact class, function, or type.
-- **Source:** the compound XML, or the header file:line.
+- **Source:** the compound XML, or the header file:line. Never `modules.md` or `index.md`: the Auditor cannot read them.
 
 ### 2. Pattern usage
 
@@ -135,13 +135,19 @@ Existing framework modules (`JAM` or `KANJUT`) that own the domain when no exact
 
 A need with no Layer 1 API and no Layer 5 framework owner to extend or extract into.
 
-| Need | Query | Result |
-|---|---|---|
+| Need | Query | Result | Nearest type | Why no extension |
+|---|---|---|---|---|
 
 - **Query:** the doxygen index read, the `workspaceSymbol` query, or the `findReferences`
   call.
 - **Result:** the empty result, cited. The doxygen-protocol skill: *"An absence claim cites
   an empty `findReferences` or `workspaceSymbol` result, and the call that gave it."*
+- **Nearest type:** the existing type nearest to the need, at file:line. Write "none" only with
+  the empty result of a Housekeeper query and of a `ling` query.
+- **Why no extension:** the CONTRACT clause that an extension of the nearest type breaks, quoted,
+  or the code at file:line that makes the extension impossible.
+- **Extension test:** the row passes only when both columns hold their citation. "It does not
+  serve as it is" is not a reason: it describes a type to extend. Write a Layer 5 row for it.
 - A need without an Absence row, an Extend / Extract row, or an API row is not inventoried.
   Hand-rolled project code for that need has no justification.
 
@@ -149,6 +155,14 @@ A need with no Layer 1 API and no Layer 5 framework owner to extend or extract i
 
 - **CONDUCTOR** runs Housekeeper (`mcp__caroline__run`) per the `housekeeper` skill across framework modules, the current project, reference projects, and broad-scope file batches. CONDUCTOR consumes the returned JSON/report, validates shortlisted citations at exact `file:line`, and writes the 6-layer Inventory into `PLAN-*.md`.
 - **CONDUCTOR** quotes the rows of each step in its Engineer delegation. Step validation checks the code against those rows.
-- **Pre-plan Auditor (`/goplan`) and plan-mode ORACLE (`/adversary plan`)** challenge `PLAN-*.md` Inventory independently with Housekeeper and `ling` (missed Layer 1 APIs, unexamined Layer 5 Extend / Extract candidates, false Layer 6 Absences). Once ARCHITECT resolves findings and locks the plan, the PLAN Inventory is the sprint's verified **Inventory SSOT**.
+- **Pre-plan Auditor (`/goplan`) and plan-mode ORACLE (`/adversary plan`)** cross-check the `PLAN-*.md` Inventory with their own search (`auditor.md`, Pre-Plan Goldfish Review, checks 2 and 3). Once ARCHITECT resolves findings and locks the plan, the PLAN Inventory is the sprint's verified **Inventory SSOT**.
 - **Post-code Auditor (`/audit` / `/adversary`)** uses the locked PLAN Inventory as baseline SSOT and runs Housekeeper and `ling` on deltas (entangled files, new symbols, uninventoried patterns) instead of rebuilding the full framework map from scratch. When no locked PLAN exists, Auditor builds its own 6-layer inventory (auditor.md, Framework Inventory).
-- **Hook enforcement** denies direct reads of `jam/modules.md` and `jam/index.md` by every role except CONDUCTOR. It denies `PLAN-*.md` writes until Housekeeper discovery succeeds.
+- **Hook enforcement** in each project:
+  - Hooks deny direct reads of `jam/modules.md` and `jam/index.md` by every role except CONDUCTOR.
+  - Hooks deny a pre-plan Auditor prompt that quotes no words of ARCHITECT, gives no PLAN path, or names a source file outside a quote.
+  - In Claude Code and agy, hooks send a pre-plan brief with no row verdict back one time.
+- **Hook enforcement** in a project with `project-info.md` or `modules.md` at its root:
+  - Hooks deny a `PLAN-*.md` write until Housekeeper discovery succeeds.
+  - Hooks deny a `PLAN-*.md` write with no `## Framework Inventory` section or no `### 6. Absence` table.
+  - Hooks deny a `PLAN-*.md` write with an Inventory row that cites `modules.md` or `index.md`, or with an Absence row that has no citation in the last two columns. The hook checks that the citations exist. The Auditor checks that they are true.
+  - Hooks deny the PLAN to the pre-plan Auditor until its own Housekeeper query succeeds.

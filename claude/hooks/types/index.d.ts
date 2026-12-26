@@ -7,9 +7,19 @@ declare module 'claude-code' {
       isGitInstructed: boolean
       sessionAgentType: string
       isContractChecked: boolean
-      excerptReceipts: Record<string, Record<string, string[]>>
       isCompactPending: boolean
+      isCompactArmed: boolean
       isSprintLogInjected: boolean
+      isPlanAuditPending: boolean
+      isAuditInstructed: boolean
+      isPlanContractPending: boolean
+      isBuildGranted: boolean
+      isDiscoveryReady: boolean
+      searchedAgents: string[]
+      unreadBriefPaths: string[]
+      workerBackend: string
+      sprint: { logMs: number; events: string[] }
+      liveSubagents: { logMs: number; agents: { id: string; role: string; busy: boolean }[] }
     }
   }
 }

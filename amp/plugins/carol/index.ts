@@ -65,7 +65,7 @@ const getHeadlessWorkerGate = (backend: string) => `Subagent backend is set to $
 const getBackendMismatchGate = (active: string, passed: string) => `Subagent backend is set to ${active} (/workers ${active}). Pass backend "${active}" to mcp__worker__run, or run /workers ${passed} to switch.`
 const getDelegateGate = (role: string, delegates: string[]) => `This role delegates only to ${delegates.join(', ') || 'no specialist'} (agent definition tools: Agent(...)). ${role} is not one of them (CAROL.md Roles).`
 
-type Context = { role: string; isSubagent: boolean; rootID: string }
+type Context = { role: string; isSubagent: boolean; rootID: string; threadID: string }
 type Verdict = { action: 'allow' } | { action: 'reject-and-continue'; message: string } | { action: 'modify'; input: Record<string, unknown> }
 type LiveSubagent = { id: string; role: string; busy: boolean }
 
@@ -107,6 +107,7 @@ function makeState() {
     promptCount: 0,
     isStopHookActive: false,
     isDiscoveryReady: false,
+    searchedThreads: new Set<string>(),
     workerBackend: WORKER_BACKEND_NATIVE,
     unreadBriefPaths: new Set<string>(),
     sprint: undefined as unknown,
@@ -181,7 +182,7 @@ export default async function (amp: PluginAPI) {
       const role = definition.kind === 'agent-definition' ? roleByName.get(definition.name ?? '') ?? '' : ''
       const isSubagent = SPECIALIST_ROLES.includes(role)
       const rootID = isSubagent ? (await thread.parentThreadID()) ?? thread.id : thread.id
-      contexts.set(thread.id, { role, isSubagent, rootID })
+      contexts.set(thread.id, { role, isSubagent, rootID, threadID: thread.id })
     }
     return contexts.get(thread.id)!
   }
@@ -248,6 +249,17 @@ export default async function (amp: PluginAPI) {
     return undefined
   }
 
+  const getPlanReadDenialFor = (context: Context, targets: string[]) => {
+    const state = getState(context.rootID)
+    return sprintGate.getPlanReadDenial({
+      targets,
+      isAuditor: context.role === AUDITOR_ROLE,
+      isPlanAuditPending: state.isPlanAuditPending,
+      isDiscoverySurface: isDiscoverySurface(),
+      isSearchReady: state.searchedThreads.has(context.threadID),
+    })
+  }
+
   type Check = (input: Record<string, unknown>, context: Context, toolUseID: string) => Verdict | string | undefined
 
   const checks: Record<string, Check> = {
@@ -256,16 +268,18 @@ export default async function (amp: PluginAPI) {
       const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent, canApply(context)) } }
     },
-    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isConductor(context)),
+    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isConductor(context)) ?? getPlanReadDenialFor(context, [String(input.path ?? '')]),
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)
-      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive(), isConductor(context))
+      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive(), isConductor(context)) ?? getPlanReadDenialFor(context, sprintGate.getRunTargets(runArguments, String(input.directory ?? directory)))
       if (denial !== undefined) return denial
       const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: String(input.directory ?? directory), stdin: input.stdin, isConductorSession: isConductor(context) })
       if (logDenial !== undefined) return logDenial
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
+        directory: String(input.directory ?? directory),
+        stdin: input.stdin,
         isConductorSession: isConductor(context),
         isDiscoverySurface: isDiscoverySurface(),
         isDiscoveryReady: state.isDiscoveryReady,
@@ -350,10 +364,11 @@ export default async function (amp: PluginAPI) {
       const state = getState(context.rootID)
       const runArguments = ((input.arguments as unknown[]) ?? []).map(String)
       sprintGate.getReadPaths(runArguments).forEach((target: string) => state.unreadBriefPaths.delete(sprintGate.getAbsolutePath(String(input.directory ?? directory), target)))
-      if (isConductor(context) && sprintGate.isPlanWrite(runArguments) && runArguments.includes('--apply')) state.isPlanAuditPending = true
+      if (isConductor(context) && sprintGate.isPlanWrite(runArguments, String(input.directory ?? directory)) && runArguments.includes('--apply')) state.isPlanAuditPending = true
     },
     [CAROLINE_TOOL]: (input, context) => {
       if (isConductor(context) && sprintGate.isDiscoveryCall(input, readManifestText(input))) getState(context.rootID).isDiscoveryReady = true
+      if (sprintGate.isQueryCall(input)) getState(context.rootID).searchedThreads.add(context.threadID)
     },
     [QUESTION_TOOL]: (input, context, output) => {
       const state = getState(context.rootID)
@@ -467,7 +482,8 @@ export default async function (amp: PluginAPI) {
     }
     if (GOPLAN_COMMAND_PATTERN.test(text)) {
       state.isDiscoveryReady = false
-      state.isPlanAuditPending = false
+      state.isPlanAuditPending = true
+      state.sprint = sprintGate.getSprintWithout(state.sprint, getSprintLogMs(), sprintGate.PLAN_AUDIT_EVENT)
     }
   }
 

@@ -35,8 +35,11 @@ import {
   getGitCallDenial,
   getShellGitDenial,
   getPlanContractDenial,
+  getPlanReadDenial,
   getPlanStopBlock,
+  getPlanVerdictBlock,
   getPlanWriteDenial,
+  getRunTargets,
   getReadPaths,
   getQuestionSourceDenial,
   getQuestionStopBlock,
@@ -51,6 +54,7 @@ import {
   getSprintLogDenial,
   getSubagentReuseDenial,
   isDiscoveryCall,
+  isQueryCall,
   isPlanWrite,
   isSlotBuild,
 } from './sprint-gate.mjs'
@@ -116,6 +120,7 @@ const sprint = atom({ plugin: 'carol', key: 'sprint' }, EMPTY_SPRINT)
 const unreadBriefPaths = atom({ plugin: 'carol', key: 'unreadBriefPaths' }, [])
 const liveSubagents = atom({ plugin: 'carol', key: 'liveSubagents' }, { logMs: 0, agents: [] })
 const isDiscoveryReady = atom({ plugin: 'carol', key: 'isDiscoveryReady' }, false)
+const searchedAgents = atom({ plugin: 'carol', key: 'searchedAgents' }, [])
 
 async function readLiveSubagents($) {
   const logMs = await getSprintLogMs($)
@@ -254,9 +259,9 @@ async function addSprintEvent($, directory, event) {
   await update($, sprint, (current) => getSprintWith(current, sprintLogMs, event))
 }
 
-async function clearAuditEvents($, directory) {
+async function clearAuditEvents($, directory, event = AUDIT_EVENT) {
   const sprintLogMs = await getSprintLogMs($, directory)
-  await update($, sprint, (current) => getSprintWithout(current, sprintLogMs, AUDIT_EVENT))
+  await update($, sprint, (current) => getSprintWithout(current, sprintLogMs, event))
 }
 
 async function removeLastAuditEvent($, agentType, agentId, event = AUDIT_EVENT) {
@@ -302,6 +307,16 @@ async function isConductorSession($, agentId) {
 
 async function addEngineerBrief($, agentType, parentAgentId, text) {
   if (agentType === ENGINEER_AGENT && (await isConductorSession($, parentAgentId))) await addBriefPaths($, text)
+}
+
+async function getPlanReadDenialFor($, agentId, targets) {
+  return getPlanReadDenial({
+    targets,
+    isAuditor: agentId !== undefined && (await getAgent($, agentId)).type.toLowerCase() === AUDITOR_AGENT,
+    isPlanAuditPending: await read($, isPlanAuditPending),
+    isDiscoverySurface: await isDiscoverySurface($),
+    isSearchReady: (await read($, searchedAgents)).includes(agentId),
+  })
 }
 
 async function getDelegationDenial($, agentType, agentId) {
@@ -398,7 +413,8 @@ export function register(on) {
       if (GOPLAN_COMMAND_PATTERN.test(e.text)) {
         await update($, isCompactArmed, () => true)
         await update($, isDiscoveryReady, () => false)
-        await update($, isPlanAuditPending, () => false)
+        await update($, isPlanAuditPending, () => true)
+        await clearAuditEvents($, await $.session.cwd(), PLAN_AUDIT_EVENT)
       }
       await update($, isCompactPending, () => false)
     }
@@ -440,8 +456,15 @@ export function register(on) {
   })
 
   on('classic.SubagentStop', async ($, e, next) => {
+    const verdictBlock = getPlanVerdictBlock({
+      lastAssistantMessage: e.last_assistant_message ?? '',
+      isAuditor: (e.agent_type ?? '').toLowerCase() === AUDITOR_AGENT,
+      isPlanAuditPending: await read($, isPlanAuditPending),
+      isStopHookActive: e.stop_hook_active,
+    })
     const skippedReadBlock = getSkippedReadBlock({ lastAssistantMessage: e.last_assistant_message ?? '', isStopHookActive: e.stop_hook_active })
-    return skippedReadBlock === undefined ? next(e) : { block: skippedReadBlock }
+    const block = verdictBlock ?? skippedReadBlock
+    return block === undefined ? next(e) : { block }
   })
 
   on('session.state', async ($, e, next) => {
@@ -490,6 +513,8 @@ export function register(on) {
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
     const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
+    const planReadDenial = await getPlanReadDenialFor($, e.agentId, [String(e.file_path ?? '')])
+    if (planReadDenial !== undefined) return { deny: planReadDenial }
     const outcome = await next(e)
     if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
     return outcome
@@ -569,6 +594,7 @@ export function register(on) {
     const verdict = await getBuildVerdict($, e)
     if (verdict !== undefined) return verdict
     const outcome = await next(e)
+    if (e.agentId !== undefined && outcome.isError !== true && isQueryCall(e)) await update($, searchedAgents, (agents) => [...new Set([...agents, e.agentId])])
     if (await isConductorSession($, e.agentId)) {
       if (outcome.isError === true) await removeFailedBuild($, e)
       else if (isDiscoveryCall(e, await getManifestText($, e))) await update($, isDiscoveryReady, () => true)
@@ -615,10 +641,14 @@ export function register(on) {
     const isSubagent = await isSubagentCall($, e.agentId)
     const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($), await isConductorSession($, e.agentId))
     if (denial !== undefined) return { deny: denial }
+    const planReadDenial = await getPlanReadDenialFor($, e.agentId, getRunTargets(e.arguments ?? [], e.directory))
+    if (planReadDenial !== undefined) return { deny: planReadDenial }
     const logDenial = getSprintLogDenial({ runArguments: e.arguments, directory: e.directory, stdin: e.stdin, isConductorSession: await isConductorSession($, e.agentId) })
     if (logDenial !== undefined) return { deny: logDenial }
     const planDenial = getPlanWriteDenial({
       runArguments: e.arguments ?? [],
+      directory: e.directory,
+      stdin: e.stdin,
       isConductorSession: await isConductorSession($, e.agentId),
       isDiscoverySurface: await isDiscoverySurface($),
       isDiscoveryReady: await read($, isDiscoveryReady),
@@ -632,7 +662,7 @@ export function register(on) {
     if (!isSubagent && outcome.isError !== true) {
       await removeBriefPaths($, getReadPaths(e.arguments ?? []).map((target) => getAbsolutePath(e.directory, target)))
       const runArguments = e.arguments ?? []
-      if ((await getRole($)) === DEFAULT_ROLE && isPlanWrite(runArguments) && runArguments.includes('--apply')) await update($, isPlanAuditPending, () => true)
+      if ((await getRole($)) === DEFAULT_ROLE && isPlanWrite(runArguments, e.directory) && runArguments.includes('--apply')) await update($, isPlanAuditPending, () => true)
     }
     return outcome
   }).catch(failClosed)
