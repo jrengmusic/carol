@@ -20,7 +20,7 @@ Recover an interrupted session on the current repository across any CLI harness.
 
 ## Tool Rules
 
-- Read transcript files with `saw` (`page`, `excerpt`, `find`) or the harness `Read` tool.
+- Read transcript files with `saw` (`page`, `excerpt`, `find`).
 - Never run `cat`, `head`, `tail`, `jq`, `grep`, or `rg` (`saw-gate.mjs` denies them).
 - Query SQLite databases with read-only immutable URIs: `sqlite3 "file:<path>?mode=ro&immutable=1"`.
 - Collect read-only git evidence through Housekeeper (`caroline --mcp` `evidenceCommand: "git-status"` and `evidenceCommand: "git-diff"`, per `CAROL.md` Git).

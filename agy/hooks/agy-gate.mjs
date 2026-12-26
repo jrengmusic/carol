@@ -29,6 +29,7 @@ const WHATDBG_SERVER_PATTERN = /^(?:carol_)?whatdbg$/
 const SAW_SERVER_PATTERN = /^(?:carol_)?saw$/
 const CAROLINE_SERVER_PATTERN = /^(?:carol_)?caroline$/
 const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
+const LING_SERVER_PATTERN = /^(?:carol_)?ling$/
 const WORKER_RUN_TOOL = 'run'
 const SAW_MCP_TOOL = 'carol_saw'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
@@ -47,7 +48,6 @@ const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
 const SUMMARIES_DB = 'conversation_summaries.db'
 const DEFAULT_AGY_DIR = path.join(os.homedir(), '.gemini', 'antigravity-cli')
 const SQLITE_TIMEOUT_MS = 1000
-const READ_RANGE_FIELDS = ['StartLine', 'EndLine', 'offset', 'limit']
 const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol', 'agents')
 const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
 const AGY_SUBAGENT_MODELS = Object.freeze({
@@ -91,6 +91,7 @@ function makeState(sprintGate) {
     briefStepIndex: -1,
     isDiscoveryReady: false,
     isSearchReady: false,
+    lingFiles: [],
     workerBackend: WORKER_BACKEND_NATIVE
   }
 }
@@ -427,10 +428,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
   if (toolName === 'write_file') return { decision: 'deny', reason: gate.getToolDenial('Write', SAW_MCP_TOOL) }
   if (toolName === 'grep_search') return { decision: 'deny', reason: gate.getToolDenial('grep', SAW_MCP_TOOL) }
   if (toolName === 'read_file' || toolName === 'Read') {
-    const isFullRead = READ_RANGE_FIELDS.every((field) => args[field] === undefined)
-    const denial = gate.getReadDenial(args.Path ?? args.file_path, isFullRead, !meta.isSubagent && role === DEFAULT_ROLE) ?? getPlanReadDenialFor(gate, sprintGate, payload, state, meta, [String(args.Path ?? args.file_path ?? '')])
-    if (denial !== undefined) return { decision: 'deny', reason: denial }
-    return { decision: 'allow' }
+    const denial = gate.getReadToolDenial(args.Path ?? args.file_path, SAW_MCP_TOOL)
+    return denial === undefined ? { decision: 'allow' } : { decision: 'deny', reason: denial }
   }
 
   if (toolName === 'ask_question') {
@@ -490,6 +489,10 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
     if (WHATDBG_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
+    if (LING_SERVER_PATTERN.test(serverName)) {
+      state.lingFiles = [...new Set([...state.lingFiles, ...gate.getLingFiles(JSON.stringify(args.Arguments ?? {}))])]
+      saveState(payload.conversationId, state)
+    }
     if (CAROLINE_SERVER_PATTERN.test(serverName)) {
       const isGitInstructed = state.isGitInstructed || (meta.parentId !== '' && loadState(sprintGate, meta.parentId).isGitInstructed)
       const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, isSubagent, role, isGitInstructed)
@@ -526,7 +529,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
     if (SAW_SERVER_PATTERN.test(serverName)) {
       const runArguments = args.Arguments?.arguments ?? []
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
-      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), isLingActive(gate, payload), isConductorMain) ?? getPlanReadDenialFor(gate, sprintGate, payload, state, meta, sprintGate.getRunTargets(runArguments, args.Arguments?.directory))
+      const lingFiles = isLingActive(gate, payload) ? state.lingFiles : undefined
+      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), lingFiles !== undefined, isConductorMain, lingFiles) ?? getPlanReadDenialFor(gate, sprintGate, payload, state, meta, sprintGate.getRunTargets(runArguments, args.Arguments?.directory))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
       const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: args.Arguments?.directory, stdin: args.Arguments?.stdin, isConductorSession: isConductorMain })
       if (logDenial !== undefined) return { decision: 'deny', reason: logDenial }
@@ -571,12 +575,7 @@ function handlePostToolUse(sprintGate, payload, state, meta) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
 
-  if (toolName === 'read_file' && !payload.error) {
-    removeBriefPaths(sprintGate, payload, state, [String(args.Path || '')], meta)
-    const match = String(args.Path || '').match(sprintGate.CONTRACT_DOCUMENT_PATTERN)
-    const isFullRead = args.StartLine === undefined && args.EndLine === undefined
-    if (match && isFullRead) addContractDocuments(sprintGate, payload, state, [match[1]])
-  } else if (toolName === 'ask_question') {
+  if (toolName === 'ask_question') {
     state.isContractChecked = false
     saveState(payload.conversationId, state)
   } else if (toolName === 'invoke_subagent' && payload.error) {

@@ -45,6 +45,7 @@ const SAW_ROWS = [
   [['sort'], '["sort", "<path>"]'],
   [['diff'], '["diff", "<fileA>", "<fileB>"]'],
   [['write', 'Write'], '["write", "<path>", "--apply", "--expect", "1"], the text in stdin'],
+  [['Read'], '["page", "<path>"] or ["excerpt", "<path>:<A>-<B>"] (the Read tool opens images and PDF files only)'],
   [['saw'], '["<verb>", ...] — CLI saw is denied; use the saw MCP tool exclusively'],
   [INTERPRETER_TOOLS, '["find", "<pattern>", "<path>"], ["json", "<filter>", "<file>"], ["fields", "<spec>", "<path>"], ["page", "<path>"]; for a script, a TypeScript file in the project, run by bun'],
   [['bun', 'bash'], '["find", "<pattern>", "<path>"], ["json", "<filter>", "<file>"], ["fields", "<spec>", "<path>"], ["page", "<path>"]'],
@@ -65,6 +66,17 @@ const DOXYGEN_INDEX = 'docs/xml/index.xml'
 const COMPILER_MANIFEST = 'compile_commands.json'
 const CMAKE_BUILD_DIRECTORY_PATTERN = /^\|[^|\n]*\|\s*cmake\s*\|[^|\n]*\s-B\s+([^\s|]+)/gm
 const CPP_EXTENSION_PATTERN = /^(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
+const MEDIA_FILE_PATTERN = /\.(?:png|jpe?g|gif|webp|bmp|pdf)$/i
+const CPP_FILE_PATTERN = /\.(?:h|hh|hpp|hxx|inl|ipp|c|cc|cpp|cxx|m|mm)$/i
+const LING_PATH_PATTERN = /[^\s"'`<>|,;()\[\]{}=*]+\.(?:h|hh|hpp|hxx|inl|ipp|cpp|cxx|cc|c|mm|m)(?!\w)/gi
+const LING_URI_PATTERN = /^file:\/\/(?:\/(?=[A-Za-z]:))?/
+const LINE_SUFFIX_PATTERN = /:[\d-]+$/
+const PATH_SEPARATOR_PATTERN = /\\+/g
+const CURRENT_PREFIX_PATTERN = /^(?:\.\/)+/
+const CONTENT_VERBS = new Set(['page', 'excerpt', 'lines', 'fields', 'sort'])
+const CONTEXT_OPTIONS = ['-C', '--context', '-A', '--after-context', '-B', '--before-context', '--after', '--lines']
+export const LING_TOOL_PATTERN = /^(?:mcp__)?ling_/
+export const LING_READ_GATE = 'Ask ling before you read C++ source (CAROL.md Doxygen). No ling call of this agent names this file. Call the ling MCP tool documentSymbol with the file, or workspaceSymbol with a name. Then read the lines that ling gives. The file is:'
 const GLOB_BRACE_PATTERN = /[{},]/
 const FOLDER_PATH_PATTERN = /(?:^|[\\/])(?:\.{1,2}|[^\\/.]+)[\\/]?$/
 const SYMBOL_PATTERN = /^~?[A-Za-z_]\w*(?:::~?[A-Za-z_]\w*)*$/
@@ -226,6 +238,34 @@ function getExcerptDenial(args) {
 
 const LING_DENIALS = new Map([['find', getFindDenial], ['excerpt', getExcerptDenial]])
 
+function getPortablePath(target) {
+  return target.replace(PATH_SEPARATOR_PATTERN, '/').replace(LING_URI_PATTERN, '').replace(CURRENT_PREFIX_PATTERN, '')
+}
+
+export function getLingFiles(evidence) {
+  const text = String(evidence).replace(PATH_SEPARATOR_PATTERN, '/')
+  return [...new Set([...text.matchAll(LING_PATH_PATTERN)].map(([target]) => getPortablePath(target)))]
+}
+
+function isSameFile(target, lingFile) {
+  return target === lingFile || target.endsWith('/' + lingFile) || lingFile.endsWith('/' + target)
+}
+
+function getLingReadDenial(targets, lingFiles) {
+  const unnamed = targets.map(getPortablePath).find((target) => CPP_FILE_PATTERN.test(target) && !lingFiles.some((lingFile) => isSameFile(target, lingFile)))
+  return unnamed === undefined ? undefined : LING_READ_GATE + ' ' + unnamed
+}
+
+function getContentTargets(list, directory) {
+  const isContextFind = list.at(0) === 'find' && list.some((arg) => CONTEXT_OPTIONS.includes(arg))
+  const isReadVerb = CONTENT_VERBS.has(list.at(0)) && !list.some((arg) => LINES_MUTATE_FLAGS.has(arg))
+  if (!isReadVerb && !isContextFind) return []
+  return list
+    .slice(1)
+    .filter((arg) => !OPTION_PATTERN.test(arg) && !arg.includes('*'))
+    .map((arg) => arg.split(EXCERPT_LITERAL_SEPARATOR).at(0).replace(LINE_SUFFIX_PATTERN, ''))
+    .map((target) => (ABSOLUTE_PATTERN.test(target) ? target : String(directory ?? '') + '/' + target))
+}
 export function getLingIndexPaths(manifestText) {
   const compilerManifests = [...manifestText.matchAll(CMAKE_BUILD_DIRECTORY_PATTERN)].map(([, buildDirectory]) => buildDirectory + '/' + COMPILER_MANIFEST)
   return [DOXYGEN_INDEX, ...new Set(compilerManifests)]
@@ -242,7 +282,11 @@ export function getReadDenial(filePath, isFullRead, allowFrameworkManifest = fal
   return isFullRead && SPRINT_LOG_PATTERN.test(target) ? SPRINT_LOG_READ_GATE : undefined
 }
 
-export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false) {
+export function getReadToolDenial(filePath, mcpToolName) {
+  return MEDIA_FILE_PATTERN.test(String(filePath ?? '')) ? undefined : getToolDenial('Read', mcpToolName)
+}
+
+export function getRunDenial(args, directory, isSubagent, canApply, isLingActive, allowFrameworkManifest = false, lingFiles = undefined) {
   const list = Array.isArray(args) ? args.map(String) : []
   const written = list[0] === 'write' ? list.slice(1).filter((arg) => !OPTION_PATTERN.test(arg)) : []
   if (written.some((arg) => SCRIPT_EXTENSION_PATTERN.test(arg) && isDisposableScript(arg, String(directory ?? '')))) return DISPOSABLE_SCRIPT_GATE
@@ -257,5 +301,7 @@ export function getRunDenial(args, directory, isSubagent, canApply, isLingActive
   }
   const lingDenial = isLingActive ? LING_DENIALS.get(list[0])?.(list.slice(1)) : undefined
   if (lingDenial !== undefined) return lingDenial
+  const readDenial = isLingActive && lingFiles !== undefined ? getLingReadDenial(getContentTargets(list, directory), lingFiles) : undefined
+  if (readDenial !== undefined) return readDenial
   return isSubagent && !canApply && list.includes('--apply') ? APPLY_GATE : undefined
 }

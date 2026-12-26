@@ -60,7 +60,7 @@ test('a PLAN write needs an Inventory whose Absence rows name the nearest type a
   const agy = makeAgy()
   const callWrite = (row) => agy.callTool(ROOT, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['write', 'PLAN-codec.md', '--apply', '--expect', '1'], stdin: getPlanText(row) }))
   agy.prompt('/goplan')
-  CONTRACT.forEach((Path) => agy.finishTool(ROOT, 'read_file', { Path }))
+  CONTRACT.forEach((Path) => agy.finishTool(ROOT, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['page', '--no-limit', Path] })))
   agy.finishTool(ROOT, 'call_mcp_tool', agy.getMcp('caroline', { query: 'UTF-8 codec API' }))
   expect(callWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | it does not serve |')).toBe(DENY)
   expect(callWrite('| Tree | ling Rope | empty | `jam_Document.h:735` | "No object outlives its owner" |')).toBe(ALLOW)
@@ -68,7 +68,7 @@ test('a PLAN write needs an Inventory whose Absence rows name the nearest type a
 
 test('the pre-plan Auditor searches before it opens the PLAN, and its brief gives row verdicts', () => {
   const agy = makeAgy()
-  const readPlan = () => agy.callTool(CHILD, 'read_file', { Path: path.join(agy.work, 'PLAN-codec.md') })
+  const readPlan = () => agy.callTool(CHILD, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['page', 'PLAN-codec.md'] }))
   const excerptPlan = () => agy.callTool(CHILD, 'call_mcp_tool', agy.getMcp('saw', { arguments: ['excerpt', 'PLAN-codec.md:1-20'] }))
   agy.prompt('/goplan')
   expect(readPlan()).toBe(DENY)

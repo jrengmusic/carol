@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync, watch } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { FRAMEWORK_MODULES_MANIFEST, LING_MANIFEST, getGuardedCommand, isApplyAgent, isLingIndexed } from '../../../claude/hooks/saw-gate.mjs'
+import { FRAMEWORK_MODULES_MANIFEST, LING_MANIFEST, LING_TOOL_PATTERN, getGuardedCommand, getLingFiles, isApplyAgent, isLingIndexed } from '../../../claude/hooks/saw-gate.mjs'
 import { extractLatestSprintEntry, formatSprintLogContext } from '../../../claude/hooks/sprint-log.mjs'
 import {
   AUDIT_COMMAND_PATTERN,
@@ -61,10 +61,9 @@ import {
   WHATDBG_GATE,
   WHATDBG_TOOL_PATTERN,
   getModelDenial,
-  getReadDenial,
+  getReadToolDenial,
   getRunDenial,
   getShellDenial,
-  isFullRead,
 } from './gate.js'
 import { getLastAssistantText } from './report.js'
 import { getCommandLine, getModelReference, readAgentDefinitions, readOutputStyle, readSessionStart } from './source.js'
@@ -90,7 +89,7 @@ const SESSION_START_KEY = 'carol.session-start'
 const SPRINT_LOG_KEY = 'carol.sprint-log'
 
 function makeState() {
-  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, isSearchReady: false, unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
+  return { armedAtMs: 0, isCompactArmed: false, isNoGateArmed: false, isGitInstructed: false, isBuildGranted: false, isPlanAuditPending: false, isAuditInstructed: false, isPlanContractPending: false, isContractChecked: false, isStarted: false, stepCount: 0, isStopHookActive: false, isDiscoveryReady: false, isSearchReady: false, lingFiles: [], unreadBriefPaths: new Set(), sprint: EMPTY_SPRINT, liveSubagents: { logMs: 0, agents: [] } }
 }
 
 function getUnreadBriefPaths(state) {
@@ -334,7 +333,8 @@ export default {
       const session = await ctx.session.get({ sessionID: event.sessionID })
       const runArguments = event.input?.arguments ?? []
       const isConductorSession = session.parentID === undefined && getRole(session) === DEFAULT_ROLE
-      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), isLingActive(session), isConductorSession) ?? (await getPlanReadDenialFor(session, getRunTargets(runArguments, event.input?.directory)))
+      const lingFiles = isLingActive(session) ? getState(session.id).lingFiles : undefined
+      const denial = getRunDenial(runArguments, event.input?.directory, session.parentID !== undefined, canApply(event, session), lingFiles !== undefined, isConductorSession, lingFiles) ?? (await getPlanReadDenialFor(session, getRunTargets(runArguments, event.input?.directory)))
       if (denial !== undefined) return denial
       const logDenial = getSprintLogDenial({ runArguments, directory: event.input?.directory, stdin: event.input?.stdin, isConductorSession })
       if (logDenial !== undefined) return logDenial
@@ -352,9 +352,8 @@ export default {
       return planDenial
     }
 
-    async function getReadDenialFor(event) {
-      const session = await ctx.session.get({ sessionID: event.sessionID })
-      return getReadDenial(event.input?.path, isFullRead(event.input), session.parentID === undefined && getRole(session) === DEFAULT_ROLE) ?? getPlanReadDenialFor(session, [String(event.input?.path ?? '')])
+    function getReadDenialFor(event) {
+      return getReadToolDenial(event.input?.path, SAW_TOOL)
     }
 
     const denials = {
@@ -378,10 +377,6 @@ export default {
     function setContractChecked(state) {
       state.isContractChecked = true
       state.isPlanContractPending = false
-    }
-
-    async function onReadFinished(event) {
-      if (event.status === COMPLETED_STATUS) getState(event.sessionID).unreadBriefPaths.delete(String(event.input?.path ?? ''))
     }
 
     async function onRunFinished(event) {
@@ -426,7 +421,6 @@ export default {
 
     const finishes = {
       [QUESTION_TOOL]: onQuestionFinished,
-      [READ_TOOL]: onReadFinished,
       [SAW_TOOL]: onRunFinished,
       [SUBAGENT_TOOL]: onSubagentFinished,
       [CAROLINE_TOOL]: onCarolineFinished,
@@ -585,6 +579,10 @@ export default {
     })
 
     await ctx.tool.hook('execute.after', async (event) => {
+      if (LING_TOOL_PATTERN.test(event.tool ?? '')) {
+        const state = getState(event.sessionID)
+        state.lingFiles = [...new Set([...state.lingFiles, ...getLingFiles(JSON.stringify([event.input, event.result, event.content]))])]
+      }
       await Promise.resolve(finishes[event.tool]?.(event)).catch(console.error)
     })
 

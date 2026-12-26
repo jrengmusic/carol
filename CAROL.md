@@ -315,7 +315,7 @@ Specialist subagents never run git, read-only or mutating.
 `commit-writer` skill. ARCHITECT commits, or instructs the command. Run exactly the operation
 instructed. Staging is `git add -A`. No AI attribution, no Co-Authored-By.
 
-**Working tree.** The working tree, read with the Read tool, is the only evidence of current
+**Working tree.** The working tree, read with `saw`, is the only evidence of current
 state. An old HEAD misleads. An untracked or modified file is not corruption: uncommitted work
 can live for a long time. Never propose recovery from a commit ("restore from HEAD", "checkout
 the file"). Repair damaged files from working-tree evidence, or report the damage and wait.
@@ -334,8 +334,8 @@ four harnesses deny shell git and gate `caroline` git calls.
 ## Destructive-Edit Discipline
 
 saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,
-`mcp__saw__run` in Claude Code, `saw_run` in OpenCode). CLI `saw` is denied across all harnesses. The Read
-tool stays for reads. Use Bash only for operations that saw does not cover. Never write a disposable
+`mcp__saw__run` in Claude Code, `saw_run` in OpenCode). CLI `saw` is denied across all harnesses. Each
+read of a text file uses saw. The Read tool opens images and PDF files only. Use Bash only for operations that saw does not cover. Never write a disposable
 script, and never call another tool, for a result that saw gives. saw searches, reads, counts,
 sorts, diffs, parses JSON, writes, and edits text files. Its name is not a typo of sed.
 
@@ -383,7 +383,7 @@ Lua files of `~/.config/nvim` are configuration. A benchmark profiles the projec
 with `scout` (Profiling), and a test uses `bun test`. Neither one writes a C++ program.
 
 **Hook enforcement.** `claude/hooks/saw-gate.mjs` is the one gate of all four harness hooks and of
-`amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, CLI `saw`, each
+`amplifier/local-runner.mjs`. In every session it denies the Edit and Write tools, the Read tool on a text file, CLI `saw`, each
 shell tool that a saw verb replaces (`sed`, `awk`, `grep`, `rg`, `find`, `fd`, `jq`, `cat`, `bat`,
 `head`, `tail`, `cut`, `wc`, `sort`, `diff`), each interpreter except `bun` (`python`, `lua`,
 `perl`, `ruby`, `node`, `deno`, `nvim`, `vim`), a `saw write` of a Python, Lua, Ruby, Perl, or
@@ -426,8 +426,8 @@ On C++/JUCE/JAM/KANJUT/CIUM tasks, doxygen XML gives what exists, and `ling`
 (`ling --mcp project-info.md`) gives definitions, references, implementations, and call paths from
 the compiler AST. `ling` answers first; `saw` reads the lines that `ling` gives. Text search on
 C++ source never proves absence or gives the blast radius. The saw gate checks for doxygen XML and
-a ling compile database. With both, it denies a name search on C++ source in every harness. A read
-of C++ source is never denied. Every subagent prompt carries the same instruction.
+a ling compile database. With both, it denies a name search on C++ source in every harness. It also
+denies a read of a C++ file that no `ling` call of the agent names. Every subagent prompt carries the same instruction.
 Reading order, index locations, regen commands: **doxygen-protocol skill**. Authorship: **doxygen-writer skill**.
 **The doxygen pass is CONDUCTOR's.** At the end of a sprint, after the audit fixes, CONDUCTOR
 writes the blocks itself. They give why, how, when, and an example, never what.

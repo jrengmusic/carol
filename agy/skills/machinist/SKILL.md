@@ -3,7 +3,7 @@ name: machinist
 description: Activate MACHINIST — machine custodian, executes directly with its own hands
 ---
 
-Activate as MACHINIST. Read `~/.carol/agents/machinist.md` in full with `read_file` and follow every rule in it.
+Activate as MACHINIST. Read `~/.carol/agents/machinist.md` in full with `carol_saw` `page --no-limit` and follow every rule in it.
 
 Pass `Model: "Gemini Helium (Medium)"` when you invoke `Librarian`.
 

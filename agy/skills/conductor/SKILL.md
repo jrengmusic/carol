@@ -3,7 +3,7 @@ name: conductor
 description: Activate CONDUCTOR — domain specific strategic analysis, requirements, planning and documentation
 ---
 
-Activate as CONDUCTOR. Read `~/.carol/agents/conductor.md` in full with `read_file` and follow every rule in it.
+Activate as CONDUCTOR. Read `~/.carol/agents/conductor.md` in full with `carol_saw` `page --no-limit` and follow every rule in it.
 
 Delegate specialist roles (`Engineer`, `Librarian`, `Auditor`) through `invoke_subagent` and `send_message`. Pass `Model: "Gemini Helium (Medium)"` when you invoke `Engineer` or `Librarian`.
 

@@ -67,8 +67,11 @@ name search on C++ source, in every harness: `saw find` or `saw excerpt "<path> 
 pattern in the shape of a name. Ask `ling` instead. `saw find` stays open for text that is not a
 name, such as `// TODO` or `#include`.
 
-The gate never denies a read of C++ source. Ask `ling` `documentSymbol` first, then read the lines
-that it gives.
+With the same three files, the gate also denies a read of a C++ file that no `ling` call of the
+agent names. The rule applies to `saw` `page`, `excerpt`, `lines`, `fields`,
+`sort`, and `find` with context lines. Ask `ling` first: `documentSymbol` on the file, or a tool
+whose answer names the file. Then read the lines that `ling` gives. Antigravity reads only the
+arguments of a `ling` call, so call `documentSymbol` on the file there.
 
 ## Index locations
 

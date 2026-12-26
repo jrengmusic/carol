@@ -108,6 +108,7 @@ function makeState() {
     isStopHookActive: false,
     isDiscoveryReady: false,
     searchedThreads: new Set<string>(),
+    lingFiles: new Map<string, string[]>(),
     workerBackend: WORKER_BACKEND_NATIVE,
     unreadBriefPaths: new Set<string>(),
     sprint: undefined as unknown,
@@ -193,6 +194,7 @@ export default async function (amp: PluginAPI) {
     const manifest = path.join(directory, sawGate.LING_MANIFEST)
     return existsSync(manifest) && sawGate.isLingIndexed(readFileSync(manifest, 'utf8'), (relative: string) => existsSync(path.join(directory, relative)))
   }
+  const getSeenLingFiles = (context: Context) => (isLingActive() ? (getState(context.rootID).lingFiles.get(context.threadID) ?? []) : undefined)
   const isDiscoverySurface = () => existsSync(path.join(directory, sawGate.LING_MANIFEST)) || existsSync(path.join(directory, sawGate.FRAMEWORK_MODULES_MANIFEST))
   const getSprintLogMs = () => (existsSync(path.join(directory, SPRINT_LOG)) ? statSync(path.join(directory, SPRINT_LOG)).mtimeMs : 0)
   const readSprintEvents = (state: ReturnType<typeof makeState>) => sprintGate.getSprintEvents(state.sprint, getSprintLogMs())
@@ -268,11 +270,12 @@ export default async function (amp: PluginAPI) {
       const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent, canApply(context)) } }
     },
-    [READ_TOOL]: (input, context) => sawGate.getReadDenial(input.path, input.read_range === undefined, isConductor(context)) ?? getPlanReadDenialFor(context, [String(input.path ?? '')]),
+    [READ_TOOL]: (input) => sawGate.getReadToolDenial(input.path, SAW_TOOL),
     [SAW_TOOL]: (input, context) => {
       const runArguments = (input.arguments as unknown[]) ?? []
       const state = getState(context.rootID)
-      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), isLingActive(), isConductor(context)) ?? getPlanReadDenialFor(context, sprintGate.getRunTargets(runArguments, String(input.directory ?? directory)))
+      const lingFiles = getSeenLingFiles(context)
+      const denial = sawGate.getRunDenial(runArguments, input.directory ?? directory, context.isSubagent, canApply(context), lingFiles !== undefined, isConductor(context), lingFiles) ?? getPlanReadDenialFor(context, sprintGate.getRunTargets(runArguments, String(input.directory ?? directory)))
       if (denial !== undefined) return denial
       const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: String(input.directory ?? directory), stdin: input.stdin, isConductorSession: isConductor(context) })
       if (logDenial !== undefined) return logDenial
@@ -356,9 +359,6 @@ export default async function (amp: PluginAPI) {
   type Finish = (input: Record<string, unknown>, context: Context, output: unknown) => void
 
   const finishes: Record<string, Finish> = {
-    [READ_TOOL]: (input, context) => {
-      if (!context.isSubagent) getState(context.rootID).unreadBriefPaths.delete(String(input.path ?? ''))
-    },
     [SAW_TOOL]: (input, context) => {
       if (context.isSubagent) return
       const state = getState(context.rootID)
@@ -429,6 +429,10 @@ export default async function (amp: PluginAPI) {
   amp.on('tool.result', async (event, ctx) => {
     const context = await getContext(ctx.thread)
     if (context.role === '') return
+    if (sawGate.LING_TOOL_PATTERN.test(event.tool)) {
+      const seen = getState(context.rootID).lingFiles
+      seen.set(context.threadID, [...new Set([...(seen.get(context.threadID) ?? []), ...sawGate.getLingFiles(JSON.stringify([event.input, event.output]))])])
+    }
     const sprintEvent = sprintEvents.get(event.toolUseID)
     sprintEvents.delete(event.toolUseID)
     if (event.status !== 'done') {

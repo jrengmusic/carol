@@ -140,7 +140,6 @@ test('framework manifest reads are denied outside CONDUCTOR, line edits and othe
     expect(await run(jam, 'lines', '1:10', '--replace', 'x', file)).toBe('allow')
     expect(await run(jam, 'lines', '1', '--insert-after', 'x', file)).toBe('allow')
     expect(await run(carol.work + '/lanes', 'page', file)).toBe('allow')
-    expect(await carol.callTool('read', { path: carol.work + '/lanes/' + file })).toBe('allow')
   }
   for (const file of ['user-modules-info.md', 'modules.md', 'index.md']) expect(await run('/h/kuassa/user_modules', 'page', file)).toBe('deny')
   await carol.close()
@@ -150,7 +149,6 @@ test('CONDUCTOR reads the framework manifests directly', async () => {
   const carol = await makeCarol({ rootAgent: 'conductor' })
   const jam = carol.work + '/jam'
   for (const file of ['modules.md', 'index.md']) {
-    expect(await carol.callTool('read', { path: jam + '/' + file })).toBe('allow')
     expect(await carol.callTool('saw_run', { directory: jam, arguments: ['page', file] })).toBe('allow')
   }
   await carol.close()

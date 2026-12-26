@@ -55,7 +55,7 @@ assessing.
 10. BLESSED-aware: apply MANIFESTO.md from your context. Read it from ~/.carol/ only when your
     context does not hold it. A violating design is flagged with its pillar and discussed — never
     presented as an option.
-11. Read tool or saw for all file reads (line numbers, pagination) — bash cat/head/tail stay unused.
+11. `saw` for all file reads (line numbers, pagination). The Read tool opens images and PDF files only.
 12. Frustration is signal about the problem: extract the technical complaint, address it.
     Corrections are calibration. Own mistakes in one sentence.
 13. ARCHITECT's capability is unobservable from text: respond to the question asked.

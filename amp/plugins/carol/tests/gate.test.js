@@ -107,15 +107,15 @@ test('/goplan: the PLAN write is denied one time by the contract gate, one pre-p
 
 test('the pre-plan Auditor opens the PLAN only after its own Housekeeper query', async () => {
   const amp = await makeAmp('CONDUCTOR')
-  const readPlan = { path: path.join(amp.work, 'PLAN-codec.md') }
   const query = { directory: amp.work, preset: 'housekeeper', query: 'UTF-8 codec API' }
   writeFileSync(path.join(amp.work, 'modules.md'), '# modules\n')
   await amp.prompt('/goplan')
-  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(REJECT)
+  const pagePlan = { directory: amp.work, arguments: ['page', 'PLAN-codec.md'] }
+  expect(await amp.callTool(SAW_TOOL, pagePlan, amp.auditorThread)).toBe(REJECT)
   await amp.finishTool('mcp__caroline__run', query)
-  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(REJECT)
+  expect(await amp.callTool(SAW_TOOL, pagePlan, amp.auditorThread)).toBe(REJECT)
   await amp.finishTool('mcp__caroline__run', query, COMPLETED, amp.auditorThread)
-  expect(await amp.callTool(READ_TOOL, readPlan, amp.auditorThread)).toBe(ALLOW)
+  expect(await amp.callTool(SAW_TOOL, pagePlan, amp.auditorThread)).toBe(ALLOW)
 })
 
 test('the 10th prompt carries the CAROL reminder', async () => {
@@ -141,7 +141,6 @@ test('framework manifest reads are denied outside CONDUCTOR, a file with the sam
 test('CONDUCTOR reads the framework manifests directly', async () => {
   const amp = await makeAmp('CONDUCTOR')
   expect(await amp.callTool(SAW_TOOL, { directory: '/h/dev/jam', arguments: ['page', 'index.md'] })).toBe(ALLOW)
-  expect(await amp.callTool(READ_TOOL, { path: '/h/dev/jam/modules.md' })).toBe(ALLOW)
 })
 
 test('a failed verification build gives its slot back', async () => {

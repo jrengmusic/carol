@@ -1,10 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import {
   LING_MANIFEST,
+  LING_TOOL_PATTERN,
   FRAMEWORK_MODULES_MANIFEST,
   getGuardedCommand,
+  getLingFiles,
   getLingIndexPaths,
   getReadDenial,
+  getReadToolDenial,
   getRunDenial,
   getShellDenial,
   getToolDenial,
@@ -121,6 +124,7 @@ const unreadBriefPaths = atom({ plugin: 'carol', key: 'unreadBriefPaths' }, [])
 const liveSubagents = atom({ plugin: 'carol', key: 'liveSubagents' }, { logMs: 0, agents: [] })
 const isDiscoveryReady = atom({ plugin: 'carol', key: 'isDiscoveryReady' }, false)
 const searchedAgents = atom({ plugin: 'carol', key: 'searchedAgents' }, [])
+const lingFilesByAgent = atom({ plugin: 'carol', key: 'lingFilesByAgent' }, {})
 
 async function readLiveSubagents($) {
   const logMs = await getSprintLogMs($)
@@ -243,6 +247,16 @@ async function isLingActive($) {
 async function isDiscoverySurface($) {
   const directory = await $.session.cwd()
   return (await $.fs.exists(directory + '/' + LING_MANIFEST)) || (await $.fs.exists(directory + '/' + FRAMEWORK_MODULES_MANIFEST))
+}
+
+async function getSeenLingFiles($, agentId) {
+  return (await isLingActive($)) ? ((await read($, lingFilesByAgent))[agentId ?? ''] ?? []) : undefined
+}
+
+async function addLingFiles($, agentId, evidence) {
+  const owner = agentId ?? ''
+  const files = getLingFiles(evidence)
+  await update($, lingFilesByAgent, (current) => ({ ...current, [owner]: [...new Set([...(current[owner] ?? []), ...files])] }))
 }
 
 async function getSprintLogMs($, directory) {
@@ -511,13 +525,8 @@ export function register(on) {
   }).catch(failClosed)
 
   on('tool.call', { tool: 'Read' }, async ($, e, next) => {
-    const denial = getReadDenial(e.file_path, e.offset === undefined && e.limit === undefined, await isConductorSession($, e.agentId))
-    if (denial !== undefined) return { deny: denial }
-    const planReadDenial = await getPlanReadDenialFor($, e.agentId, [String(e.file_path ?? '')])
-    if (planReadDenial !== undefined) return { deny: planReadDenial }
-    const outcome = await next(e)
-    if (!(await isSubagentCall($, e.agentId)) && outcome.isError !== true) await removeBriefPaths($, [String(e.file_path ?? '')])
-    return outcome
+    const denial = getReadToolDenial(e.file_path, SAW_MCP_TOOL)
+    return denial === undefined ? next(e) : { deny: denial }
   }).catch(failClosed)
 
   on('tool.call', { tool: ['Agent', 'Task'] }, async ($, e, next) => {
@@ -630,6 +639,7 @@ export function register(on) {
     if (SCOUT_MCP_PATTERN.test(e.tool ?? '')) return { deny: SCOUT_GATE }
     if (WHATDBG_MCP_PATTERN.test(e.tool ?? '')) return { deny: WHATDBG_GATE }
     const result = await next(e)
+    if (LING_TOOL_PATTERN.test(e.tool ?? '')) await addLingFiles($, e.agentId, JSON.stringify(e) + '\n' + (result?.text ?? ''))
     const reminder = await getStepReminder($, e.agentId)
     return reminder === undefined ? result : { ...result, context: [...(result?.context ?? []), reminder] }
   }).catch(failClosed)
@@ -639,7 +649,8 @@ export function register(on) {
 
   on('tool.call', { tool: SAW_MCP_TOOLS }, async ($, e, next) => {
     const isSubagent = await isSubagentCall($, e.agentId)
-    const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), await isLingActive($), await isConductorSession($, e.agentId))
+    const seenLingFiles = await getSeenLingFiles($, e.agentId)
+    const denial = getRunDenial(e.arguments ?? [], e.directory, isSubagent, await canApply($, e.agentId), seenLingFiles !== undefined, await isConductorSession($, e.agentId), seenLingFiles)
     if (denial !== undefined) return { deny: denial }
     const planReadDenial = await getPlanReadDenialFor($, e.agentId, getRunTargets(e.arguments ?? [], e.directory))
     if (planReadDenial !== undefined) return { deny: planReadDenial }

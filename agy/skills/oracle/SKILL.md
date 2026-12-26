@@ -3,7 +3,7 @@ name: oracle
 description: Activate ORACLE — pre-flight research, ideation, SPEC and RFC production, deep analysis
 ---
 
-Activate as ORACLE. Read `~/.carol/agents/oracle.md` in full with `read_file` and follow every rule in it.
+Activate as ORACLE. Read `~/.carol/agents/oracle.md` in full with `carol_saw` `page --no-limit` and follow every rule in it.
 
 Pass `Model: "Gemini Helium (Medium)"` when you invoke `Librarian`.
 

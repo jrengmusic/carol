@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { PLAN_AUDIT_PROMPT, getPlanText } from './cases'
+import { LING_INDEX_FILES, LING_MANIFEST_TEXT, PLAN_AUDIT_PROMPT, getPlanText } from './cases'
 
 const ROOT = '/carol-root'
 const WORK = '/work'
@@ -107,7 +107,6 @@ test('CONDUCTOR reads the framework manifests directly', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, 'hello')
   expect(await getVerdict($, { tool: 'mcp__saw__run', directory: '/h/dev/jam', arguments: ['page', 'index.md'] })).toBe('allow')
-  expect(await getVerdict($, { tool: 'Read', file_path: '/h/dev/jam/modules.md' })).toBe('allow')
 })
 
 test('a new sprint log opens the build point again', async ($, on) => {
@@ -214,7 +213,7 @@ test('a PLAN write needs an Inventory whose Absence rows name the nearest type a
 test('the pre-plan Auditor searches before it opens the PLAN, and its brief gives row verdicts', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles().set(FRAMEWORK_MANIFEST, ''), { logMs: 0 })
   await submitPrompt($, '/goplan')
-  const readPlan = { tool: 'Read', file_path: WORK + '/PLAN-codec.md', agentId: AUDITOR_ID }
+  const readPlan = { tool: 'mcp__saw__run', arguments: ['page', 'PLAN-codec.md'], directory: WORK, agentId: AUDITOR_ID }
   const excerptPlan = { tool: 'mcp__saw__run', arguments: ['excerpt', 'PLAN-codec.md:1-20'], directory: WORK, agentId: AUDITOR_ID }
   const stop = async (message: string) => ((await $.classic.SubagentStop({ session_id: 't', hook_event_name: 'SubagentStop', cwd: WORK, stop_hook_active: false, agent_id: AUDITOR_ID, agent_transcript_path: '/work/a.jsonl', agent_type: 'Auditor', last_assistant_message: message })) as any).block
   expect(await getVerdict($, readPlan)).toBe('deny')
@@ -283,7 +282,7 @@ test('Engineer delegation waits for a Read of each brief file', async ($, on) =>
   expect(await getVerdict($, ENGINEER)).toBe('allow')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
-  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, offset: 1, limit: 9 })
+  await $.tool.call({ tool: 'mcp__saw__run', arguments: ['excerpt', 'Source/A.cpp:1-9'], directory: WORK })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('allow')
 })
 
@@ -313,17 +312,17 @@ test('a folder in the brief does not gate the Engineer delegation', async ($, on
 })
 
 test('a failed read does not open the Engineer delegation', async ($, on) => {
-  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { Read: FAILED_READ })
+  arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 }, { mcp__saw__run: FAILED_READ })
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
-  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE })
+  await $.tool.call({ tool: 'mcp__saw__run', arguments: ['page', 'Source/A.cpp'], directory: WORK })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
 })
 test('a read by a subagent does not open the Engineer delegation', async ($, on) => {
   arrange(on, 'CONDUCTOR', getFiles(), { logMs: 0 })
   await submitPrompt($, '/go')
   await $.agent.report({ agentId: ENGINEER_ID, subagentType: 'Engineer', provider: { plugin: 'engine', tier: 'core' }, status: 'completed', text: BRIEF })
-  await $.tool.call({ tool: 'Read', file_path: SOURCE_FILE, agentId: ENGINEER_ID })
+  await $.tool.call({ tool: 'mcp__saw__run', arguments: ['page', 'Source/A.cpp'], directory: WORK, agentId: ENGINEER_ID })
   expect(await getVerdict($, ENGINEER_MESSAGE)).toBe('deny')
 })
 
@@ -333,4 +332,17 @@ test('a sprint entry with an open item is denied for CONDUCTOR, a closed entry i
   const getLog = (state: string) => ({ tool: 'mcp__saw__run', directory: WORK, arguments: ['write', 'carol/SPRINT-LOG.md', '--append', '--apply', '--expect', '1'], stdin: '## Sprint 2: Codec\n\n### State for Continuation\n- ' + state + '\n' })
   expect(await getVerdict($, getLog('The Windows half is not compiled.'))).toBe('deny')
   expect(await getVerdict($, getLog('None — sprint fully closed, nothing open.'))).toBe('allow')
+})
+
+test('a ling answer opens the C++ file that it names, for that agent only', async ($, on) => {
+  const files = getFiles()
+  files.set(WORK + '/project-info.md', LING_MANIFEST_TEXT)
+  LING_INDEX_FILES.forEach((relative) => files.set(WORK + '/' + relative, ''))
+  arrange(on, 'CONDUCTOR', files, { logMs: 0 }, { mcp__ling__workspaceSymbol: { result: 'ALLOWED', text: 'file://' + SOURCE_FILE + ':1:5' } })
+  await submitPrompt($, 'hello')
+  const read = { tool: 'mcp__saw__run', directory: WORK, arguments: ['excerpt', 'Source/A.cpp:1-1'] }
+  expect(await getVerdict($, read)).toBe('deny')
+  await $.tool.call({ tool: 'mcp__ling__workspaceSymbol', query: 'a' })
+  expect(await getVerdict($, read)).toBe('allow')
+  expect(await getVerdict($, { ...read, agentId: ENGINEER_ID })).toBe('deny')
 })
