@@ -31,7 +31,8 @@ import {
   getQuestionSourceDenial,
   getQuestionStopBlock,
   getReadPaths,
-  getReminder,
+  getRoleReminder,
+  isReminderDue,
   REMINDER_STEP_INTERVAL,
   getSkippedReadBlock,
   getSprintEvents,
@@ -66,7 +67,7 @@ import {
   getShellDenial,
 } from './gate.js'
 import { getLastAssistantText } from './report.js'
-import { getCommandLine, getModelReference, readAgentDefinitions, readOutputStyle, readSessionStart } from './source.js'
+import { getCommandLine, getModelReference, readAgentDefinitions, readOutputStyle, readSessionStart, splitFrontmatter } from './source.js'
 import { registerLspTool } from './lsp.js'
 
 const CAROL_ROOT = path.join(os.homedir(), '.carol')
@@ -566,8 +567,10 @@ export default {
       if (!isSubagent) {
         const state = getState(session.id)
         state.stepCount += 1
-        const reminder = getReminder(getRole(session), state.stepCount, REMINDER_STEP_INTERVAL)
-        if (reminder !== undefined) event.system.push({ type: 'text', text: reminder })
+        if (isReminderDue(state.stepCount, REMINDER_STEP_INTERVAL)) {
+          const contract = splitFrontmatter(readFileSync(path.join(root, 'commands', 'contract.md'), 'utf8')).body.trim()
+          event.system.push({ type: 'text', text: getRoleReminder(getRole(session), contract) })
+        }
       }
     })
 

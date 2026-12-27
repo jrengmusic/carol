@@ -106,7 +106,7 @@
  },
  {
   "file": "contract/CAROL.md",
-  "find": "The hooks give a reminder that quotes the core rules of the role, the protocol, and CONTRACT. It\ntells the agent to apply them from memory and never to read them from disk. Claude Code, agy, and\nOpenCode give it at each 10th main-session step. Amp gives it at each 10th prompt. A prompt of\nARCHITECT does not reset the count. Claude Code also gives it at the first step after a compaction.\n`/hey` gives it at once. `getRoleReminder` in `claude/hooks/sprint-gate.mjs` holds the text.\n",
+  "find": "The hooks give a reminder. It is one line that names the role, then the body of\n`commands/contract.md`. It is the same instruction as `/contract`. Claude Code, agy, and OpenCode\ngive it at each 10th main-session step. Amp gives it at each 10th prompt. A prompt of ARCHITECT\ndoes not reset the count. Claude Code also gives it at the first step after a compaction. `/hey`\ngives it at once.\n",
   "replace": "On the web, no hook gives a reminder. The primary applies them from memory and never\nreads them from disk.\n"
  },
  {

@@ -454,6 +454,10 @@ export default async function (amp: PluginAPI) {
     return body === '' ? undefined : 'ARCHITECT ran /' + match[1] + '. Command:\n\n' + body.split(ARGUMENTS_PLACEHOLDER).join((match[2] ?? '').trim())
   }
 
+  function readContractReminder(role: string) {
+    const contract = source.splitFrontmatter(readText('commands/contract.md')).body.trim()
+    return sprintGate.getRoleReminder(role, contract)
+  }
   function readSprintLogContext(context: Context, state: ReturnType<typeof makeState>) {
     if (state.isSprintLogInjected) return undefined
     state.isSprintLogInjected = true
@@ -500,7 +504,8 @@ export default async function (amp: PluginAPI) {
     if (isContinuation) return {}
     applyPrompt(state, event.message)
     state.promptCount += 1
-    const reminder = sprintGate.getCommandReminder(context.role, event.message) ?? sprintGate.getReminder(context.role, state.promptCount, sprintGate.REMINDER_PROMPT_INTERVAL)
+    const isReminderDue = sprintGate.HEY_COMMAND_PATTERN.test(event.message) || sprintGate.isReminderDue(state.promptCount, sprintGate.REMINDER_PROMPT_INTERVAL)
+    const reminder = isReminderDue ? readContractReminder(context.role) : undefined
     const injected = [readSprintLogContext(context, state), readCommandContext(event.message), reminder].filter((value) => value !== undefined)
     return injected.length === 0 ? {} : { message: { content: injected.join('\n\n') } }
   })

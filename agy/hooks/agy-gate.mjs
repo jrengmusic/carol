@@ -15,6 +15,7 @@ const WORKER_BACKEND_OPENCODE = 'opencode'
 const HEADLESS_BACKENDS = [WORKER_BACKEND_CLAUDE, WORKER_BACKEND_OPENCODE]
 const ROLE_FILE = '.carol-role'
 const SPRINT_LOG = 'carol/SPRINT-LOG.md'
+const CONTRACT_COMMAND_FILE = path.join('commands', 'contract.md')
 
 const NO_GATE_PATTERN = /no[ -]?gate/i
 const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
@@ -372,8 +373,12 @@ function handlePreInvocation(sprintLog, sprintGate, payload, state, meta) {
     isStateDirty = true
   }
   const role = getRole(meta)
-  const reminder = sprintGate.getCommandReminder(role, isNewUserInput ? userInput : '') ?? sprintGate.getReminder(role, state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
-  if (reminder !== undefined && !meta.isSubagent) injectSteps.push({ systemMessage: { systemMessage: reminder } })
+  const isReminderAsked = isNewUserInput && sprintGate.HEY_COMMAND_PATTERN.test(userInput)
+  const isDue = isReminderAsked || sprintGate.isReminderDue(state.stepCount, sprintGate.REMINDER_STEP_INTERVAL)
+  if (isDue && !meta.isSubagent) {
+    const contract = fs.readFileSync(path.join(CAROL_ROOT, CONTRACT_COMMAND_FILE), 'utf8').replace(FRONTMATTER_PATTERN, '').trim()
+    injectSteps.push({ systemMessage: { systemMessage: sprintGate.getRoleReminder(role, contract) } })
+  }
   if (userInput && !state.isSprintLogInjected) {
     state.isSprintLogInjected = true
     isStateDirty = true

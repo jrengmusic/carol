@@ -54,6 +54,7 @@ for (const testCase of cases as any[]) {
     mock.clock(on, { now: ARMED_AT_MS })
     mock.env(on, { CAROL_ROOT: ROOT, ...(testCase.role ? { CAROL_ROLE: testCase.role } : {}), ...(testCase.workerEnvRole ? { CAROL_WORKER_ROLE: testCase.workerEnvRole } : {}) })
     const files = new Map(definitions)
+    files.set(ROOT + '/commands/contract.md', 'Check the current work against CONTRACT.')
     if (testCase.roleFile !== undefined) files.set(ROLE_FILE, testCase.roleFile)
     if (testCase.lingActive || testCase.lingManifestOnly) files.set(ROOT + '/' + LING_MANIFEST, LING_MANIFEST_TEXT)
     if (testCase.lingActive) LING_INDEX_FILES.forEach((relative) => files.set(ROOT + '/' + relative, ''))

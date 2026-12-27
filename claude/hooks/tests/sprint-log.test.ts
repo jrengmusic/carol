@@ -131,12 +131,13 @@ test('/truth injects truth.md body into additionalContext on every matching prom
 test('/hey injects the CAROL reminder of the session role', async ($, on) => {
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'MACHINIST' })
   on('fs.exists', () => ({ value: false }))
+  on('fs.read', () => ({ value: '---\ndescription: Contract\n---\n\nCheck the current work against CONTRACT.' }))
   on('classic.UserPromptSubmit', () => ({}))
 
   const first: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/hey', agent_type: 'MACHINIST' })
   expect(first.additionalContext?.length).toBe(1)
   expect(first.additionalContext[0]).toContain('CAROL reminder: you are MACHINIST.')
-  expect(first.additionalContext[0]).toContain('Ask only what no read can answer.')
+  expect(first.additionalContext[0]).toContain('Check the current work against CONTRACT.')
 
   const second: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/heyday', agent_type: 'MACHINIST' })
   expect(second.additionalContext).toBeUndefined()

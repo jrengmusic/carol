@@ -46,8 +46,9 @@ import {
   getReadPaths,
   getQuestionSourceDenial,
   getQuestionStopBlock,
-  getCommandReminder,
-  getReminder,
+  getRoleReminder,
+  isReminderDue,
+  HEY_COMMAND_PATTERN,
   REMINDER_STEP_INTERVAL,
   getSkippedReadBlock,
   getSprintEvents,
@@ -102,6 +103,7 @@ const GOPLAN_COMMAND_PATTERN = /^\s*\/goplan\b/i
 const TRUTH_COMMAND_PATTERN = /^\s*\/truth(?:\s|$)/i
 const FRONTMATTER_PATTERN = /^---\r?\n[\s\S]*?\r?\n---\r?\n?/
 const TRUTH_COMMAND_FILE = '/commands/truth.md'
+const CONTRACT_COMMAND_FILE = '/commands/contract.md'
 const COMPACT_INSTRUCTIONS = 'Preserve the active PLAN, implemented files, validation state, and pending ARCHITECT runtime test. List as open work only what the active PLAN or the words of ARCHITECT name. Do not list a test, a build or a check that neither one names.'
 const IDLE_STATE = 'idle'
 
@@ -213,6 +215,7 @@ async function getBashVerdict($, command, agentId, isBackground) {
 }
 
 async function failClosed($, e, next) {
+  $.ui.log('CAROL hook failed (' + next.error.kind + ') on ' + (e.tool ?? 'event') + ': ' + (next.error.message ?? ''))
   if (next.called) return next(e)
   return { deny: 'CAROL gate failed (' + next.error.kind + '), so this call was not run.' }
 }
@@ -380,10 +383,15 @@ async function getBuildVerdict($, e) {
   return undefined
 }
 
+async function getContractReminder($) {
+  const contract = await $.fs.read((await $.env.get('CAROL_ROOT')) + CONTRACT_COMMAND_FILE)
+  return getRoleReminder(await getRole($), contract.replace(FRONTMATTER_PATTERN, '').trim())
+}
+
 async function getStepReminder($, agentId) {
   if (await isSubagentCall($, agentId)) return undefined
-  await update($, stepCount, (count) => count + 1)
-  return getReminder(await getRole($), await read($, stepCount), REMINDER_STEP_INTERVAL)
+  const count = await update($, stepCount, (previous) => previous + 1)
+  return isReminderDue(count, REMINDER_STEP_INTERVAL) ? getContractReminder($) : undefined
 }
 
 export function register(on) {
@@ -391,7 +399,8 @@ export function register(on) {
     await update($, sessionAgentType, () => e.agent_type ?? '')
     const sprintLogContext = await getInitialSprintLogContext($, e)
     const truthContext = await getTruthCommandContext($, e)
-    const commandReminder = e.agent_id === undefined ? getCommandReminder(await getRole($), e.prompt ?? '') : undefined
+    const isReminderAsked = e.agent_id === undefined && HEY_COMMAND_PATTERN.test(e.prompt ?? '')
+    const commandReminder = isReminderAsked ? await getContractReminder($) : undefined
     const injected = [sprintLogContext, truthContext, commandReminder].filter((value) => value !== undefined)
     const result = await next(e)
     return injected.length === 0

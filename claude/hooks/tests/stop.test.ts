@@ -250,6 +250,7 @@ test('a compaction of the main conversation gives the reminder on the next step'
   mock.clock(on, { now: ARMED_AT_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'MACHINIST' })
   on('fs.exists', () => ({ value: false }))
+  on('fs.read', () => ({ value: 'Check the current work against CONTRACT.' }))
   on('session.cwd', () => ({ value: '/work' }))
   on('agent.list', () => ({ value: [] }) as any)
   on('tool.call', () => ({ result: 'ok' }))
