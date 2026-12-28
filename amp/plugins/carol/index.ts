@@ -267,7 +267,7 @@ export default async function (amp: PluginAPI) {
   const checks: Record<string, Check> = {
     [SHELL_TOOL]: (input, context) => {
       const command = String(input.command ?? '')
-      const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command)
+      const denial = sawGate.getShellDenial(command, context.isSubagent, canApply(context), SAW_TOOL) ?? sprintGate.getShellGitDenial(command, !context.isSubagent && context.role === MACHINIST_ROLE)
       return denial ?? { action: 'modify', input: { ...input, command: sawGate.getGuardedCommand(command, context.isSubagent, canApply(context)) } }
     },
     [READ_TOOL]: (input) => sawGate.getReadToolDenial(input.path, SAW_TOOL),

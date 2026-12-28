@@ -424,7 +424,7 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
 
   if (toolName === 'run_command') {
     const command = String(args.CommandLine || '')
-    const denial = gate.getShellDenial(command, meta.isSubagent, canApply(gate, meta), SAW_MCP_TOOL) ?? sprintGate.getShellGitDenial(command)
+    const denial = gate.getShellDenial(command, meta.isSubagent, canApply(gate, meta), SAW_MCP_TOOL) ?? sprintGate.getShellGitDenial(command, !meta.isSubagent && role === MACHINIST_ROLE)
     if (denial !== undefined) return { decision: 'deny', reason: denial }
     return getCommandOutput(gate, command, meta)
   }

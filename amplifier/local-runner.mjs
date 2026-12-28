@@ -66,7 +66,9 @@ export class LocalRunner {
     const rawTimeout = Number(args?.timeoutMs);
     const timeoutMs = rawTimeout > 0 ? Math.min(rawTimeout, MAX_BASH_TIMEOUT_MS) : DEFAULT_BASH_TIMEOUT_MS;
     const tail = Number(args?.tailChars) > 0 ? Number(args.tailChars) : DEFAULT_TAIL_CHARS;
-    const shellBin = process.platform === 'darwin' ? '/bin/zsh' : '/bin/bash';
+    const shellBin = process.platform === 'darwin'
+      ? '/bin/zsh'
+      : (process.platform === 'win32' ? 'bash' : '/bin/bash');
     const guarded = getGuardedCommand(command, false);
     const startedAt = Date.now();
 

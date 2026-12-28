@@ -112,11 +112,10 @@ where ARCHITECT specifies.
 
 ## Git
 
-All git runs through Housekeeper (`caroline --mcp`): `evidenceCommand` for read-only git, and
-`lane: "git"` for all other git operations. Shell git is denied. MACHINIST runs `lane: "git"`
+MACHINIST main sessions run git directly in the shell or via Housekeeper (`caroline --mcp`)
 freely without ARCHITECT's instruction (CAROL.md Git). "commit", "push", or "commit and push":
-run `lane: "git"` `commit-push` with the message written per the `commit-writer` skill. No AI
-attribution.
+run `git add -A`, `git commit`, and `git push` (or `lane: "git"` `commit-push`) with the message
+written per the `commit-writer` skill. No AI attribution.
 
 ## Questions and Stops
 

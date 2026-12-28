@@ -26,9 +26,9 @@ const DENIED_TOOL_ROWS = { edit: 'Edit', patch: 'Edit', grep: 'grep', write: 'Wr
 export const DENIED_TOOLS = Object.fromEntries(Object.entries(DENIED_TOOL_ROWS).map(([tool, row]) => [tool, getToolDenial(row, SAW_TOOL)]))
 export const SAW_TOOLS = Object.keys(DENIED_TOOLS)
 
-export function getShellDenial({ command, isSubagent, isBackground, canApply }) {
+export function getShellDenial({ command, isSubagent, isBackground, canApply, isMachinistSession = false }) {
   if (isSubagent && isBackground) return BACKGROUND_GATE
-  return getSawShellDenial(command, isSubagent, canApply, SAW_TOOL) ?? getShellGitDenial(command)
+  return getSawShellDenial(command, isSubagent, canApply, SAW_TOOL) ?? getShellGitDenial(command, !isSubagent && isMachinistSession)
 }
 
 export { getReadToolDenial, getRunDenial }

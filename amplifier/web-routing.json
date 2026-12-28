@@ -81,7 +81,7 @@
  },
  {
   "file": "contract/CAROL.md",
-  "find": "**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied in all\nharnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, `git-show`,\n`git-diff`) for read-only git and `lane: \"git\"` for all other git operations.\n",
+  "find": "**NON-MACHINIST GIT RUNS THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied for\nnon-MACHINIST sessions and specialist subagents. Use `evidenceCommand` (`git-status`, `git-log`,\n`git-show`, `git-diff`) for read-only git and `lane: \"git\"` for all other git operations.\n",
   "replace": "**ALL GIT COMMANDS RUN THROUGH `bash_run`.** The primary runs read-only git (`status`, `log`,\n`show`, `diff`) and instructed git operations through `bash_run`. Amplifier `saw-gate.mjs`\ndecides each call; a denial is final.\n"
  },
  {
@@ -96,12 +96,12 @@
  },
  {
   "file": "contract/CAROL.md",
-  "find": "**MACHINIST.** MACHINIST main sessions run `lane: \"git\"` freely. \"push\", \"commit\", or \"commit\nand push\" tells MACHINIST to run `commit-push` via Housekeeper at once: no scope check, no\n",
+  "find": "**MACHINIST.** MACHINIST main sessions run git directly in the shell or via `lane: \"git\"` freely.\n\"push\", \"commit\", or \"commit and push\" tells MACHINIST to commit and push at once: no scope\n",
   "replace": "**MACHINIST.** MACHINIST main sessions run git freely. \"push\", \"commit\", or \"commit\nand push\" tells MACHINIST to run `git add -A`, `git commit`, and `git push` via `bash_run` at once: no scope check, no\n"
  },
  {
   "file": "contract/CAROL.md",
-  "find": "**Hook enforcement.** `claude/hooks/sprint-gate.mjs` holds the shared git gate. The hooks of all\nfour harnesses deny shell git and gate `caroline` git calls.\n",
+  "find": "**Hook enforcement.** `claude/hooks/sprint-gate.mjs` holds the shared git gate. The hooks of all\nfour harnesses allow shell git for MACHINIST main sessions and gate all other git calls.\n",
   "replace": "**Enforcement.** On the web, no hook runs this gate. The primary obeys it; Amplifier `saw-gate.mjs`\nstill gates `bash_run`.\n"
  },
  {
@@ -186,12 +186,12 @@
  },
  {
   "file": "primaries/machinist.md",
-  "find": "All git runs through Housekeeper (`caroline --mcp`): `evidenceCommand` for read-only git, and\n`lane: \"git\"` for all other git operations. Shell git is denied. MACHINIST runs `lane: \"git\"`\n",
+  "find": "MACHINIST main sessions run git directly in the shell or via Housekeeper (`caroline --mcp`)\nfreely without ARCHITECT's instruction (CAROL.md Git). \"commit\", \"push\", or \"commit and push\":\n",
   "replace": "All git runs through `bash_run`; Amplifier `saw-gate.mjs` decides each call. MACHINIST runs git\n"
  },
  {
   "file": "primaries/machinist.md",
-  "find": "run `lane: \"git\"` `commit-push` with the message written per the `commit-writer` skill. No AI\n",
+  "find": "run `git add -A`, `git commit`, and `git push` (or `lane: \"git\"` `commit-push`) with the message\n",
   "replace": "run `git add -A`, `git commit`, and `git push` through `bash_run` with the message written per the `commit-writer` skill. No AI\n"
  },
  {

@@ -173,7 +173,8 @@ export function isGitEvidence(input) {
   return EVIDENCE_GIT_COMMANDS.has(input?.evidenceCommand)
 }
 
-export function getShellGitDenial(command) {
+export function getShellGitDenial(command, isMachinistSession = false) {
+  if (isMachinistSession) return undefined
   return GIT_COMMAND_PATTERN.test(String(command ?? '')) ? GIT_SHELL_GATE : undefined
 }
 

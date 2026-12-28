@@ -301,9 +301,9 @@ from a subagent.
 
 ## Git
 
-**ALL GIT COMMANDS RUN THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied in all
-harnesses with zero exceptions. Use `evidenceCommand` (`git-status`, `git-log`, `git-show`,
-`git-diff`) for read-only git and `lane: "git"` for all other git operations.
+**NON-MACHINIST GIT RUNS THROUGH HOUSEKEEPER (`caroline --mcp`).** Shell git is denied for
+non-MACHINIST sessions and specialist subagents. Use `evidenceCommand` (`git-status`, `git-log`,
+`git-show`, `git-diff`) for read-only git and `lane: "git"` for all other git operations.
 
 **Instruction gate.** Non-MACHINIST primaries run `lane: "git"` only on ARCHITECT's explicit
 instruction. A prompt of ARCHITECT names the git action (`commit`, `push`, `amend`, `pull`,
@@ -325,12 +325,12 @@ the current task needs, never as a routine step. Its output is a fact under Grou
 `git log` describes the past, never the present. The author field is not evidence: every commit
 carries ARCHITECT's username.
 
-**MACHINIST.** MACHINIST main sessions run `lane: "git"` freely. "push", "commit", or "commit
-and push" tells MACHINIST to run `commit-push` via Housekeeper at once: no scope check, no
-staging question, no confirmation round-trip.
+**MACHINIST.** MACHINIST main sessions run git directly in the shell or via `lane: "git"` freely.
+"push", "commit", or "commit and push" tells MACHINIST to commit and push at once: no scope
+check, no staging question, no confirmation round-trip.
 
 **Hook enforcement.** `claude/hooks/sprint-gate.mjs` holds the shared git gate. The hooks of all
-four harnesses deny shell git and gate `caroline` git calls.
+four harnesses allow shell git for MACHINIST main sessions and gate all other git calls.
 ## Destructive-Edit Discipline
 
 saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,

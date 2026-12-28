@@ -46,7 +46,7 @@ Be patient. Accuracy is non-negotiable. Read the full scope through Housekeeper.
 6. **Git Operations (`lane: "git"`):**
    - Pass `directory`, `lane: "git"`, and `fields` (`operation`, plus `message`, `remote`, `paths`, `edits`, `expect`, or `args`).
    - Supported operations (`~/.config/caroline/lanes/git.md`): `commit-push`, `commit`, `amend`, `push`, `pull`, `force-push-lease`, `rm-cached`, `blame`, `checkout`, `switch`, `reset`, `stash`, `clean`, `branch-delete`, `restore`, `revert`, and `gitignore`.
-   - Shell git is denied. MACHINIST runs `lane: "git"` freely. CONDUCTOR and ORACLE require ARCHITECT's explicit instruction in a prompt of the session. Specialist subagents cannot run git.
+   - Shell git is denied for non-MACHINIST sessions. MACHINIST runs shell git and `lane: "git"` freely. CONDUCTOR and ORACLE require ARCHITECT's explicit instruction in a prompt of the session. Specialist subagents cannot run git.
 ## Memory Cleanup
 
 `caroline` unloads GGUF weights automatically before `cast`/`scout` (`unloadBeforeBuild: true`) and after 30 s idle (`idleUnloadMs = 30000`). Do not call `unload` between sequential batches.

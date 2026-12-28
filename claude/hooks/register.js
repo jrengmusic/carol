@@ -210,7 +210,8 @@ async function canApply($, agentId) {
 async function getBashVerdict($, command, agentId, isBackground) {
   const isSubagent = await isSubagentCall($, agentId)
   if (isSubagent && isBackground) return { deny: BACKGROUND_GATE }
-  const denial = getShellDenial(command, isSubagent, await canApply($, agentId), SAW_MCP_TOOL) ?? getShellGitDenial(command)
+  const isMachinistSession = !isSubagent && ((await getRole($)) === MACHINIST_ROLE || (await read($, sessionAgentType)) === MACHINIST_ROLE)
+  const denial = getShellDenial(command, isSubagent, await canApply($, agentId), SAW_MCP_TOOL) ?? getShellGitDenial(command, isMachinistSession)
   return denial === undefined ? undefined : { deny: denial }
 }
 

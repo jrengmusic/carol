@@ -201,7 +201,8 @@ test('caroline git lane and evidence gates across roles, manifests, and subagent
 
   const machinist = await makeCarol({ rootAgent: 'machinist' })
   await machinist.prompt('hello')
-  expect(await machinist.callTool('shell', { command: 'git push' })).toBe('deny')
+  expect(await machinist.callTool('shell', { command: 'git push' })).toBe('allow')
+  expect(await machinist.callTool('shell', { command: 'git push' }, { isSubagent: true })).toBe('deny')
   expect(await machinist.callTool('caroline_run', { directory: machinist.work, lane: 'git', fields: { operation: 'push' } })).toBe('allow')
   expect(await machinist.callTool('caroline_run', { directory: machinist.work, lane: 'git', fields: { operation: 'commit-push', message: 'x' } })).toBe('allow')
   await machinist.close()

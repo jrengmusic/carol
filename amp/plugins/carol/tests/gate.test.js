@@ -182,7 +182,7 @@ test('shell git is denied and caroline git lane gates by role and instruction', 
 
   const machinist = await makeAmp('MACHINIST')
   await machinist.prompt('hello')
-  expect(await machinist.callTool('shell_command', { command: 'git push' })).toBe(REJECT)
+  expect(await machinist.callTool('shell_command', { command: 'git push' })).toBe(ALLOW)
   expect(await machinist.callTool('mcp__caroline__run', gitWrite)).toBe(ALLOW)
 })
 
