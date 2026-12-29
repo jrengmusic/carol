@@ -80,9 +80,22 @@ test('the pre-plan Auditor searches before it opens the PLAN, and its brief give
   expect(agy.stop(CHILD, 'BRIEF:\n- Inventory: 1.1 confirmed (jam_String.h:172)')).toBeUndefined()
 })
 
-test('the PreToolUse matcher names each tool that the gate handles', async () => {
+test('direct mcp_<server>_<tool> calls record contract reads and enforce PreToolUse gates', () => {
+  const agy = makeAgy()
+  const ask = () => agy.callTool(ROOT, 'ask_question', { questions: [{ question: 'Pick one?', options: ['A (MANIFESTO.md)', 'B (CODING.md)'] }] })
+  expect(ask()).toBe(DENY)
+  CONTRACT.forEach((Path) => agy.finishTool(ROOT, 'mcp_carol_saw_run', { directory: agy.work, arguments: ['page', Path, '--no-limit'] }))
+  expect(ask()).toBe(ALLOW)
+  expect(agy.callTool(ROOT, 'mcp_carol_scout_run', { directory: agy.work })).toBe(DENY)
+  expect(agy.callTool(ROOT, 'mcp_carol_whatdbg_launch', { directory: agy.work })).toBe(DENY)
+})
+
+test('the PreToolUse and PostToolUse matchers name each tool that the gate handles', async () => {
   const hooks = await Bun.file(path.join(import.meta.dir, '..', '..', 'hooks.json')).json()
-  const { matcher } = hooks['carol-protocol-gates'].PreToolUse[0]
-  const tools = ['run_command', 'write_file', 'edit_file', 'grep_search', 'read_file', 'ask_question', 'invoke_subagent', 'call_mcp_tool']
-  expect(tools.filter((tool) => !matcher.split('|').includes(tool))).toEqual([])
+  const preTools = ['run_command', 'write_file', 'edit_file', 'grep_search', 'read_file', 'ask_question', 'invoke_subagent', 'call_mcp_tool', 'mcp_.*']
+  const postTools = ['ask_question', 'invoke_subagent', 'call_mcp_tool', 'mcp_.*']
+  const preMatcher = hooks['carol-protocol-gates'].PreToolUse[0].matcher.split('|')
+  const postMatcher = hooks['carol-protocol-gates'].PostToolUse[0].matcher.split('|')
+  expect(preTools.filter((tool) => !preMatcher.includes(tool))).toEqual([])
+  expect(postTools.filter((tool) => !postMatcher.includes(tool))).toEqual([])
 })

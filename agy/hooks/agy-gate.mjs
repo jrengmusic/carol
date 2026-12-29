@@ -32,6 +32,8 @@ const CAROLINE_SERVER_PATTERN = /^(?:carol_)?caroline$/
 const WORKER_SERVER_PATTERN = /^(?:carol_)?worker$/
 const LING_SERVER_PATTERN = /^(?:carol_)?ling$/
 const WORKER_RUN_TOOL = 'run'
+const MCP_TOOL_NAME = 'call_mcp_tool'
+const DIRECT_MCP_TOOL_PATTERN = /^mcp_((?:carol_)?(?:scout|whatdbg|saw|caroline|worker|ling))_(.+)$/
 const SAW_MCP_TOOL = 'carol_saw'
 const SCOUT_GATE = 'scout MCP is restricted to Instrumentalist (caroline --mcp profileManifest) only (CAROL.md Profiling). Write the manifest and invoke caroline --mcp with profileManifest.'
 const WHATDBG_GATE = 'whatdbg MCP is restricted to Instrumentalist (caroline --mcp traceProgram) only (CAROL.md Debugging). Invoke caroline --mcp with traceProgram.'
@@ -485,8 +487,9 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
     }
     return { decision: 'allow' }
   }
-  if (toolName === 'call_mcp_tool') {
-    const serverName = String(args.ServerName || '')
+  const mcpCall = getMcpCall(toolName, args)
+  if (mcpCall !== undefined) {
+    const { serverName, mcpToolName, input } = mcpCall
     const { isSubagent } = meta
     if (SCOUT_SERVER_PATTERN.test(serverName)) {
       return { decision: 'deny', reason: SCOUT_GATE }
@@ -495,28 +498,28 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       return { decision: 'deny', reason: WHATDBG_GATE }
     }
     if (LING_SERVER_PATTERN.test(serverName)) {
-      state.lingFiles = [...new Set([...state.lingFiles, ...gate.getLingFiles(JSON.stringify(args.Arguments ?? {}))])]
+      state.lingFiles = [...new Set([...state.lingFiles, ...gate.getLingFiles(JSON.stringify(input))])]
       saveState(payload.conversationId, state)
     }
     if (CAROLINE_SERVER_PATTERN.test(serverName)) {
       const isGitInstructed = state.isGitInstructed || (meta.parentId !== '' && loadState(sprintGate, meta.parentId).isGitInstructed)
-      const denial = getBuildDenialFor(sprintGate, payload, state, args.Arguments ?? {}, isSubagent, role, isGitInstructed)
+      const denial = getBuildDenialFor(sprintGate, payload, state, input, isSubagent, role, isGitInstructed)
       if (denial !== undefined) return { decision: 'deny', reason: denial }
     }
-    if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
+    if (WORKER_SERVER_PATTERN.test(serverName) && mcpToolName === WORKER_RUN_TOOL) {
       if (!HEADLESS_BACKENDS.includes(state.workerBackend)) {
         return { decision: 'deny', reason: WORKERS_NATIVE_GATE }
       }
-      const passedBackend = String(args.Arguments?.backend ?? '').toLowerCase()
+      const passedBackend = String(input.backend ?? '').toLowerCase()
       if (passedBackend !== state.workerBackend) {
         return { decision: 'deny', reason: getBackendMismatchGate(state.workerBackend, passedBackend || 'default') }
       }
-      const targetRole = String(args.Arguments?.role || '').toLowerCase()
+      const targetRole = String(input.role || '').toLowerCase()
       if (!isSubagent && role === MACHINIST_ROLE && targetRole === ENGINEER_AGENT) {
         return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
       }
       if (targetRole === AUDITOR_AGENT) {
-        const scopeDenial = sprintGate.getAuditScopeDenial(args.Arguments?.prompt, state.isPlanAuditPending)
+        const scopeDenial = sprintGate.getAuditScopeDenial(input.prompt, state.isPlanAuditPending)
         if (scopeDenial !== undefined) return { decision: 'deny', reason: scopeDenial }
       }
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
@@ -532,14 +535,14 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       return { decision: 'allow' }
     }
     if (SAW_SERVER_PATTERN.test(serverName)) {
-      const runArguments = args.Arguments?.arguments ?? []
+      const runArguments = input.arguments ?? []
       const isConductorMain = !isSubagent && role === DEFAULT_ROLE
       const lingFiles = isLingActive(gate, payload) ? state.lingFiles : undefined
-      const denial = gate.getRunDenial(runArguments, args.Arguments?.directory, isSubagent, canApply(gate, meta), lingFiles !== undefined, isConductorMain, lingFiles) ?? getPlanReadDenialFor(gate, sprintGate, payload, state, meta, sprintGate.getRunTargets(runArguments, args.Arguments?.directory))
+      const denial = gate.getRunDenial(runArguments, input.directory, isSubagent, canApply(gate, meta), lingFiles !== undefined, isConductorMain, lingFiles) ?? getPlanReadDenialFor(gate, sprintGate, payload, state, meta, sprintGate.getRunTargets(runArguments, input.directory))
       if (denial !== undefined) return { decision: 'deny', reason: denial }
-      const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: args.Arguments?.directory, stdin: args.Arguments?.stdin, isConductorSession: isConductorMain })
+      const logDenial = sprintGate.getSprintLogDenial({ runArguments, directory: input.directory, stdin: input.stdin, isConductorSession: isConductorMain })
       if (logDenial !== undefined) return { decision: 'deny', reason: logDenial }
-      if (isConductorMain && sprintGate.isPlanWrite(runArguments, args.Arguments?.directory) && !state.isContractChecked) {
+      if (isConductorMain && sprintGate.isPlanWrite(runArguments, input.directory) && !state.isContractChecked) {
         const loadDenial = sprintGate.getContractLoadDenial(state.contractReads, sprintGate.PLAN_CONTRACT_GATE)
         if (loadDenial !== undefined) return { decision: 'deny', reason: loadDenial }
         setContractChecked(payload, state)
@@ -547,8 +550,8 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       }
       const planDenial = sprintGate.getPlanWriteDenial({
         runArguments,
-        directory: args.Arguments?.directory,
-        stdin: args.Arguments?.stdin,
+        directory: input.directory,
+        stdin: input.stdin,
         isConductorSession: isConductorMain,
         isDiscoverySurface: isDiscoverySurface(gate, payload),
         isDiscoveryReady: state.isDiscoveryReady,
@@ -560,6 +563,23 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
   }
 
   return { decision: 'allow' }
+}
+
+function getMcpCall(toolName, args) {
+  if (toolName === MCP_TOOL_NAME) {
+    return {
+      serverName: String(args.ServerName || ''),
+      mcpToolName: String(args.ToolName || ''),
+      input: args.Arguments ?? {}
+    }
+  }
+  const match = DIRECT_MCP_TOOL_PATTERN.exec(toolName)
+  if (!match) return undefined
+  return {
+    serverName: match[1],
+    mcpToolName: match[2],
+    input: args ?? {}
+  }
 }
 
 function setContractChecked(payload, state) {
@@ -579,6 +599,7 @@ function addContractDocuments(sprintGate, payload, state, documents) {
 function handlePostToolUse(sprintGate, payload, state, meta) {
   const toolName = payload.toolCall?.name || ''
   const args = payload.toolCall?.args || {}
+  const mcpCall = getMcpCall(toolName, args)
 
   if (toolName === 'ask_question') {
     state.isContractChecked = false
@@ -587,29 +608,28 @@ function handlePostToolUse(sprintGate, payload, state, meta) {
     if (isConductorSession(meta) && String(args.TypeName || '').toLowerCase() === AUDITOR_AGENT) {
       removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
     }
-  } else if (toolName === 'call_mcp_tool' && payload.error) {
-    const serverName = String(args.ServerName || '')
-    if (WORKER_SERVER_PATTERN.test(serverName) && String(args.ToolName || '') === WORKER_RUN_TOOL) {
-      if (isConductorSession(meta) && String(args.Arguments?.role || '').toLowerCase() === AUDITOR_AGENT) {
+  } else if (mcpCall !== undefined && payload.error) {
+    const { serverName, mcpToolName, input } = mcpCall
+    if (WORKER_SERVER_PATTERN.test(serverName) && mcpToolName === WORKER_RUN_TOOL) {
+      if (isConductorSession(meta) && String(input.role || '').toLowerCase() === AUDITOR_AGENT) {
         removeLastAuditEvent(sprintGate, payload, state, state.isPlanAuditPending ? sprintGate.PLAN_AUDIT_EVENT : sprintGate.AUDIT_EVENT)
       }
     }
-  } else if (toolName === 'call_mcp_tool' && !payload.error) {
-    const serverName = String(args.ServerName || '')
+  } else if (mcpCall !== undefined && !payload.error) {
+    const { serverName, input } = mcpCall
     if (SAW_SERVER_PATTERN.test(serverName)) {
-      const runArguments = args.Arguments?.arguments ?? []
-      const paths = sprintGate.getReadPaths(runArguments).map((target) => sprintGate.getAbsolutePath(args.Arguments?.directory, target))
+      const runArguments = input.arguments ?? []
+      const paths = sprintGate.getReadPaths(runArguments).map((target) => sprintGate.getAbsolutePath(input.directory, target))
       removeBriefPaths(sprintGate, payload, state, paths, meta)
-      addContractDocuments(sprintGate, payload, state, sprintGate.getContractPageDocuments(runArguments, args.Arguments?.directory))
-      if (isConductorSession(meta) && sprintGate.isPlanWrite(runArguments, args.Arguments?.directory) && runArguments.includes('--apply')) {
+      addContractDocuments(sprintGate, payload, state, sprintGate.getContractPageDocuments(runArguments, input.directory))
+      if (isConductorSession(meta) && sprintGate.isPlanWrite(runArguments, input.directory) && runArguments.includes('--apply')) {
         state.isPlanAuditPending = true
         saveState(payload.conversationId, state)
       }
-    } else if (meta.isSubagent && CAROLINE_SERVER_PATTERN.test(serverName) && sprintGate.isQueryCall(args.Arguments)) {
+    } else if (meta.isSubagent && CAROLINE_SERVER_PATTERN.test(serverName) && sprintGate.isQueryCall(input)) {
       state.isSearchReady = true
       saveState(payload.conversationId, state)
     } else if (isConductorSession(meta) && CAROLINE_SERVER_PATTERN.test(serverName)) {
-      const input = args.Arguments ?? {}
       const manifest = input.manifest === undefined ? '' : sprintGate.getAbsolutePath(input.directory, input.manifest)
       const manifestText = manifest !== '' && fs.existsSync(manifest) ? fs.readFileSync(manifest, 'utf8') : ''
       if (sprintGate.isSlotBuild(input, manifestText, state.isBuildGranted)) addSprintEvent(sprintGate, payload, state, sprintGate.BUILD_EVENT)
