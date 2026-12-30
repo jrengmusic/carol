@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { LING_INDEX_FILES, LING_MANIFEST_TEXT, PLAN_AUDIT_PROMPT, getPlanText } from './cases'
+import { LING_INDEX_FILES, LING_MANIFEST_TEXT, PLAN_AUDIT_PROMPT, getPlanText, getPortableTestPath } from './cases'
 
 const ROOT = '/carol-root'
 const WORK = '/work'
@@ -44,9 +44,9 @@ function getFiles() {
 function arrange(on: any, role: string, files: Map<string, string>, clock: { logMs: number }, toolOutcomes: Record<string, any> = {}) {
   mock.clock(on, { now: NOW_MS })
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: role })
-  on('fs.exists', ($: any, e: any) => ({ value: files.has(e.path) }))
-  on('fs.read', ($: any, e: any) => ({ value: files.get(e.path) }))
-  on('fs.stat', ($: any, e: any) => ({ value: { kind: e.path === REPOSITORY_FOLDER ? 'dir' : 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
+  on('fs.exists', ($: any, e: any) => ({ value: files.has(getPortableTestPath(e.path)) }))
+  on('fs.read', ($: any, e: any) => ({ value: files.get(getPortableTestPath(e.path)) }))
+  on('fs.stat', ($: any, e: any) => ({ value: { kind: getPortableTestPath(e.path) === REPOSITORY_FOLDER ? 'dir' : 'file', size: 1, mtimeMs: clock.logMs, isLink: false } }))
   on('session.cwd', () => ({ value: WORK }))
   on('agent.list', () => ({ value: [{ id: ENGINEER_ID, type: 'Engineer', description: '' }, { id: AUDITOR_ID, type: 'Auditor', description: '' }] }) as any)
   on('agent.report', ($: any, e: any) => ({ text: e.text }))

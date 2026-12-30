@@ -80,7 +80,7 @@ for (const testCase of cases.filter((candidate) => candidate.workerEnvRole === u
     await openContractGateForPlanTool(carol, testCase.tool)
     expect(await callTool(carol, testCase)).toBe(RULINGS[testCase.name] ?? testCase.expect)
     if (testCase.expectCommand !== undefined) expect(carol.lastInput.command).toBe(testCase.expectCommand)
-    if (testCase.expectCommandStart !== undefined) expect(carol.lastInput.command).toStartWith(testCase.expectCommandStart)
+    if (testCase.expectCommandStart !== undefined) expect(carol.lastInput.command).toStartWith(process.platform === 'win32' ? testCase.command : testCase.expectCommandStart)
     if (testCase.contextLinesOnLastPrompt !== undefined) {
       expect(lastText.split(CONTEXT_SEPARATOR).length - 1).toBe(testCase.contextLinesOnLastPrompt)
     }

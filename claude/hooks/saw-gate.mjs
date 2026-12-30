@@ -173,7 +173,7 @@ function getDeniedTool(unquoted, isSubagent, canApply = false) {
 
 export function getToolDenial(tool, mcpToolName) {
   const mcp = SAW_CALLS.get(tool)
-  return tool + ' is denied (CAROL.md Destructive-Edit Discipline). Use saw MCP (' + mcpToolName + '): ' + mcp + '. Help: arguments ["<verb>", "--help"].'
+  return tool + ' is denied (CAROL.md Destructive-Edit Discipline). Call saw MCP (' + mcpToolName + ') with directory "<abs_path>" and arguments ' + mcp + '. Help: arguments ["<verb>", "--help"].'
 }
 
 export function getShellDenial(command, isSubagent, canApply, mcpToolName) {

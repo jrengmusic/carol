@@ -22,6 +22,8 @@ const AUDIT_FILE_EXTENSION_PATTERN = /[A-Za-z0-9_-]\.(?:h|hh|hpp|hxx|inl|ipp|c|c
 const AUDIT_META_FILE_PATTERN = /^(?:MANIFESTO|CODING|NAMES|CAROL|SPEC|ARCHITECTURE|DEBT|README|SPRINT-LOG|SKILL|auditor|PLAN(?:-[^/\\]+)?|RFC(?:-[^/\\]+)?|user-modules-info|modules|index|project-info)\.md$/i
 const URL_PATTERN = /^https?:\/\//i
 const ABSOLUTE_PATTERN = /^(?:[\\/]|[A-Za-z]:)/
+const PATH_SEPARATOR_PATTERN = /\\+/g
+const TRAILING_SEPARATOR_PATTERN = /\/+$/
 const MANIFEST_CAST_PATTERN = /^\|[^|\n]*\|\s*cast\s*\|/m
 const GIT_LANE = 'git'
 const MANIFEST_GIT_PATTERN = /^\|[^|\n]*\|\s*git\s*\|/m
@@ -362,8 +364,14 @@ export function getAuditDenial({ events, isNoGateArmed, isAuditInstructed, isPla
   return undefined
 }
 
+function getPortablePath(target) {
+  return String(target ?? '').replace(PATH_SEPARATOR_PATTERN, '/')
+}
+
 export function getAbsolutePath(directory, target) {
-  return ABSOLUTE_PATTERN.test(target) ? target : directory + '/' + target
+  const portableTarget = getPortablePath(target)
+  if (ABSOLUTE_PATTERN.test(portableTarget)) return portableTarget
+  return getPortablePath(directory).replace(TRAILING_SEPARATOR_PATTERN, '') + '/' + portableTarget
 }
 
 export function getBriefPaths(text) {

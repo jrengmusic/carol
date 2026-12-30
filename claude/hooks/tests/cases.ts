@@ -4,6 +4,9 @@ export const LING_INDEX_FILES = ['docs/xml/index.xml', 'Builds/Debug/compile_com
 export const SOURCED_QUESTIONS = [{ question: 'SPEC.md:12 names two output formats. Which one ships?' }]
 export const PLAN_AUDIT_PROMPT = 'ARCHITECT: "split the codec from the reader". Review PLAN-codec.md. The RFC is RFC-codec.md.'
 export const getPlanText = (absenceRow: string) => '# PLAN: Codec\n\n## Framework Inventory\n\n### 1. API\n\n| Need | Module | API | Source | Step |\n|---|---|---|---|---|\n| Text | jam_core | `jam::String` | `jam_String.h:172` | 1 |\n\n### 6. Absence\n\n| Need | Query | Result | Nearest type | Why no extension |\n|---|---|---|---|---|\n' + absenceRow + '\n\n## Steps\n\n### Step 1: Codec\n'
+const WINDOWS_DRIVE_PATTERN = /^[A-Za-z]:/
+const WINDOWS_SEPARATOR_PATTERN = /\\+/g
+export const getPortableTestPath = (target: string) => target.replace(WINDOWS_DRIVE_PATTERN, '').replace(WINDOWS_SEPARATOR_PATTERN, '/')
 
 export default [
   { name: 'git status in shell denied', prompts: ['hello'], tool: 'Bash', command: 'git status', expect: 'deny' },

@@ -1,5 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 import { extractLatestSprintEntry } from '../sprint-log.mjs'
+import { getPortableTestPath } from './cases'
 
 const ROOT = '/carol-root'
 const SAMPLE_LOG = [
@@ -69,7 +70,7 @@ test('extractLatestSprintEntry returns undefined for empty template', () => {
 
 test('CONDUCTOR first prompt injects latest sprint entry once', async ($, on) => {
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
-  on('fs.exists', ($, e) => ({ value: e.path === '/work/carol/SPRINT-LOG.md' }))
+  on('fs.exists', ($, e) => ({ value: getPortableTestPath(e.path) === '/work/carol/SPRINT-LOG.md' }))
   on('fs.read', () => ({ value: SAMPLE_LOG }))
   on('classic.UserPromptSubmit', () => ({}))
 
@@ -112,8 +113,8 @@ const SAMPLE_TRUTH = [
 
 test('/truth injects truth.md body into additionalContext on every matching prompt', async ($, on) => {
   mock.env(on, { CAROL_ROOT: ROOT, CAROL_ROLE: 'CONDUCTOR' })
-  on('fs.exists', ($, e) => ({ value: e.path === '/work/carol/SPRINT-LOG.md' || e.path === ROOT + '/commands/truth.md' }))
-  on('fs.read', ($, e) => ({ value: e.path === ROOT + '/commands/truth.md' ? SAMPLE_TRUTH : SAMPLE_LOG }))
+  on('fs.exists', ($, e) => ({ value: getPortableTestPath(e.path) === '/work/carol/SPRINT-LOG.md' || getPortableTestPath(e.path) === ROOT + '/commands/truth.md' }))
+  on('fs.read', ($, e) => ({ value: getPortableTestPath(e.path) === ROOT + '/commands/truth.md' ? SAMPLE_TRUTH : SAMPLE_LOG }))
   on('classic.UserPromptSubmit', () => ({}))
 
   const first: any = await $.classic.UserPromptSubmit({ session_id: 't', hook_event_name: 'UserPromptSubmit', cwd: '/work', prompt: '/truth check this', agent_type: '' })

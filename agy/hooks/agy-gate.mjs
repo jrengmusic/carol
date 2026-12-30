@@ -50,14 +50,44 @@ const CAROL_ROOT = process.env.CAROL_ROOT || path.join(os.homedir(), '.carol')
 const STATE_DIR = path.join(CAROL_ROOT, '.tmp')
 const SUMMARIES_DB = 'conversation_summaries.db'
 const DEFAULT_AGY_DIR = path.join(os.homedir(), '.gemini', 'antigravity-cli')
+const AGY_MCP_DIR = path.join(DEFAULT_AGY_DIR, 'mcp')
+const AGY_MCP_SCHEMA_FILE_PATTERN = /^(?:[^/\\]+\.json|instructions\.md)$/i
+const AGY_MCP_SCHEMA_DEPTH = 2
+const PATH_SPLIT_PATTERN = /[/\\]/
 const SQLITE_TIMEOUT_MS = 1000
 const AGY_PLUGIN_AGENTS_DIR = path.join(os.homedir(), '.gemini', 'config', 'plugins', 'carol', 'agents')
 const MODEL_LINE_PATTERN = /^model:\s*(\S+)/m
+const CLAUDE_MODEL_PATTERN = /^claude-/i
 const AGY_SUBAGENT_MODELS = Object.freeze({
   engineer: 'Gemini Helium (Medium)',
   librarian: 'Gemini Helium (Medium)',
 })
+const AGY_CLAUDE_SUBAGENT_MODELS = Object.freeze({
+  engineer: 'flash',
+  librarian: 'flash',
+})
 const AGY_PINNED_MODEL_GATE = 'Pass the pinned Model for this subagent (CAROL.md Subagent Model). Expected Model:'
+
+function isInsideMcpDir(mcpDir, resolvedPath) {
+  const relative = path.relative(mcpDir, resolvedPath)
+  const parts = relative.split(PATH_SPLIT_PATTERN)
+  return !path.isAbsolute(relative)
+    && parts.length === AGY_MCP_SCHEMA_DEPTH
+    && parts[0] !== ''
+    && parts[0] !== '.'
+    && parts[0] !== '..'
+    && !parts[0].includes(':')
+    && AGY_MCP_SCHEMA_FILE_PATTERN.test(parts[1])
+}
+
+function isAgyMcpSchemaPath(payload, filePath) {
+  if (typeof filePath !== 'string' || filePath === '') return false
+  const resolved = path.resolve(filePath)
+  const payloadMcpDir = payload.artifactDirectoryPath
+    ? path.resolve(payload.artifactDirectoryPath, '..', '..', 'mcp')
+    : AGY_MCP_DIR
+  return isInsideMcpDir(payloadMcpDir, resolved) || isInsideMcpDir(AGY_MCP_DIR, resolved)
+}
 
 function getRole(meta) {
   if (meta && !meta.isSubagent && meta.agentName) return meta.agentName.toUpperCase()
@@ -435,7 +465,9 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
   if (toolName === 'write_file') return { decision: 'deny', reason: gate.getToolDenial('Write', SAW_MCP_TOOL) }
   if (toolName === 'grep_search') return { decision: 'deny', reason: gate.getToolDenial('grep', SAW_MCP_TOOL) }
   if (toolName === 'read_file' || toolName === 'Read') {
-    const denial = gate.getReadToolDenial(args.Path ?? args.file_path, SAW_MCP_TOOL)
+    const targetPath = args.Path ?? args.file_path
+    if (isAgyMcpSchemaPath(payload, targetPath)) return { decision: 'allow' }
+    const denial = gate.getReadToolDenial(targetPath, SAW_MCP_TOOL)
     return denial === undefined ? { decision: 'allow' } : { decision: 'deny', reason: denial }
   }
 
@@ -462,7 +494,10 @@ async function handlePreToolUse(gate, sprintGate, payload, state, meta) {
       return { decision: 'deny', reason: MACHINIST_ENGINEER_GATE }
     }
     const passedModel = String(args.Model || '')
-    const pinnedModel = AGY_SUBAGENT_MODELS[targetRole]
+    const pinnedModels = CLAUDE_MODEL_PATTERN.test(getActiveParentModel(payload.transcriptPath))
+      ? AGY_CLAUDE_SUBAGENT_MODELS
+      : AGY_SUBAGENT_MODELS
+    const pinnedModel = pinnedModels[targetRole]
     const modelDenial = pinnedModel !== undefined
       ? (passedModel === pinnedModel ? undefined : AGY_PINNED_MODEL_GATE + ' ' + pinnedModel)
       : sprintGate.getSubagentModelDenial(getExpectedAgyModel(targetRole), passedModel)
@@ -656,6 +691,11 @@ function getTranscriptEntries(transcriptPath) {
 function getLastAssistantMessage(transcriptPath) {
   const entry = getTranscriptEntries(transcriptPath).findLast((candidate) => candidate.type === ASSISTANT_TYPE && typeof candidate.content === 'string')
   return entry?.content ?? ''
+}
+
+function getActiveParentModel(transcriptPath) {
+  const entry = getTranscriptEntries(transcriptPath).findLast((candidate) => candidate.type === ASSISTANT_TYPE && typeof candidate.model === 'string')
+  return entry?.model ?? ''
 }
 
 function handleStop(sprintGate, payload, state, meta) {

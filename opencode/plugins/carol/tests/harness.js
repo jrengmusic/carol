@@ -167,7 +167,11 @@ export async function makeCarol({ rootAgent, childAgent = 'engineer', childTitle
     },
     async close() {
       cleanup()
-      directories.forEach((directory) => rmSync(directory, { recursive: true, force: true }))
+      for (const directory of [root, work]) {
+        const index = directories.indexOf(directory)
+        if (index !== -1) directories.splice(index, 1)
+        rmSync(directory, { recursive: true, force: true })
+      }
     },
   }
 }

@@ -510,13 +510,18 @@ export default {
     })
 
     let reloadTimer
+    let isClosed = false
     const watchers = WATCHED_DIRECTORIES.map((directory) =>
       watch(path.join(root, directory), () => {
-        clearTimeout(reloadTimer)
-        reloadTimer = setTimeout(() => {
-          definitions = readAgentDefinitions(root)
-          void ctx.agent.reload().catch(console.error)
-        }, RELOAD_DELAY_MS)
+        if (!isClosed) {
+          clearTimeout(reloadTimer)
+          reloadTimer = setTimeout(() => {
+            if (!isClosed) {
+              definitions = readAgentDefinitions(root)
+              void ctx.agent.reload().catch(console.error)
+            }
+          }, RELOAD_DELAY_MS)
+        }
       }),
     )
 
@@ -599,6 +604,7 @@ export default {
     })().catch(console.error)
 
     return () => {
+      isClosed = true
       controller.abort()
       clearTimeout(reloadTimer)
       watchers.forEach((watcher) => watcher.close())

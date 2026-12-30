@@ -30,9 +30,11 @@ function makeAgy() {
   }
 
   return {
+    root,
     work,
     prompt: (lastUserInput) => runHook(ROOT, 'PreInvocation', { lastUserInput }),
-    callTool: (conversationId, name, args) => runHook(conversationId, 'PreToolUse', { toolCall: { name, args } }).decision,
+    callTool: (conversationId, name, args, extra = {}) => runHook(conversationId, 'PreToolUse', { toolCall: { name, args }, ...extra }).decision,
+    callToolResult: (conversationId, name, args, extra = {}) => runHook(conversationId, 'PreToolUse', { toolCall: { name, args }, ...extra }),
     finishTool: (conversationId, name, args) => runHook(conversationId, 'PostToolUse', { toolCall: { name, args } }),
     stop(conversationId, content) {
       const transcriptPath = path.join(root, 'transcript.jsonl')
@@ -98,4 +100,30 @@ test('the PreToolUse and PostToolUse matchers name each tool that the gate handl
   const postMatcher = hooks['carol-protocol-gates'].PostToolUse[0].matcher.split('|')
   expect(preTools.filter((tool) => !preMatcher.includes(tool))).toEqual([])
   expect(postTools.filter((tool) => !postMatcher.includes(tool))).toEqual([])
+})
+
+test('read_file allows agy MCP tool schemas and denies other text files with directory in the message', () => {
+  const agy = makeAgy()
+  const schemaJson = path.join(agy.root, 'mcp', 'carol_saw', 'run.json')
+  const schemaDocs = path.join(agy.root, 'mcp', 'carol_saw', 'instructions.md')
+  const escaped = path.join(agy.root, 'mcp', '..', 'settings.json')
+  const projectFile = path.join(agy.work, 'SPEC.md')
+  expect(agy.callTool(ROOT, 'read_file', { Path: schemaJson })).toBe(ALLOW)
+  expect(agy.callTool(ROOT, 'read_file', { Path: schemaDocs })).toBe(ALLOW)
+  expect(agy.callTool(ROOT, 'read_file', { Path: escaped })).toBe(DENY)
+  const denied = agy.callToolResult(ROOT, 'read_file', { Path: projectFile })
+  expect(denied.decision).toBe(DENY)
+  expect(denied.reason).toContain('directory "<abs_path>"')
+})
+
+test('invoke_subagent pins Claude parents to flash and Gemini parents to Gemini Helium (Medium)', () => {
+  const agy = makeAgy()
+  const claudeTranscript = path.join(agy.root, 'claude-transcript.jsonl')
+  const geminiTranscript = path.join(agy.root, 'gemini-transcript.jsonl')
+  writeFileSync(claudeTranscript, JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'claude-opus-5-5-high' }) + '\n')
+  writeFileSync(geminiTranscript, JSON.stringify({ type: 'PLANNER_RESPONSE', model: 'gemini-4-neon-high' }) + '\n')
+  expect(agy.callTool(ROOT, 'invoke_subagent', { TypeName: 'Librarian', Model: 'flash', Prompt: 'Check docs' }, { transcriptPath: claudeTranscript })).toBe(ALLOW)
+  expect(agy.callTool(ROOT, 'invoke_subagent', { TypeName: 'Librarian', Model: 'Gemini Helium (Medium)', Prompt: 'Check docs' }, { transcriptPath: claudeTranscript })).toBe(DENY)
+  expect(agy.callTool(ROOT, 'invoke_subagent', { TypeName: 'Librarian', Model: 'Gemini Helium (Medium)', Prompt: 'Check docs' }, { transcriptPath: geminiTranscript })).toBe(ALLOW)
+  expect(agy.callTool(ROOT, 'invoke_subagent', { TypeName: 'Librarian', Model: 'flash', Prompt: 'Check docs' }, { transcriptPath: geminiTranscript })).toBe(DENY)
 })

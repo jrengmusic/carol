@@ -14,8 +14,9 @@ GLOBAL_SKILLS_DIR="$HOME/.gemini/config/skills"
 LOCAL_BIN="$HOME/.local/bin"
 
 rm -rf "$PLUGIN_DIR/plugin.json" "$PLUGIN_DIR/hooks.json" "$PLUGIN_DIR/mcp_config.json" \
-       "$PLUGIN_DIR/agents" "$PLUGIN_DIR/hooks" "$PLUGIN_DIR/mcp" "$PLUGIN_DIR/rules" "$PLUGIN_DIR/skills"
+       "$PLUGIN_DIR/hooks" "$PLUGIN_DIR/mcp" "$PLUGIN_DIR/skills"
 mkdir -p "$PLUGIN_DIR/agents" "$PLUGIN_DIR/rules" "$GLOBAL_SKILLS_DIR" "$LOCAL_BIN"
+rm -rf "$PLUGIN_DIR/agents"/* "$PLUGIN_DIR/rules"/*
 
 ln -sfn "$AGY_ROOT/plugin.json" "$PLUGIN_DIR/plugin.json"
 ln -sfn "$AGY_ROOT/hooks.json" "$PLUGIN_DIR/hooks.json"

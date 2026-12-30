@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import cases, { LING_INDEX_FILES, LING_MANIFEST_TEXT, SOURCED_QUESTIONS } from './cases'
+import cases, { LING_INDEX_FILES, LING_MANIFEST_TEXT, SOURCED_QUESTIONS, getPortableTestPath } from './cases'
 import { LING_MANIFEST } from '../saw-gate.mjs'
 
 const ROOT = '/carol-root'
@@ -58,8 +58,8 @@ for (const testCase of cases as any[]) {
     if (testCase.roleFile !== undefined) files.set(ROLE_FILE, testCase.roleFile)
     if (testCase.lingActive || testCase.lingManifestOnly) files.set(ROOT + '/' + LING_MANIFEST, LING_MANIFEST_TEXT)
     if (testCase.lingActive) LING_INDEX_FILES.forEach((relative) => files.set(ROOT + '/' + relative, ''))
-    on('fs.exists', ($, e) => ({ value: files.has(e.path) }))
-    on('fs.read', ($, e) => ({ value: files.get(e.path) }))
+    on('fs.exists', ($, e) => ({ value: files.has(getPortableTestPath(e.path)) }))
+    on('fs.read', ($, e) => ({ value: files.get(getPortableTestPath(e.path)) }))
     on('session.cwd', () => ({ value: ROOT }))
     on('classic.UserPromptSubmit', () => ({}))
     on('agent.list', () => ({ value: [{ id: SUBAGENT_ID, type: testCase.subagentType ?? DEFAULT_SUBAGENT_TYPE, description: testCase.subagentDescription ?? '' }] }) as any)

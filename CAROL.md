@@ -333,13 +333,12 @@ check, no staging question, no confirmation round-trip.
 four harnesses allow shell git for MACHINIST main sessions and gate all other git calls.
 ## Destructive-Edit Discipline
 
-saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run` — `carol_saw` in agy,
-`mcp__saw__run` in Claude Code, `saw_run` in OpenCode). CLI `saw` is denied across all harnesses. Each
-read of a text file uses saw. The Read tool opens images and PDF files only. Use Bash only for operations that saw does not cover. Never write a disposable
+saw is the file tool. Call saw only through its MCP server (`saw --mcp`, tool `run`: `carol_saw` in agy, `mcp__saw__run` in Claude Code, `saw_run` in OpenCode). Pass `directory` (absolute path) and `arguments`.
+CLI `saw` is denied across all harnesses. Each read of a text file uses saw. The Read tool opens images and PDF files only. Use Bash only for operations that saw does not cover. Never write a disposable
 script, and never call another tool, for a result that saw gives. saw searches, reads, counts,
 sorts, diffs, parses JSON, writes, and edits text files. Its name is not a typo of sed.
 
-| Need | Verb (pass as `arguments` to `run`) |
+| Need | Verb (pass as `arguments` to `run`, with `directory`) |
 |---|---|
 | Search text | `find <literal> <path>` (`-r` for regex) |
 | List files | `find --files <path>` (`--max-depth`, `--type`, `--include`) |

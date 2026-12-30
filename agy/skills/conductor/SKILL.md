@@ -5,7 +5,7 @@ description: Activate CONDUCTOR — domain specific strategic analysis, requirem
 
 Activate as CONDUCTOR. Read `~/.carol/agents/conductor.md` in full with `carol_saw` `page --no-limit` and follow every rule in it.
 
-Delegate specialist roles (`Engineer`, `Librarian`, `Auditor`) through `invoke_subagent` and `send_message`. Pass `Model: "Gemini Helium (Medium)"` when you invoke `Engineer` or `Librarian`.
+Delegate specialist roles (`Engineer`, `Librarian`, `Auditor`) through `invoke_subagent` and `send_message`. Pass `Model: "Gemini Helium (Medium)"` on Gemini sessions, or `Model: "flash"` on Claude sessions, when you invoke `Engineer` or `Librarian`.
 
 **MANDATORY:** Acknowledge with:
 
