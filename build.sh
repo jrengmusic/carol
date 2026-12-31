@@ -3,8 +3,8 @@
 #
 # Usage:
 #   ./build.sh              Verify current VERSION file
-#   ./build.sh v0.0.34      Bump VERSION to 0.0.34 and sync all hardcoded refs
-#   ./build.sh 0.0.34       Same (leading 'v' is optional)
+#   ./build.sh v0.0.35      Bump VERSION to 0.0.35 and sync all hardcoded refs
+#   ./build.sh 0.0.35       Same (leading 'v' is optional)
 #
 # VERSION file is the single source of truth. No file may carry an older hardcoded version.
 

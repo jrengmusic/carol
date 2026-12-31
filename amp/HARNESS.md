@@ -40,7 +40,7 @@ that is not active.
 | Claude Code | Amp |
 | ----------- | --- |
 | `~/.carol/claude/hooks/register.js` (the `tool.call`, `prompt.submit` and `Stop` hooks) | `~/.carol/amp/plugins/carol/`, with the same gates |
-| `CLAUDE.md` | Project guidance. Amp loads it with `AGENTS.md`. |
+| `AGENTS.md` | Project orientation file. Amp loads it natively. |
 | The CAROL output style | The instructions of the CAROL agent mode |
 | The settings ask list | None |
 | Automatic compaction after the runtime report | None. ARCHITECT compacts the thread. |

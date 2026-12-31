@@ -35,7 +35,7 @@ definition.
 | Claude Code | OpenCode |
 | ----------- | -------- |
 | `~/.carol/claude/hooks/register.js` (the `tool.call`, `prompt.submit` and `Stop` hooks) | `~/.carol/opencode/plugins/carol/`, with the same gates |
-| `CLAUDE.md` | An instruction file, loaded with `AGENTS.md` |
+| `AGENTS.md` | Project orientation file, loaded natively |
 | The CAROL output style | The session instruction entry `carol.output-style` |
 | The settings ask list | `ask` permission rules on each CAROL agent |
 | The Claude Code harness | The OpenCode harness. Its CAROL integration is `~/.carol/opencode/`. |

@@ -1,13 +1,13 @@
 ---
 name: synthesis-writer
-description: Writes or refreshes the project CLAUDE.md - a thin orientation file for any folder, code or not. Load it whenever carol init synthesizes CLAUDE.md or ARCHITECT asks for a synthesis. Gives the mode rule, the source rule, and the fixed structure for each folder type so no agent copies another project's CLAUDE.md.
+description: Writes or refreshes the project AGENTS.md - a thin orientation file for any folder, code or not. Load it whenever carol init synthesizes AGENTS.md or ARCHITECT asks for a synthesis. Gives the mode rule, the source rule, and the fixed structure for each folder type so no agent copies another project's AGENTS.md.
 ---
 
 # Synthesis Writer
 
-This skill is the only source of the project `CLAUDE.md` format.
+This skill is the only source of the project `AGENTS.md` format.
 
-- Do not copy the style of the `CLAUDE.md` of another project.
+- Do not copy the style of the `AGENTS.md` of another project.
 - Do not guess.
 - Write no claim that a file in the folder does not support.
 
@@ -22,8 +22,8 @@ The writing language follows the Writing Standard in CAROL.md. This skill does n
 
 ## Mode
 
-- **Write.** No `CLAUDE.md` exists, or the existing file is a copy of CAROL.md. Write the file from the start.
-- **Update.** A `CLAUDE.md` with its own content exists.
+- **Write.** No `AGENTS.md` exists, or the existing file is a copy of CAROL.md. Write the file from the start.
+- **Update.** A `AGENTS.md` with its own content exists.
   1. Read it.
   2. Read the sources below.
   3. If every fact is current, change nothing.
@@ -78,6 +78,6 @@ Write these sections in this order. Omit a section when its facts do not exist.
 
 ## Delivery
 
-- Write mode: write `CLAUDE.md` at the project root with `saw write`, the text in standard input.
-- Update mode: edit `CLAUDE.md` in place with saw.
+- Write mode: write `AGENTS.md` at the project root with `saw write`, the text in standard input.
+- Update mode: edit `AGENTS.md` in place with saw.
 - Report "done" in chat. Add no summary.

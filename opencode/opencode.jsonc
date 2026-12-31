@@ -1,13 +1,13 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  // The ~/.config/claude/CLAUDE.md loader that `carol install` writes, then the project CLAUDE.md files, then the harness map.
+  // The ~/.config/claude/CLAUDE.md loader that `carol install` writes, then the project AGENTS.md file, then the harness map.
   "instructions": [
     "~/.carol/CAROL.md",
     "~/.carol/ARCHITECT.md",
     "~/.carol/MANIFESTO.md",
     "~/.carol/NAMES.md",
     "~/.carol/CODING.md",
-    "CLAUDE.md",
+    "AGENTS.md",
     "~/.carol/opencode/HARNESS.md"
   ],
   "skills": ["~/.carol/skills"],

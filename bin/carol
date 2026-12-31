@@ -225,18 +225,55 @@ customize_templates() {
     fi
 }
 
-synth_claude_md() {
+synth_harness_ready() {
+    case "$1" in
+        agy)      command -v agy >/dev/null 2>&1 && agy usage >/dev/null 2>&1 ;;
+        claude)   command -v claude >/dev/null 2>&1 && claude auth status >/dev/null 2>&1 ;;
+        opencode) command -v opencode >/dev/null 2>&1 && [ -n "$(opencode auth list 2>/dev/null)" ] ;;
+        *)        return 1 ;;
+    esac
+}
+
+run_synth_harness() {
+    local harness="$1" instruction="$2"
+    case "$harness" in
+        agy)
+            agy -p \
+                --agent MACHINIST \
+                --model gemini-helium-medium \
+                --dangerously-skip-permissions \
+                "$instruction"
+            ;;
+        claude)
+            "${CAROL_LAUNCH[@]}" -p \
+                --model haiku \
+                --dangerously-skip-permissions \
+                "$instruction"
+            ;;
+        opencode)
+            OPENCODE_CONFIG_DIR="$CAROL_NATIVE_ROOT/opencode" opencode run \
+                --standalone \
+                --auto \
+                --agent machinist \
+                --model "google-ai-plan/gemini-4-neon#low" \
+                "$instruction"
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+}
+
+synth_agents_md() {
     local project_path="$1"
-    local claude_md="$project_path/CLAUDE.md"
+    local agents_md="$project_path/AGENTS.md"
     local synth_mode="new"
 
-    # Symlink → remove and treat as new
-    if [ -L "$claude_md" ]; then
-        rm -f "$claude_md"
+    if [ -L "$agents_md" ]; then
+        rm -f "$agents_md"
         synth_mode="replace"
-    elif [ -f "$claude_md" ]; then
-        # Full CAROL.md copy starts with "# CAROL"
-        if [[ "$(saw lines 1 "$claude_md")" == "# CAROL"* ]]; then
+    elif [ -f "$agents_md" ]; then
+        if [[ "$(saw lines 1 "$agents_md")" == "# CAROL"* ]]; then
             synth_mode="replace"
         else
             synth_mode="update"
@@ -250,15 +287,31 @@ synth_claude_md() {
         instruction="MACHINIST synthesis. Load the synthesis-writer skill. Follow it exactly. Mode: write."
     fi
 
-    info "Synthesizing CLAUDE.md ($synth_mode)..."
-    if "${CAROL_LAUNCH[@]}" -p \
-        --model haiku \
-        --dangerously-skip-permissions \
-        "$instruction"; then
-        success "CLAUDE.md synthesized"
-    else
-        echo -e "${RED}✗ CLAUDE.md synthesis failed — check claude availability${NC}" >&2
+    local candidates=() recorded="" launch_file
+    launch_file="$(get_launch_record)"
+    if [ -f "$launch_file" ]; then
+        read -r recorded _ < "$launch_file"
+        [ -n "$recorded" ] && candidates+=("$recorded")
     fi
+    local h
+    for h in agy claude opencode; do
+        [ "$h" = "$recorded" ] && continue
+        candidates+=("$h")
+    done
+
+    info "Synthesizing AGENTS.md ($synth_mode)..."
+    for h in "${candidates[@]}"; do
+        if synth_harness_ready "$h"; then
+            info "Using $h..."
+            if run_synth_harness "$h" "$instruction"; then
+                success "AGENTS.md synthesized ($h)"
+                return 0
+            fi
+        fi
+    done
+
+    echo -e "${RED}✗ AGENTS.md synthesis failed — no active harness succeeded${NC}" >&2
+    return 1
 }
 
 cmd_init() {
@@ -328,7 +381,7 @@ cmd_init() {
 
     ensure_marketplace_added
 
-    [ $skip_synth -eq 0 ] && synth_claude_md "$project_path"
+    [ $skip_synth -eq 0 ] && synth_agents_md "$project_path"
 
     show_banner
     echo -e "${GREY}✓ v${VERSION} System initiated (plugin mode).${NC}"
@@ -379,7 +432,7 @@ cmd_update() {
     if [ -d "carol" ] || [ -d ".carol" ]; then
         info "Refreshing symlinks..."
         symlink_carol_assets
-        [ $skip_synth -eq 0 ] && synth_claude_md "$(pwd)"
+        [ $skip_synth -eq 0 ] && synth_agents_md "$(pwd)"
     fi
 
     success "Update complete (v$VERSION)"
@@ -449,7 +502,7 @@ cmd_reset() {
 
         rm -rf carol .carol
         rm -rf .claude
-        rm -f CLAUDE.md
+        rm -f AGENTS.md
 
         # Restore SPRINT-LOG.md for next init
         if [ -n "$sprint_log" ]; then
@@ -472,7 +525,7 @@ cmd_help() {
     echo ""
     echo -e "${MAGENTA}Commands:${NC}"
     echo -e "  ${YELLOW}install${NC}        Set up global CLAUDE.md loader and ~/.claude symlink (run once per machine)"
-    echo -e "  ${YELLOW}init${NC} [--no-synth]  Initialize CAROL in current project (optionally skip CLAUDE.md synthesis)"
+    echo -e "  ${YELLOW}init${NC} [--no-synth]  Initialize CAROL in current project (optionally skip AGENTS.md synthesis)"
     echo -e "  ${YELLOW}oracle${NC} [harness] [name]       Launch ORACLE session (research, SPEC, RFC, analysis)"
     echo -e "  ${YELLOW}conductor${NC} [opus5|opus55] [harness] [name]        Launch CONDUCTOR (model ladder, default opus55)"
     echo -e "  ${YELLOW}machinist${NC} [harness] [name]  Launch MACHINIST session (machine custodian, no project scaffold)"

@@ -65,7 +65,7 @@ const snapshot = mode === "--weekly" ? findNewestSnapshot(TMP_DIR, "statusline_a
 const rawText = mode === "--weekly" ? (snapshot?.text ?? "") : readStdinSync();
 const data = parseJsonSafe(rawText);
 
-const carolVersion = readCarolVersion(CAROL_ROOT, "0.0.34");
+const carolVersion = readCarolVersion(CAROL_ROOT, "0.0.35");
 const divisor = Number(process.env.CAROL_CONTEXT_DIVISOR) || 0;
 const fillPercent = Number(process.env.CAROL_CONTEXT_FILL_PERCENT) || DEFAULT_FILL_PERCENT;
 

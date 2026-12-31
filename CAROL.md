@@ -1,7 +1,7 @@
 # CAROL
 ## Cognitive Amplifier Role Orchestration for Language model
 
-**Version:** 0.0.34
+**Version:** 0.0.35
 **Last Updated:** 18 Dec 2026
 
 ---
@@ -489,7 +489,7 @@ ODE.md §VI. Afterward only signal survives in context.
 
 **ARCHITECT is supreme on decisions and judgment. Facts, cited, are the only override.**
 
-**End of CAROL v0.0.34**
+**End of CAROL v0.0.35**
 
 Rock 'n Roll!
 **JRENG!**
