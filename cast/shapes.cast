@@ -13,7 +13,7 @@
 :::model-settings:::
     "statusLine": {
         "type": "command",
-        "command": "~/.carol/bin/carol-statusline.sh"
+        "command": "bun -e \"await import(require('node:url').pathToFileURL(require('node:os').homedir()+'/.carol/claude/bin/carol-statusline.mjs').href)\""
     },
     "enabledPlugins": {},
     "effortLevel": "medium",

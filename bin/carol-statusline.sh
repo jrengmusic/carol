@@ -1,1 +1,0 @@
-../claude/bin/carol-statusline.sh

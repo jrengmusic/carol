@@ -146,7 +146,7 @@ for cmd_dir in "$AGY_ROOT/skills"/*/; do
     ln -sfn "${cmd_dir%/}" "$GLOBAL_SKILLS_DIR/$cmd_name"
 done
 
-chmod +x "$AGY_ROOT/bin/agycarol" "$AGY_ROOT/bin/agy-statusline.sh" "$AGY_ROOT/hooks/agy-gate.mjs"
+chmod +x "$AGY_ROOT/bin/agycarol" "$AGY_ROOT/hooks/agy-gate.mjs"
 
 # carol, machine, and oracle launch agy (bin/carol launch_role); agy has no own launcher on PATH.
 rm -f "$LOCAL_BIN/agycarol" "$LOCAL_BIN/agyoracle" "$LOCAL_BIN/agymachine"
@@ -159,7 +159,7 @@ const path = require("node:path");
 const settingsPath = path.join(os.homedir(), ".gemini", "antigravity-cli", "settings.json");
 fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
 const data = fs.existsSync(settingsPath) ? JSON.parse(fs.readFileSync(settingsPath, "utf8")) : {};
-data.statusLine = { type: "command", command: "bash ~/.carol/agy/bin/agy-statusline.sh" };
+const sq = String.fromCharCode(39); data.statusLine = { type: "command", command: `bun -e "await import(require(${sq}node:url${sq}).pathToFileURL(require(${sq}node:os${sq}).homedir()+${sq}/.carol/agy/bin/agy-statusline.mjs${sq}).href)"` };
 fs.writeFileSync(settingsPath, JSON.stringify(data, null, 2) + "\n");
 '
 

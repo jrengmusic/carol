@@ -1015,7 +1015,7 @@ cmd_provider() {
 # A harness with a statusline shows its weekly usage in the menu (statusline --weekly).
 HARNESS_IDS=(claude agy opencode amp)
 HARNESS_LABELS=(Claude Agy OpenCode Amp)
-HARNESS_STATUSLINES=(claude/bin/carol-statusline.sh agy/bin/agy-statusline.sh "" "")
+HARNESS_STATUSLINES=(claude/bin/carol-statusline.mjs agy/bin/agy-statusline.mjs "" "")
 
 get_harness() {
     local token="$1" index
@@ -1034,7 +1034,7 @@ prompt_harness() {
         statusline="${HARNESS_STATUSLINES[$index]}"
         usage=""
         if [ -n "$statusline" ]; then
-            usage="$(bash "$CAROL_ROOT/$statusline" --weekly < /dev/null 2>/dev/null)"
+            usage="$(bun "$CAROL_ROOT/$statusline" --weekly < /dev/null 2>/dev/null)"
         fi
         printf "  ${YELLOW}[%d]${NC} %-9s%s\n" "$((index + 1))" "${HARNESS_LABELS[$index]}" "$usage" >&2
     done
